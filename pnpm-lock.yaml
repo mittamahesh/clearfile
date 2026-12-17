@@ -65,6 +65,21 @@ importers:
 
   packages/ui: {}
 
+  packages/workflows:
+    dependencies:
+      '@clearfile/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@clearfile/core':
+        specifier: workspace:*
+        version: link:../core
+      '@clearfile/fixtures':
+        specifier: workspace:*
+        version: link:../fixtures
+      '@clearfile/rules':
+        specifier: workspace:*
+        version: link:../rules
+
 packages:
 
   '@babel/helper-string-parser@7.29.20':

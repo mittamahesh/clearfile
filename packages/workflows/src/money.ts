@@ -1,0 +1,208 @@
+import {
+  type Approval,
+  type CallBackRecord,
+  type CheckName,
+  can,
+  checkCallBack,
+  evaluateRelease,
+  type GateCheck,
+  lastFour,
+  ok,
+  type PaymentInstructions,
+  type ReleaseDecision,
+  type ReleaseInput,
+  type Result,
+  recordApproval,
+  refuse,
+  requestApproval,
+  type User,
+  type VerifiedInstructions,
+} from "@clearfile/core";
+import { isFederalHoliday } from "@clearfile/rules";
+import { trustSection } from "./settlement-checks";
+import { instructionsFor, type WorkflowContext } from "./state";
+
+/** Stands in for the preparer until a release is requested, so the gate says "held", not "fail". */
+const NOT_REQUESTED = "release-not-requested";
+
+const BLANK: PaymentInstructions = { payeeName: "", routingNumber: "", accountNumber: "" };
+
+function phonesOnFile(ctx: WorkflowContext, fileId: string): string[] {
+  const file = ctx.store.files.get(ctx.tenantId, fileId);
+  return (file?.parties ?? [])
+    .filter((p) => p.role === "payoffLender" || p.role === "lender")
+    .flatMap((p) => (p.phone === undefined ? [] : [p.phone]));
+}
+
+/** A holiday for the clock. A date outside the supported years counts as a holiday: fail closed. */
+const holiday = (date: string): boolean => {
+  const result = isFederalHoliday(date);
+  return !result.ok || result.value;
+};
+
+/**
+ * Gathers what the money gate looks at for one file. Instructions that were reported changed but
+ * could not be read (a smudged digit) are passed on blank, so the gate fails instead of guessing.
+ */
+export function buildReleaseInput(ctx: WorkflowContext, fileId: string): Result<ReleaseInput> {
+  const file = ctx.store.files.get(ctx.tenantId, fileId);
+  if (file === undefined) return refuse("File not found");
+  const state = instructionsFor(ctx, fileId);
+  const { verified } = state;
+  const unchanged = verified === null || state.changePending ? BLANK : verified;
+  const requested: PaymentInstructions = state.requested ?? {
+    payeeName: unchanged.payeeName,
+    routingNumber: unchanged.routingNumber,
+    accountNumber: unchanged.accountNumber,
+  };
+  const approval =
+    state.releaseApprovalId === null
+      ? undefined
+      : ctx.store.approvals.get(ctx.tenantId, state.releaseApprovalId);
+  const trust = trustSection(ctx, fileId);
+  return ok({
+    requested,
+    verified,
+    instructionsChangedAt: state.changedAt,
+    phonesOnFile: phonesOnFile(ctx, fileId),
+    callBack: state.callBack,
+    preparedBy: approval?.requestedBy ?? NOT_REQUESTED,
+    approvedBy: approval?.approvals.map((a) => a.userId) ?? [],
+    reconciliation: {
+      bankCents: trust.adjustedBankCents,
+      bookCents: trust.bookCents,
+      subLedgerCents: trust.clientTotalCents,
+    },
+    cdReceivedOn: ctx.ledger.facts[fileId]?.cdReceivedOn ?? null,
+    consummationOn: file.closingDate,
+    isHoliday: holiday,
+  });
+}
+
+const NEXT_STEP: Record<CheckName, string> = {
+  "instructions-locked":
+    "Confirm the payee and account with the lender by phone, then verify them.",
+  "instructions-unchanged": "Verify the changed instructions by phone before any money moves.",
+  "routing-number-valid":
+    "Get a correct routing number from the lender. It is never repaired here.",
+  "call-back-verified": "Call a phone number already on the file and record the call.",
+  "dual-approval": "Two people other than the preparer must approve the release.",
+  "three-way-reconciliation": "Bring the bank, books and client ledgers into agreement.",
+  "cd-clock": "Wait for the three-business-day Closing Disclosure clock, or fix the closing date.",
+};
+
+export interface FileRelease {
+  fileId: string;
+  decision: ReleaseDecision;
+  /** Checks that are not passing, with the plain-language next step for each. */
+  open: { check: GateCheck; nextStep: string }[];
+  /** Only the last four digits ever leave this function. */
+  requestedLastFour: string;
+  verifiedLastFour: string | null;
+}
+
+/** Runs the money gate for a file. It only says whether a person may be asked to release. */
+export function evaluateFileRelease(ctx: WorkflowContext, fileId: string): Result<FileRelease> {
+  const input = buildReleaseInput(ctx, fileId);
+  if (!input.ok) return refuse(input.reason);
+  let decision: ReleaseDecision;
+  try {
+    decision = evaluateRelease(input.value);
+  } catch {
+    // The gate throws when it cannot work out the Closing Disclosure clock. That is a "no".
+    return refuse("The release cannot be checked because the closing clock cannot be worked out");
+  }
+  return ok({
+    fileId,
+    decision,
+    open: decision.checks
+      .filter((c) => c.status !== "pass")
+      .map((check) => ({ check, nextStep: NEXT_STEP[check.name] })),
+    requestedLastFour: lastFour(input.value.requested.accountNumber),
+    verifiedLastFour: input.value.verified ? lastFour(input.value.verified.accountNumber) : null,
+  });
+}
+
+/** A person records the call they made. The gate later checks the number is one already on file. */
+export function recordCallBack(
+  ctx: WorkflowContext,
+  user: User,
+  fileId: string,
+  phoneDialed: string,
+): Result<CallBackRecord> {
+  if (!can(user, "money:callback", { tenantId: ctx.tenantId, fileId })) {
+    return refuse(`A ${user.role} cannot record call-backs`);
+  }
+  if (ctx.store.files.get(ctx.tenantId, fileId) === undefined) return refuse("File not found");
+  const record: CallBackRecord = { verifiedBy: user.id, phoneDialed, at: ctx.deps.now() };
+  instructionsFor(ctx, fileId).callBack = record;
+  ctx.audit.record({
+    tenantId: ctx.tenantId,
+    actorId: user.id,
+    action: "money.call-back-recorded",
+    subject: { type: "file", id: fileId },
+    before: null,
+    after: phonesOnFile(ctx, fileId).includes(phoneDialed)
+      ? "called a number on file"
+      : "called a number that is NOT on file",
+  });
+  return ok(record);
+}
+
+/**
+ * After a good call-back, the requested instructions become the verified ones. This is the only
+ * way a changed account becomes trusted, and it refuses without a call to a number on file made
+ * after the change.
+ */
+export function verifyNewInstructions(
+  ctx: WorkflowContext,
+  user: User,
+  fileId: string,
+): Result<VerifiedInstructions> {
+  if (!can(user, "money:callback", { tenantId: ctx.tenantId, fileId })) {
+    return refuse(`A ${user.role} cannot verify payment instructions`);
+  }
+  const state = instructionsFor(ctx, fileId);
+  if (state.requested === null) return refuse("There are no readable instructions to verify");
+  const call = checkCallBack(state.callBack, phonesOnFile(ctx, fileId), state.changedAt);
+  if (call.status !== "pass") return refuse(call.detail);
+  const verified: VerifiedInstructions = { ...state.requested, verifiedAt: ctx.deps.now() };
+  state.verified = verified;
+  state.changePending = false;
+  ctx.audit.record({
+    tenantId: ctx.tenantId,
+    actorId: user.id,
+    action: "money.instructions-verified",
+    subject: { type: "file", id: fileId },
+    before: null,
+    after: `account ending ${lastFour(verified.accountNumber)} verified by phone`,
+  });
+  return ok(verified);
+}
+
+/** The preparer asks for a release. It needs two other approvers. Nothing is sent. */
+export function requestRelease(
+  ctx: WorkflowContext,
+  preparer: User,
+  fileId: string,
+): Result<Approval> {
+  if (ctx.store.files.get(ctx.tenantId, fileId) === undefined) return refuse("File not found");
+  const state = instructionsFor(ctx, fileId);
+  const asked = requestApproval(
+    ctx,
+    preparer,
+    { type: "money-release", id: `release:${fileId}` },
+    2,
+  );
+  if (asked.ok) state.releaseApprovalId = asked.value.id;
+  return asked;
+}
+
+export function approveRelease(
+  ctx: WorkflowContext,
+  approver: User,
+  fileId: string,
+): Result<Approval> {
+  const id = ctx.ledger.instructions[fileId]?.releaseApprovalId;
+  return id == null ? refuse("No release has been requested") : recordApproval(ctx, approver, id);
+}

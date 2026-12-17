@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { fixtureMail } from "./adapters";
+import {
+  approveRelease,
+  buildReleaseInput,
+  evaluateFileRelease,
+  recordCallBack,
+  requestRelease,
+  verifyNewInstructions,
+} from "./money";
+import { processDocument } from "./process-document";
+import { processInbound } from "./process-inbound";
+import { createDemoRuntime } from "./runtime";
+
+const MAPLE = "file-123-maple";
+
+async function withWireChange() {
+  const rt = createDemoRuntime({ env: {} });
+  await processInbound(rt.ctx, fixtureMail("email-maple-wire-change"), rt.transport);
+  await processDocument(rt.ctx, "doc-wire-maple-changed", rt.transport);
+  return rt;
+}
+
+const gate = (rt: ReturnType<typeof createDemoRuntime>, id = MAPLE) => {
+  const r = evaluateFileRelease(rt.ctx, id);
+  if (!r.ok) throw new Error(r.reason);
+  return r.value;
+};
+
+describe("the money gate for a file", () => {
+  it("holds the changed wire: 4417 asked for, 9082 verified", async () => {
+    const value = gate(await withWireChange());
+    expect(value.decision.canRelease).toBe(false);
+    const status = Object.fromEntries(value.decision.checks.map((c) => [c.name, c.status]));
+    expect(status).toMatchObject({
+      "instructions-locked": "held",
+      "instructions-unchanged": "held",
+      "call-back-verified": "held",
+      "dual-approval": "held",
+      "routing-number-valid": "pass",
+    });
+    expect(value.open.map((o) => o.nextStep).every((s) => s.length > 10)).toBe(true);
+  });
+
+  it("is also locked before any change: nothing is released without a call-back and two approvers", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const value = gate(rt);
+    expect(value.decision.canRelease).toBe(false);
+    expect(value.requestedLastFour).toBe("9082");
+    expect(value.open.map((o) => o.check.name)).toEqual(["call-back-verified", "dual-approval"]);
+  });
+
+  it("fails closed on an unknown file, and passes a smudged change on blank", async () => {
+    const rt = await withWireChange();
+    expect(evaluateFileRelease(rt.ctx, "nope")).toEqual({ ok: false, reason: "File not found" });
+    expect(buildReleaseInput(rt.ctx, "nope").ok).toBe(false);
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (state) state.requested = null;
+    const blank = buildReleaseInput(rt.ctx, MAPLE);
+    expect(blank.ok && blank.value.requested.routingNumber).toBe("");
+    expect(gate(rt).decision.checks.find((c) => c.name === "routing-number-valid")?.status).toBe(
+      "fail",
+    );
+  });
+
+  it("fails closed when the closing clock cannot be worked out", async () => {
+    const rt = await withWireChange();
+    const facts = rt.ctx.ledger.facts[MAPLE];
+    if (facts) facts.cdReceivedOn = "2101-01-01";
+    expect(evaluateFileRelease(rt.ctx, MAPLE).ok).toBe(false);
+  });
+
+  it("treats a file with nothing verified as held", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const value = gate(rt, "file-77-elm");
+    expect(value.decision.canRelease).toBe(false);
+    expect(value.verifiedLastFour).toBeNull();
+    expect(value.decision.checks[0]?.status).toBe("held");
+  });
+});
+
+describe("call-back, verification and approval", () => {
+  it("turns the change releasable only through a call, a verification and two other approvers", async () => {
+    const rt = await withWireChange();
+    const [pat, cleo, max] = [rt.actAs("processor"), rt.actAs("closer"), rt.actAs("manager")];
+    expect(verifyNewInstructions(rt.ctx, cleo, MAPLE)).toEqual({
+      ok: false,
+      reason: "No call-back has been recorded",
+    });
+    expect(recordCallBack(rt.ctx, cleo, MAPLE, "555-010-0142").ok).toBe(true);
+    const verified = verifyNewInstructions(rt.ctx, cleo, MAPLE);
+    expect(verified.ok && verified.value.accountNumber).toBe("****4417");
+    expect(requestRelease(rt.ctx, pat, MAPLE).ok).toBe(true);
+    expect(gate(rt).decision.canRelease).toBe(false);
+    expect(approveRelease(rt.ctx, cleo, MAPLE).ok).toBe(true);
+    expect(approveRelease(rt.ctx, cleo, MAPLE)).toEqual({
+      ok: false,
+      reason: "You have already approved this",
+    });
+    expect(approveRelease(rt.ctx, max, MAPLE).ok).toBe(true);
+    expect(gate(rt).decision.canRelease).toBe(true);
+    expect(rt.ctx.ledger.instructions[MAPLE]).toMatchObject({ changePending: false });
+  });
+
+  it("will not count a call to a number that is not on the file", async () => {
+    const rt = await withWireChange();
+    const cleo = rt.actAs("closer");
+    recordCallBack(rt.ctx, cleo, MAPLE, "555-010-9999");
+    expect(verifyNewInstructions(rt.ctx, cleo, MAPLE).ok).toBe(false);
+    expect(gate(rt).decision.checks.find((c) => c.name === "call-back-verified")?.status).toBe(
+      "fail",
+    );
+  });
+
+  it("refuses the wrong people and unknown files", async () => {
+    const rt = await withWireChange();
+    const [pat, cleo, client] = [rt.actAs("processor"), rt.actAs("closer"), rt.users.client];
+    expect(recordCallBack(rt.ctx, client, MAPLE, "555-010-0142").ok).toBe(false);
+    expect(recordCallBack(rt.ctx, cleo, "nope", "555-010-0142").ok).toBe(false);
+    expect(verifyNewInstructions(rt.ctx, client, MAPLE).ok).toBe(false);
+    expect(requestRelease(rt.ctx, pat, "nope").ok).toBe(false);
+    expect(requestRelease(rt.ctx, client, MAPLE).ok).toBe(false);
+    expect(approveRelease(rt.ctx, cleo, MAPLE)).toEqual({
+      ok: false,
+      reason: "No release has been requested",
+    });
+    expect(approveRelease(rt.ctx, cleo, "nope")).toEqual({
+      ok: false,
+      reason: "No release has been requested",
+    });
+  });
+
+  it("will not verify instructions that were never read", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    expect(verifyNewInstructions(rt.ctx, rt.actAs("closer"), MAPLE)).toEqual({
+      ok: false,
+      reason: "There are no readable instructions to verify",
+    });
+  });
+});

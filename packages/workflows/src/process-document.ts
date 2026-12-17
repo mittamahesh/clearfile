@@ -1,0 +1,165 @@
+import {
+  type ExtractedValue as AiValue,
+  type DocumentReadResult,
+  type ModelTransport,
+  readDocument,
+} from "@clearfile/ai";
+import {
+  checkExtraction,
+  type Document,
+  type ExtractedValue,
+  ok,
+  type Result,
+  refuse,
+} from "@clearfile/core";
+import { aiKindOf, toDocumentInput } from "./adapters";
+import { acceptedValue, reviewFlagsFor } from "./document-checks";
+import { raiseItem, syncQueue } from "./queue-sync";
+import { flagQueueId, refreshRequirement } from "./requirements";
+import {
+  type DocumentReading,
+  type FieldReading,
+  instructionsFor,
+  type ReviewFlag,
+  SYSTEM_ACTOR,
+  type WorkflowContext,
+} from "./state";
+
+/** Core's contract for one value. Anything not proven by all three reads is not accepted. */
+export function toCoreValue(doc: Document, ai: AiValue): ExtractedValue {
+  const proven =
+    ai.status === "accepted" && ai.value !== null && ai.quote !== null && ai.page !== null;
+  const value: ExtractedValue = proven
+    ? { value: ai.value, quote: ai.quote ?? "", page: ai.page ?? 1, status: "accepted" }
+    : {
+        value: null,
+        quote: ai.quote ?? "",
+        page: Math.max(1, ai.page ?? 1),
+        status: ai.status === "needs-human" ? "needs-human" : "unknown",
+      };
+  return checkExtraction(doc, value);
+}
+
+function toReading(
+  ctx: WorkflowContext,
+  doc: Document,
+  aiKind: string,
+  result: DocumentReadResult,
+): DocumentReading {
+  const fields: Record<string, FieldReading> = {};
+  for (const [key, ai] of Object.entries(result.fields)) {
+    fields[key] = { ai, value: toCoreValue(doc, ai) };
+  }
+  return {
+    documentId: doc.id,
+    fileId: doc.fileId,
+    aiKind,
+    readAt: ctx.deps.now(),
+    fields,
+    reads: result.reads,
+  };
+}
+
+function raiseFlags(ctx: WorkflowContext, reading: DocumentReading): void {
+  const file = ctx.store.files.get(ctx.tenantId, reading.fileId);
+  if (file === undefined) return;
+  const drafts = reviewFlagsFor(reading, ctx.ledger.facts[file.id], file.closingDate);
+  for (const draft of drafts) {
+    const flag: ReviewFlag = {
+      id: `flag:${reading.documentId}:${draft.code}`,
+      fileId: file.id,
+      documentId: reading.documentId,
+      ...draft,
+    };
+    ctx.ledger.flags[flag.id] = flag;
+    if (ctx.ledger.resolvedQueue[flagQueueId(flag)] !== undefined) continue;
+    raiseItem(ctx, {
+      id: flagQueueId(flag),
+      fileId: flag.fileId,
+      reason: flag.reason,
+      severity: flag.severity,
+      owner: flag.owner,
+      source: { type: "conflict", id: flag.id },
+    });
+  }
+}
+
+/** A wire-instructions document sets what we are being asked to pay. It never verifies it. */
+function applyWireInstructions(ctx: WorkflowContext, reading: DocumentReading): void {
+  const state = instructionsFor(ctx, reading.fileId);
+  const payee = acceptedValue(reading, "beneficiary_name");
+  const routing = acceptedValue(reading, "routing_number");
+  const last4 = acceptedValue(reading, "account_last_four");
+  if (payee === null || routing === null || last4 === null) {
+    // A missing or smudged value is never filled in: the release stays held.
+    state.requested = null;
+    state.changePending = state.verified !== null;
+    return;
+  }
+  state.requested = { payeeName: payee, routingNumber: routing, accountNumber: `****${last4}` };
+  const verified = state.verified;
+  const same =
+    verified !== null &&
+    verified.payeeName === payee &&
+    verified.routingNumber === routing &&
+    verified.accountNumber === state.requested.accountNumber;
+  if (verified !== null && !same) {
+    const wasPending = state.changePending;
+    state.changePending = true;
+    state.changedAt =
+      state.changedAt ?? ctx.ledger.docMeta[reading.documentId]?.receivedAt ?? ctx.deps.now();
+    if (!wasPending) {
+      raiseItem(ctx, {
+        id: `queue:instructions-changed:${reading.documentId}`,
+        fileId: reading.fileId,
+        reason:
+          "Wire instructions differ from the verified ones. Payment is held until a person calls the number on file.",
+        severity: "high",
+        owner: "closer",
+        source: { type: "conflict", id: `instructions:${reading.documentId}` },
+      });
+    }
+  }
+}
+
+/** Everything that follows a new or changed reading. Used again after a person resolves a field. */
+export function afterReading(ctx: WorkflowContext, documentId: string): void {
+  const reading = ctx.ledger.readings[documentId];
+  if (reading === undefined) return;
+  raiseFlags(ctx, reading);
+  if (reading.aiKind === "wire-instructions") applyWireInstructions(ctx, reading);
+  refreshRequirement(ctx, documentId);
+  syncQueue(ctx);
+}
+
+/**
+ * Reads a document three times, keeps every quote and page, and sorts the result: accepted
+ * values satisfy their requirement, anything unknown or in disagreement goes to the queue, and
+ * checks against the order (payoff variance, per diem, expiry) raise review items.
+ */
+export async function processDocument(
+  ctx: WorkflowContext,
+  documentId: string,
+  transport: ModelTransport,
+): Promise<Result<DocumentReading>> {
+  const doc = ctx.store.documents.get(ctx.tenantId, documentId);
+  if (doc === undefined) return refuse("Document not found");
+  const aiKind = aiKindOf(doc);
+  if (aiKind === null) return refuse("This document type cannot be read by the AI");
+  const result = await readDocument(toDocumentInput(doc, aiKind), transport);
+  const reading = toReading(ctx, doc, aiKind, result);
+  ctx.ledger.readings[documentId] = reading;
+  const accepted = Object.values(reading.fields).filter(
+    (f) => f.value.status === "accepted",
+  ).length;
+  ctx.audit.record({
+    tenantId: ctx.tenantId,
+    actorId: SYSTEM_ACTOR,
+    action: "document.read",
+    subject: { type: "document", id: documentId },
+    before: null,
+    after: `${aiKind}: ${accepted} of ${Object.keys(reading.fields).length} fields accepted by three reads`,
+  });
+  afterReading(ctx, documentId);
+  return ok(reading);
+}

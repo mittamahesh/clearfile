@@ -32,9 +32,9 @@ e2e/            end-to-end tests         docs/         plans and decisions
 
 ## Money code
 
-`packages/rules` and `apps/web/src/features/money-gate` are money code.
+`packages/rules`, `packages/core/src/money-gate` and `apps/web/src/features/money-gate` are money code.
 
-- 100% line and branch coverage in `packages/rules` (enforced).
+- 100% line and branch coverage in `packages/rules` and `packages/core/src/money-gate` (enforced).
 - A person reviews every change to money code (see `.github/CODEOWNERS`).
 - Money math uses a decimal library or whole cents, never floating point.
 - A changed set of payment instructions always holds the payment until it is verified by phone.

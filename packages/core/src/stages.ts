@@ -15,3 +15,8 @@ export type Stage = (typeof STAGES)[number];
 export function nextStage(stage: Stage): Stage | null {
   return STAGES[STAGES.indexOf(stage) + 1] ?? null;
 }
+
+/** The stage before this one, or null before the first stage. */
+export function previousStage(stage: Stage): Stage | null {
+  return STAGES[STAGES.indexOf(stage) - 1] ?? null;
+}

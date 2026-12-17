@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextStage, STAGES } from "./stages";
+import { nextStage, previousStage, STAGES } from "./stages";
 
 describe("nextStage", () => {
   it("walks the eight stages in order", () => {
@@ -11,5 +11,12 @@ describe("nextStage", () => {
 
   it("returns null after the last stage", () => {
     expect(nextStage("post-closing")).toBeNull();
+  });
+});
+
+describe("previousStage", () => {
+  it("steps back, and returns null before the first stage", () => {
+    expect(previousStage("settlement")).toBe("chasing");
+    expect(previousStage("intake")).toBeNull();
   });
 });

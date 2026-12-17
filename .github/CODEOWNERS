@@ -1,3 +1,4 @@
 # Money code needs a person's review.
 /packages/rules/ @mittamahesh
+/packages/core/src/money-gate/ @mittamahesh
 /apps/web/src/features/money-gate/ @mittamahesh

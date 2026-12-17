@@ -13,6 +13,12 @@ export default defineConfig({
         branches: 80,
         statements: 80,
         "packages/rules/src/**": { lines: 100, functions: 100, branches: 100, statements: 100 },
+        "packages/core/src/money-gate/**": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
       },
     },
   },

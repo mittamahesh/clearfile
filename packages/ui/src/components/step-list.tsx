@@ -1,0 +1,56 @@
+import type { ReactNode } from "react";
+import { cx } from "../cx";
+import { stepState } from "../steps";
+import { Icon } from "./icon";
+
+export type StepListItem = {
+  id: string;
+  title: string;
+  /** One plain sentence. Shown for done and current steps. */
+  detail?: ReactNode;
+};
+
+export type StepListProps = {
+  steps: readonly StepListItem[];
+  current: number;
+  label: string;
+};
+
+/** A vertical list of steps in plain language, for people outside the title team. */
+export function StepList({ steps, current, label }: StepListProps) {
+  return (
+    <ol aria-label={label} className="m-0 flex list-none flex-col gap-4 p-0 md:gap-[18px]">
+      {steps.map((step, index) => {
+        const state = stepState(index, current);
+        return (
+          <li
+            key={step.id}
+            aria-current={state === "current" ? "step" : undefined}
+            className="flex items-start gap-3.5"
+          >
+            <span
+              className={cx(
+                "box-border flex size-7 flex-none items-center justify-center rounded-full text-[13px] font-medium",
+                state === "done" && "bg-indigo-600 text-white",
+                state === "current" && "border-2 border-indigo-600 bg-surface text-indigo-600",
+                state === "upcoming" && "border border-line-control text-muted",
+              )}
+            >
+              {state === "done" ? <Icon name="check" size={15} /> : index + 1}
+            </span>
+            <div className="min-w-0">
+              <p className={cx("m-0 font-medium", state === "upcoming" && "text-muted")}>
+                {step.title}
+                {state === "done" ? <span className="sr-only">, done</span> : null}
+                {state === "current" ? <span className="sr-only">, happening now</span> : null}
+              </p>
+              {step.detail && state !== "upcoming" ? (
+                <p className="m-0 text-sm text-muted">{step.detail}</p>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

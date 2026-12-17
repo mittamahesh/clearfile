@@ -14,6 +14,7 @@ Read `docs/product/build-plan.md` for the plan, work packages and demo story.
 6. **Synthetic data only.** No real customer documents, names, account numbers or emails, anywhere, including tests and fixtures.
 7. **Patterns, not code, from other projects.** Do not copy code, prompts or data from any other repository unless the owner has confirmed it can be reused.
 8. **Never switch off, skip or loosen a test, a coverage threshold or a lint rule to get a change through.**
+9. **Two separate AI paths.** The app's own AI calls use `MODELGATE_API_KEY` (set in the app's server environment only). Builders never read, print or commit that key, and tests use recorded AI responses, not live calls. Builders run on the owner's Claude account.
 
 ## Layout and dependency direction
 

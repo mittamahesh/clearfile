@@ -1,0 +1,27 @@
+{
+  "name": "clearfile",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "An AI-native title production system: AI reads and drafts, code decides, people approve.",
+  "packageManager": "pnpm@10.17.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "merges-per-hour": "node scripts/merges-per-hour.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "turbo": "^2.11.17",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

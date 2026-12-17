@@ -1,0 +1,79 @@
+// Contracts for the AI layer. Model-agnostic: everything goes through a ModelTransport.
+// Nothing in this package can send, approve or release anything. It reads and drafts.
+
+export type ModelTier = "standard" | "hard";
+
+export type ModelMessage = { role: "user" | "assistant"; content: string };
+
+export type ModelRequest = {
+  system: string;
+  messages: ModelMessage[];
+  temperature: number;
+  maxTokens: number;
+  /** "json" asks for one JSON object as the whole answer. The prompt carries the schema. */
+  output: "text" | "json";
+  /** Which model class to use. The live transport maps a tier to a configured model id. */
+  tier: ModelTier;
+};
+
+export type ModelUsage = { inputTokens: number; outputTokens: number };
+
+export type ModelResponse = { text: string; usage: ModelUsage };
+
+export interface ModelTransport {
+  complete(request: ModelRequest): Promise<ModelResponse>;
+}
+
+export type DocumentKind =
+  | "payoff-letter"
+  | "commitment"
+  | "wire-instructions"
+  | "hoa-statement"
+  | "tax-bill"
+  | "recording-fees"
+  | "purchase-contract";
+
+export type DocumentPage = { page: number; lines: readonly string[] };
+
+/** A document as pages of text lines. Real PDFs are turned into this by the docs package. */
+export type DocumentInput = {
+  id: string;
+  kind: DocumentKind;
+  pages: readonly DocumentPage[];
+};
+
+export type ValueStatus = "accepted" | "needs-human" | "unknown";
+
+/** What one read said for one field, kept so a person can compare the reads. */
+export type Candidate = {
+  readIndex: number;
+  /** The value as normalised, or as the model wrote it when it was not a valid shape. */
+  value: string;
+  quote: string | null;
+  page: number | null;
+  /** True only if the shape is valid, the quote is on the cited page and the quote supports the value. */
+  verified: boolean;
+  problem: string | null;
+};
+
+export type ExtractedValue = {
+  field: string;
+  /** The trusted value. Null unless status is "accepted". Never zero, never a guess. */
+  value: string | null;
+  quote: string | null;
+  page: number | null;
+  status: ValueStatus;
+  /** Every non-empty answer from the reads, including the ones that lost. */
+  candidates: Candidate[];
+  reason: string;
+};
+
+export type ReadOutcome = { readIndex: number; ok: boolean; error: string | null; variant: string };
+
+export type DocumentReadResult = {
+  documentId: string;
+  kind: DocumentKind;
+  fields: Record<string, ExtractedValue>;
+  reads: ReadOutcome[];
+  usage: ModelUsage;
+};

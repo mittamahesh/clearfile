@@ -1,1 +1,42 @@
-export {};
+export { buildInboundRequest, classifyInbound } from "./classify-inbound";
+export type { DraftContext, DraftMessage, DraftPurpose } from "./draft-message";
+export { buildDraftRequest, draftMessage } from "./draft-message";
+export type { FieldDef, FieldType } from "./fields";
+export { FIELDS_BY_KIND } from "./fields";
+export type {
+  FileSummary,
+  InboundCategory,
+  InboundClassification,
+  InboundEmail,
+  MatchCandidate,
+} from "./inbound-types";
+export type { LiveTransportOptions } from "./live-transport";
+export {
+  createLiveTransport,
+  DEFAULT_HARD_MODEL,
+  DEFAULT_MODEL,
+  ModelTransportError,
+} from "./live-transport";
+export { normaliseText, quoteOnPage } from "./quote";
+export type { ReadDocumentOptions } from "./read-document";
+export { readDocument } from "./read-document";
+export type { ReadVariant } from "./read-prompts";
+export { buildReadRequest, DEFAULT_READ_VARIANTS } from "./read-prompts";
+export { RecordedResponseMissingError, RecordedTransport } from "./recorded-transport";
+export { hashRequest } from "./request-hash";
+export type {
+  Candidate,
+  DocumentInput,
+  DocumentKind,
+  DocumentPage,
+  DocumentReadResult,
+  ExtractedValue,
+  ModelMessage,
+  ModelRequest,
+  ModelResponse,
+  ModelTier,
+  ModelTransport,
+  ModelUsage,
+  ReadOutcome,
+  ValueStatus,
+} from "./types";

@@ -1,1 +1,82 @@
-export {};
+import { DOCUMENTS } from "./documents";
+import { EMAILS } from "./emails";
+import { EMAIL_EVAL_CASES } from "./eval-emails";
+import { OTHER_EVAL_CASES } from "./eval-other";
+import { PAYOFF_EVAL_CASES } from "./eval-payoff";
+import { FILES, TENANT } from "./tenant-and-files";
+import type {
+  DocumentFixture,
+  EmailEvalCase,
+  EmailFixture,
+  EvalCase,
+  FileFixture,
+  TenantFixture,
+} from "./types";
+
+export type { DemoStep } from "./messy-demo";
+export { DEMO_STEPS, MESSY_DEMO } from "./messy-demo";
+export type {
+  DocumentFixture,
+  DocumentKind,
+  DocumentPageFixture,
+  EmailEvalCase,
+  EmailFixture,
+  EmailTruth,
+  EvalCase,
+  EvalRead,
+  EvalReadField,
+  FileFixture,
+  TenantFixture,
+} from "./types";
+
+export function getTenant(): TenantFixture {
+  return TENANT;
+}
+
+export function listFiles(): FileFixture[] {
+  return FILES;
+}
+
+export function getFile(id: string): FileFixture {
+  const found = FILES.find((file) => file.id === id);
+  if (!found) throw new Error(`Unknown file fixture: ${id}`);
+  return found;
+}
+
+export function listDocuments(): DocumentFixture[] {
+  return DOCUMENTS;
+}
+
+export function getDocument(id: string): DocumentFixture {
+  const found = DOCUMENTS.find((document) => document.id === id);
+  if (!found) throw new Error(`Unknown document fixture: ${id}`);
+  return found;
+}
+
+export function listDocumentsForFile(fileId: string): DocumentFixture[] {
+  return DOCUMENTS.filter((document) => document.fileId === fileId);
+}
+
+export function listEmails(): EmailFixture[] {
+  return EMAILS;
+}
+
+export function getEmail(id: string): EmailFixture {
+  const found = EMAILS.find((email) => email.id === id);
+  if (!found) throw new Error(`Unknown email fixture: ${id}`);
+  return found;
+}
+
+export function listEmailsInThread(threadId: string): EmailFixture[] {
+  return EMAILS.filter((email) => email.threadId === threadId);
+}
+
+/** About 35 synthetic documents with known answers and three hand-written reads each. */
+export function listEvalCases(): EvalCase[] {
+  return [...PAYOFF_EVAL_CASES, ...OTHER_EVAL_CASES];
+}
+
+/** Inbox cases with hand-written model answers, some deliberately wrong. */
+export function listEmailEvalCases(): EmailEvalCase[] {
+  return EMAIL_EVAL_CASES;
+}

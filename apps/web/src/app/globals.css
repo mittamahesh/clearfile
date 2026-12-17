@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@clearfile/ui/theme.css";
+
+/* Tailwind only scans files it can see from here, so point it at the UI package. */
+@source "../../../../packages/ui/src";

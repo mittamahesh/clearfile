@@ -14,10 +14,13 @@
     "typecheck": "turbo run typecheck",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "merges-per-hour": "node scripts/merges-per-hour.mjs"
+    "merges-per-hour": "node scripts/merges-per-hour.mjs",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^5.0.1",

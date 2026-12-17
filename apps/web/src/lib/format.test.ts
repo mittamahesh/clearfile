@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  activityStamp,
+  daysBetween,
+  dueLabel,
+  formatCents,
+  formatDayDate,
+  formatLongDate,
+  formatShortDate,
+  formatTime,
+  greeting,
+  numberWord,
+  parseLocal,
+  plural,
+} from "./format";
+
+describe("formatCents", () => {
+  it("formats whole cents with commas and two decimals", () => {
+    expect(formatCents(21_240_018)).toBe("$212,400.18");
+    expect(formatCents(190_018)).toBe("$1,900.18");
+    expect(formatCents(600)).toBe("$6.00");
+    expect(formatCents(5)).toBe("$0.05");
+    expect(formatCents(0)).toBe("$0.00");
+  });
+
+  it("keeps the sign on negatives", () => {
+    expect(formatCents(-600)).toBe("-$6.00");
+  });
+
+  it("refuses anything that is not whole cents", () => {
+    expect(() => formatCents(10.5)).toThrow(RangeError);
+    expect(() => formatCents(Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe("dates", () => {
+  it("parses dates and datetimes without a time zone", () => {
+    expect(parseLocal("2026-12-17T08:30")).toEqual({
+      year: 2026,
+      month: 12,
+      day: 17,
+      hour: 8,
+      minute: 30,
+    });
+    expect(parseLocal("2027-01-08")).toEqual({ year: 2027, month: 1, day: 8, hour: 0, minute: 0 });
+  });
+
+  it("formats short, day and long dates", () => {
+    expect(formatShortDate("2026-12-22")).toBe("Dec 22");
+    expect(formatDayDate("2026-12-22")).toBe("Tue, Dec 22");
+    expect(formatDayDate("2027-01-08")).toBe("Fri, Jan 8");
+    expect(formatLongDate("2026-12-22")).toBe("Tuesday, December 22");
+  });
+
+  it("formats times on a 12 hour clock", () => {
+    expect(formatTime("2026-12-17T06:12")).toBe("6:12 am");
+    expect(formatTime("2026-12-17T12:00")).toBe("12:00 pm");
+    expect(formatTime("2026-12-17T00:05")).toBe("12:05 am");
+    expect(formatTime("2026-12-17T15:00")).toBe("3:00 pm");
+  });
+
+  it("counts calendar days across month and year ends", () => {
+    expect(daysBetween("2026-12-17", "2026-12-22")).toBe(5);
+    expect(daysBetween("2026-12-30T23:00", "2027-01-01")).toBe(2);
+    expect(daysBetween("2026-12-22", "2026-12-17")).toBe(-5);
+  });
+});
+
+describe("dueLabel", () => {
+  const now = "2026-12-17T08:30";
+
+  it("says noon plainly and marks today as urgent", () => {
+    expect(dueLabel("2026-12-17T12:00", now)).toEqual({ text: "Due by noon", urgent: true });
+    expect(dueLabel("2026-12-17T15:00", now)).toEqual({ text: "Due today, 3:00 pm", urgent: true });
+  });
+
+  it("describes tomorrow and later days", () => {
+    expect(dueLabel("2026-12-18T12:00", now)).toEqual({
+      text: "Due tomorrow, 12:00 pm",
+      urgent: false,
+    });
+    expect(dueLabel("2026-12-21T09:00", now)).toEqual({ text: "Due Mon, Dec 21", urgent: false });
+  });
+
+  it("flags anything past as overdue", () => {
+    expect(dueLabel("2026-12-16T09:00", now)).toEqual({ text: "Overdue", urgent: true });
+  });
+});
+
+describe("activityStamp", () => {
+  it("uses the time for today and the date otherwise", () => {
+    expect(activityStamp("2026-12-17T06:12", "2026-12-17T08:30")).toBe("Today 6:12 am");
+    expect(activityStamp("2026-12-16T15:20", "2026-12-17T08:30")).toBe("Dec 16");
+  });
+});
+
+describe("greeting, numberWord, plural", () => {
+  it("greets by time of day", () => {
+    expect(greeting("2026-12-17T08:30")).toBe("Good morning");
+    expect(greeting("2026-12-17T13:00")).toBe("Good afternoon");
+    expect(greeting("2026-12-17T19:00")).toBe("Good evening");
+  });
+
+  it("spells small numbers and falls back to digits", () => {
+    expect(numberWord(5)).toBe("Five");
+    expect(numberWord(14)).toBe("14");
+  });
+
+  it("pluralises", () => {
+    expect(plural(1, "approval")).toBe("1 approval");
+    expect(plural(3, "risk")).toBe("3 risks");
+    expect(plural(2, "box", "boxes")).toBe("2 boxes");
+  });
+});

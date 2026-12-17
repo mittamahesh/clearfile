@@ -1,0 +1,212 @@
+import type { ExtractedValue as AiValue, InboundClassification, ReadOutcome } from "@clearfile/ai";
+import type {
+  CallBackRecord,
+  Context,
+  ExtractedValue,
+  PaymentInstructions,
+  Role,
+  Severity,
+  User,
+  VerifiedInstructions,
+} from "@clearfile/core";
+import type { ClosingDayOwner, FeeLine, OutstandingItem } from "@clearfile/rules";
+
+/** The actor written on audit events that no person caused (the inbox, the reader). */
+export const SYSTEM_ACTOR = "system:clearfile";
+
+/** Queue items for mail that belongs to no file use this file id. */
+export const UNFILED = "unfiled";
+
+/**
+ * Everything the workflows need beyond core's store: what was read, who is chased, which
+ * payment instructions are verified. It lives next to the store and is rebuilt by the seed.
+ */
+export interface WorkflowContext extends Context {
+  tenantId: string;
+  ledger: Ledger;
+}
+
+export interface FieldReading {
+  /** What the three reads said, with every candidate kept for the review screen. */
+  ai: AiValue;
+  /** The same answer as core's contract, after the quote check. */
+  value: ExtractedValue;
+  /** Set when a person supplied or chose the value. */
+  resolvedBy?: { userId: string; at: string; note: string };
+}
+
+export interface DocumentReading {
+  documentId: string;
+  fileId: string;
+  /** The AI document kind the reads used (core's kind list is shorter). */
+  aiKind: string;
+  readAt: string;
+  fields: Record<string, FieldReading>;
+  reads: ReadOutcome[];
+}
+
+export interface DocumentMeta {
+  receivedAt: string;
+  emailId: string | null;
+}
+
+export type InboxOutcome = "attached" | "held" | "needs-person";
+
+export interface InboxRecord {
+  emailId: string;
+  fromAddress: string;
+  subject: string;
+  receivedAt: string;
+  classification: InboundClassification;
+  outcome: InboxOutcome;
+  fileId: string | null;
+  documentIds: string[];
+  queueItemId: string | null;
+}
+
+export interface ReviewFlag {
+  id: string;
+  fileId: string;
+  documentId: string;
+  code: string;
+  severity: Severity;
+  owner: Role;
+  reason: string;
+}
+
+export interface Resolution {
+  by: string;
+  at: string;
+  note: string;
+}
+
+export interface Contact {
+  name: string;
+  email: string;
+}
+
+export type ContactKey =
+  "hoa" | "payoffLender" | "lender" | "titlePlant" | "agent" | "buyer" | "manager";
+
+/** Payment instructions for a file's payoff. Only a person can move `requested` to `verified`. */
+export interface InstructionsState {
+  verified: VerifiedInstructions | null;
+  /** What a document or email now asks us to pay. Null when none has been read. */
+  requested: PaymentInstructions | null;
+  /** True from the moment a change is reported until a person verifies it. */
+  changePending: boolean;
+  changedAt: string | null;
+  callBack: CallBackRecord | null;
+  releaseApprovalId: string | null;
+}
+
+export interface ChaseRecord {
+  requirementId: string;
+  /** 1 first nudge, 2 second request, 3 escalation to the manager. */
+  level: 1 | 2 | 3;
+  draftId: string;
+  createdAt: string;
+}
+
+export interface Credit {
+  id: string;
+  label: string;
+  cents: number;
+  by: string;
+  at: string;
+}
+
+/** Facts about a file that no document supplies in the demo (they come from the order). */
+export interface FileFacts {
+  loanNumber: string | null;
+  orderNumber: string;
+  lenderName: string | null;
+  /** The payoff the order expected, in cents. */
+  payoffEstimateCents: number | null;
+  loanPrincipalCents: number | null;
+  /** Annual interest rate in thousandths of a percent: 6.710% is 6710. */
+  rateThousandthsPercent: number | null;
+  closingDayOwner: ClosingDayOwner;
+  taxYear: number;
+  /** Fee lines from the Loan Estimate and Closing Disclosure that no document read supplies. */
+  feeLines: FeeLine[];
+  /** When the borrower received the Closing Disclosure, or null if not yet. */
+  cdReceivedOn: string | null;
+  credits: Credit[];
+}
+
+export interface TrustAccount {
+  bankBalanceCents: number;
+  bookBalanceCents: number;
+  outstandingItems: OutstandingItem[];
+  /** One ledger per file, keyed by file id. */
+  clientBalancesCents: Record<string, number>;
+}
+
+export interface Ledger {
+  readings: Record<string, DocumentReading>;
+  docMeta: Record<string, DocumentMeta>;
+  inbox: Record<string, InboxRecord>;
+  flags: Record<string, ReviewFlag>;
+  /** Queue items a person (or the code, when the cause went away) has closed. */
+  resolvedQueue: Record<string, Resolution>;
+  /** Who a queue item is assigned to, by user id. */
+  assignments: Record<string, string>;
+  instructions: Record<string, InstructionsState>;
+  contacts: Record<string, Partial<Record<ContactKey, Contact>>>;
+  chases: Record<string, ChaseRecord[]>;
+  facts: Record<string, FileFacts>;
+  trust: TrustAccount;
+}
+
+export function findUser(ctx: WorkflowContext, role: Role): User | undefined {
+  return ctx.store.users.list(ctx.tenantId).find((u) => u.role === role);
+}
+
+/** The payment-instructions record for a file, created empty (nothing verified) on first use. */
+export function instructionsFor(ctx: WorkflowContext, fileId: string): InstructionsState {
+  const existing = ctx.ledger.instructions[fileId];
+  if (existing !== undefined) return existing;
+  const created: InstructionsState = {
+    verified: null,
+    requested: null,
+    changePending: false,
+    changedAt: null,
+    callBack: null,
+    releaseApprovalId: null,
+  };
+  ctx.ledger.instructions[fileId] = created;
+  return created;
+}
+
+/** The newest reading of a given AI document kind on a file, or undefined. */
+export function readingOf(
+  ctx: WorkflowContext,
+  fileId: string,
+  aiKind: string,
+): DocumentReading | undefined {
+  return Object.values(ctx.ledger.readings)
+    .filter((r) => r.fileId === fileId && r.aiKind === aiKind)
+    .sort((a, b) => (a.readAt < b.readAt ? 1 : a.readAt > b.readAt ? -1 : 0))[0];
+}
+
+export function createLedger(): Ledger {
+  return {
+    readings: {},
+    docMeta: {},
+    inbox: {},
+    flags: {},
+    resolvedQueue: {},
+    assignments: {},
+    instructions: {},
+    contacts: {},
+    chases: {},
+    facts: {},
+    trust: {
+      bankBalanceCents: 0,
+      bookBalanceCents: 0,
+      outstandingItems: [],
+      clientBalancesCents: {},
+    },
+  };
+}

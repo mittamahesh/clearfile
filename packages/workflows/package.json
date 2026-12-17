@@ -1,0 +1,16 @@
+{
+  "name": "@clearfile/workflows",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@clearfile/ai": "workspace:*",
+    "@clearfile/core": "workspace:*",
+    "@clearfile/fixtures": "workspace:*",
+    "@clearfile/rules": "workspace:*"
+  }
+}

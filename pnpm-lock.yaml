@@ -38,9 +38,24 @@ importers:
 
   apps/web:
     dependencies:
+      '@clearfile/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@clearfile/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@clearfile/fixtures':
+        specifier: workspace:*
+        version: link:../../packages/fixtures
+      '@clearfile/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@clearfile/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@clearfile/workflows':
+        specifier: workspace:*
+        version: link:../../packages/workflows
       '@fontsource/inter':
         specifier: ^5.3.2
         version: 5.3.2

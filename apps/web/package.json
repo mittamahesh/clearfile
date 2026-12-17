@@ -10,7 +10,12 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@clearfile/ai": "workspace:*",
+    "@clearfile/core": "workspace:*",
+    "@clearfile/fixtures": "workspace:*",
+    "@clearfile/rules": "workspace:*",
     "@clearfile/ui": "workspace:*",
+    "@clearfile/workflows": "workspace:*",
     "@fontsource/inter": "^5.3.2",
     "next": "^16.5.3",
     "react": "^19.3.1",

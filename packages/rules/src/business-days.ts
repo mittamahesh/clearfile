@@ -1,6 +1,6 @@
 import { isFederalHoliday } from "./federal-holidays";
 import { addDays, type DateError, type IsoDate, weekdayOf } from "./iso-date";
-import { err, ok, type Result } from "./result";
+import { err, ok, type Result, unwrap } from "./result";
 
 export type BusinessDayError = DateError | "year-not-supported" | "too-many-days";
 
@@ -43,12 +43,12 @@ export function addBusinessDays(date: IsoDate, count: number): Result<IsoDate, B
   let remaining = Math.abs(count);
   let cursor = date;
   while (remaining > 0) {
-    const next = addDays(cursor, step);
-    if (!next.ok) return next;
-    const open = isBusinessDay(next.value);
+    // The cursor is inside the supported years, so one day either way is a valid date.
+    const next = unwrap(addDays(cursor, step));
+    const open = isBusinessDay(next);
     if (!open.ok) return open;
     if (open.value) remaining -= 1;
-    cursor = next.value;
+    cursor = next;
   }
   return ok(cursor);
 }

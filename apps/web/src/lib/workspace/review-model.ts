@@ -4,6 +4,7 @@ import { parseMoney } from "@clearfile/rules";
 import { buildSettlement, type FieldReading, type WorkflowContext } from "@clearfile/workflows";
 import { formatCents, formatFullDate, plural } from "../format";
 import { datesInText } from "../highlight";
+import { choiceLabel } from "./choice-labels";
 import { documentTitle, flagQueueItemId, flagsOn } from "./documents";
 import { actorName } from "./team";
 import type { Labelled } from "./types";
@@ -41,6 +42,8 @@ export type FieldRow = {
   /** True when the highlight is the line that probably holds it, not a quote an AI gave. */
   focusIsGuess: boolean;
   candidates: CandidateRow[];
+  /** For a choice field, every answer the document can give, in plain words. Otherwise empty. */
+  options: { value: string; label: string }[];
   /** Dates printed near the value, offered as one-click choices. */
   suggestions: { value: string; label: string }[];
   resolved: { by: string; at: string; note: string } | null;
@@ -75,7 +78,8 @@ export type ReviewModel = {
   documentId: string;
   fileId: string;
   title: string;
-  pages: { page: number; lines: string[] }[];
+  /** `scan` marks a page a model transcribed from a picture: it may hold mistakes. */
+  pages: { page: number; lines: string[]; scan: boolean }[];
   read: boolean;
   fields: FieldRow[];
   flags: FlagRow[];
@@ -83,8 +87,11 @@ export type ReviewModel = {
   counts: { accepted: number; needsPerson: number };
 };
 
-export function displayValue(type: FieldType, value: string): string {
+/** The answer as a person reads it. `fieldKey` names the field so a choice shows in plain words. */
+export function displayValue(type: FieldType, value: string, fieldKey = ""): string {
   switch (type) {
+    case "choice":
+      return choiceLabel(fieldKey, value);
     case "money": {
       const cents = parseMoney(value);
       return cents.ok ? formatCents(cents.value) : value;
@@ -140,7 +147,7 @@ function fieldRow(
     (c): CandidateRow => ({
       read: c.readIndex + 1,
       value: c.value,
-      display: displayValue(def.type, c.value),
+      display: displayValue(def.type, c.value, def.key),
       quote: c.quote,
       page: c.page,
       verified: c.verified,
@@ -165,13 +172,17 @@ function fieldRow(
     hint: def.hint,
     status,
     chip: chipFor(status, byPerson),
-    display: value === null ? "Unknown" : displayValue(def.type, value),
+    display: value === null ? "Unknown" : displayValue(def.type, value, def.key),
     value,
     reads: agreement(read, totalReads),
     detail,
     focus,
     focusIsGuess: guess !== null && focus === guess,
     candidates,
+    options: (def.choices ?? []).map((c) => ({
+      value: c.value,
+      label: choiceLabel(def.key, c.value),
+    })),
     suggestions:
       def.type === "date" && status !== "accepted" && focus !== null
         ? datesInText(focus.quote).map((iso) => ({ value: iso, label: formatFullDate(iso) }))
@@ -230,6 +241,7 @@ export function buildReviewModel(ctx: WorkflowContext, documentId: string): Revi
   const doc = ctx.store.documents.get(ctx.tenantId, documentId);
   if (doc === undefined) return null;
   const reading = ctx.ledger.readings[documentId];
+  const scanPages = ctx.ledger.docMeta[documentId]?.upload?.scanPages ?? [];
   const defs = FIELDS_BY_KIND[(reading?.aiKind ?? "") as keyof typeof FIELDS_BY_KIND] ?? [];
   const fields =
     reading === undefined
@@ -251,7 +263,11 @@ export function buildReviewModel(ctx: WorkflowContext, documentId: string): Revi
     documentId,
     fileId: doc.fileId,
     title: documentTitle(ctx, doc),
-    pages: doc.pages.map((lines, index) => ({ page: index + 1, lines })),
+    pages: doc.pages.map((lines, index) => ({
+      page: index + 1,
+      lines,
+      scan: scanPages.includes(index + 1),
+    })),
     read: reading !== undefined,
     fields,
     flags,

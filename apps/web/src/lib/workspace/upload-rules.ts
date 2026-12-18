@@ -15,12 +15,17 @@ export const UPLOAD_KINDS: readonly { value: DocumentKind; label: string }[] = [
   { value: "tax-bill", label: "Tax bill" },
   { value: "recording-fees", label: "Recording fees" },
   { value: "purchase-contract", label: "Purchase contract" },
+  { value: "lien-search-report", label: "Lien search report" },
+  { value: "municipal-search-response", label: "City or county reply (permits, code, utilities)" },
+  { value: "assessor-record", label: "Assessor record" },
 ];
 
 export const LIVE_OFF_MESSAGE = "Live AI is off, so this demo can only read its sample documents.";
 export const PRIVACY_NOTICE =
-  "In live mode the text of this file is sent to an outside AI service to be read.";
-export const UPLOAD_HELP = `PDF files only, up to ${MAX_UPLOAD_MB} MB and ${MAX_UPLOAD_PAGES} pages.`;
+  "In live mode the text of this file is sent to an outside AI service to be read. For scanned pages, a picture of the page is sent too.";
+/** Most scanned pages (pages with no text) one upload may hold. Each is read twice by a model. */
+export const MAX_SCAN_PAGES = 10;
+export const UPLOAD_HELP = `PDF files only, up to ${MAX_UPLOAD_MB} MB and ${MAX_UPLOAD_PAGES} pages. Up to ${MAX_SCAN_PAGES} pages may be scans.`;
 
 export const TOO_BIG_MESSAGE = `This file is over ${MAX_UPLOAD_MB} MB, which is the limit. It was not read.`;
 /** Checks a choice in the browser, before anything is sent. The server checks again. */

@@ -1,21 +1,18 @@
 import type { User } from "@clearfile/core";
 import { can } from "@clearfile/core";
 import { PdfLimitError, PdfReadError, pdfToPages, toDocumentInput } from "@clearfile/docs";
-import {
-  addUploadedPdf,
-  type DemoRuntime,
-  processDocument,
-  SCAN_MESSAGE,
-} from "@clearfile/workflows";
+import { addUploadedPdf, type DemoRuntime, processDocument } from "@clearfile/workflows";
 import type { ActionResult } from "./commands";
 import { ROLE_LABEL } from "./team";
 import {
   LIVE_OFF_MESSAGE,
+  MAX_SCAN_PAGES,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_PAGES,
   TOO_BIG_MESSAGE,
   UPLOAD_KINDS,
 } from "./upload-rules";
+import { readScannedPages, scannedPageNumbers, TOO_MANY_SCANS_MESSAGE } from "./upload-scan";
 
 const NOT_PDF_MESSAGE =
   "Only PDF files can be uploaded. This file is not a PDF, so it was not read.";
@@ -65,17 +62,36 @@ export type UploadInput = {
 const refused = (message: string): ActionResult => ({ ok: false, message });
 
 /**
- * A person uploads a real PDF on a file. Every limit is checked before the file is parsed, the
- * text layer is read locally, and a scan (a page with no text) goes to a person without any model
- * being called. Otherwise the existing three-read flow runs: quotes are checked against their
- * pages, anything unproven goes to a person, and the audit trail records the upload and the read.
- * When live AI is off nothing is stored, so the demo cannot invent a reading.
+ * What a person is told when a PDF is kept but a person has to read it. The file stays on the file,
+ * so nothing they uploaded is lost, and no model is asked to guess.
+ */
+const held = (message: string): ActionResult => ({ ok: true, message });
+
+/**
+ * A person uploads a real PDF on a file. Every limit is checked before the file is parsed and the
+ * text layer is read locally. Pages with no text (scans) are drawn as pictures and transcribed by
+ * the model, twice; a value from such a page always waits for a person. The model is first asked
+ * what kind of document this is, and a mismatch means nothing is read. Anything that fails on the
+ * way keeps the file with a person and never throws. Then the existing three-read flow runs:
+ * quotes are checked against their pages, anything unproven goes to a person, and the audit trail
+ * records the upload and the read. When live AI is off nothing is stored, so the demo cannot
+ * invent a reading.
  */
 export async function uploadPdf(
   rt: DemoRuntime,
   actor: User,
   input: UploadInput,
 ): Promise<ActionResult> {
+  try {
+    return await readUpload(rt, actor, input);
+  } catch {
+    // Nothing here is meant to throw. If something does, a person gets a plain sentence, never
+    // an error page or a library message, and a file already stored stays stored.
+    return refused(UNEXPECTED_MESSAGE);
+  }
+}
+
+async function readUpload(rt: DemoRuntime, actor: User, input: UploadInput): Promise<ActionResult> {
   const { ctx } = rt;
   if (!can(actor, "document:upload", { tenantId: ctx.tenantId, fileId: input.fileId })) {
     return refused(`A ${ROLE_LABEL[actor.role].toLowerCase()} cannot upload documents.`);
@@ -100,25 +116,42 @@ export async function uploadPdf(
     return refused(readFailure(error));
   }
 
-  const added = addUploadedPdf(ctx, actor, {
+  const scans = scannedPageNumbers(extracted);
+  const base = {
     fileId: input.fileId,
     aiKind: kind.value,
     fileName: cleanFileName(input.fileName),
-    pages: toDocumentInput(extracted, { id: input.fileId, kind: kind.value }).pages.map((page) => [
-      ...page.lines,
-    ]),
-    scan: extracted.needsOcr,
-  });
-  if (!added.ok) return refused(added.reason);
-  if (extracted.needsOcr) return { ok: true, message: SCAN_MESSAGE };
+  };
+  let pages = toDocumentInput(extracted, { id: input.fileId, kind: kind.value }).pages.map(
+    (page) => [...page.lines],
+  );
+  let scanPages: number[] = [];
+  if (scans.length > MAX_SCAN_PAGES) {
+    const kept = addUploadedPdf(ctx, actor, { ...base, pages, hold: TOO_MANY_SCANS_MESSAGE });
+    return kept.ok ? held(TOO_MANY_SCANS_MESSAGE) : refused(kept.reason);
+  }
+  if (scans.length > 0) {
+    const read = await readScannedPages(input.bytes, extracted, scans, rt.transport);
+    if (!read.ok) {
+      const kept = addUploadedPdf(ctx, actor, { ...base, pages, hold: read.message });
+      return kept.ok ? held(read.message) : refused(kept.reason);
+    }
+    pages = read.pages;
+    scanPages = read.scanPages;
+  }
 
-  const read = await processDocument(ctx, added.value.documentId, rt.transport);
+  const added = addUploadedPdf(ctx, actor, { ...base, pages, scanPages });
+  if (!added.ok) return refused(added.reason);
+  const read = await processDocument(ctx, added.value.documentId, rt.transport, {
+    checkKind: true,
+  });
   if (!read.ok) return refused(read.reason);
   if (read.value.reads.every((outcome) => !outcome.ok)) return refused(NO_ANSWER_MESSAGE);
   const fields = Object.values(read.value.fields);
   const accepted = fields.filter((f) => f.value.status === "accepted").length;
+  const waiting = scanPages.length > 0 ? " Values from scanned pages always wait for you." : "";
   return {
     ok: true,
-    message: `Read three times. ${accepted} of ${fields.length} values accepted, the rest wait for you.`,
+    message: `Read three times. ${accepted} of ${fields.length} values accepted, the rest wait for you.${waiting}`,
   };
 }

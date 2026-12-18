@@ -1,4 +1,4 @@
-import type { ModelRequest, ModelResponse, ModelTransport } from "@clearfile/ai";
+import type { ContentPart, ModelRequest, ModelResponse, ModelTransport } from "@clearfile/ai";
 import { createDemoRuntime, type DemoRuntime } from "@clearfile/workflows";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
@@ -32,18 +32,65 @@ const ANSWERS = {
   parcel_number: { value: "TEST-0001-0002", quote: "Parcel number: TEST-0001-0002", page: 1 },
 };
 
-/** A stand-in for the model that answers every read the same. It counts its calls. */
+/** What the scripted model says besides the three reads. */
+export type Script = {
+  /** The answer to "what kind of document is this?". "fail" makes the call fail. Default tax-bill. */
+  kind?: string;
+  /** Make the three reads fail (the type check and transcriptions still answer). */
+  readsFail?: boolean;
+  /** The lines it sees on a scanned page, for the first or second transcription. "fail" fails. */
+  scan?: (page: number, version: 1 | 2) => string[] | "fail";
+};
+
+const textOf = (request: ModelRequest): string =>
+  request.messages
+    .flatMap((m): ContentPart[] =>
+      typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content,
+    )
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("\n");
+
+const hasImage = (request: ModelRequest): boolean =>
+  request.messages.some(
+    (m) => typeof m.content !== "string" && m.content.some((part) => part.type === "image"),
+  );
+
+/**
+ * A stand-in for the model. It tells the three kinds of call apart (a type check, a transcription
+ * of a picture, a read), answers each from its script, and counts them.
+ */
 export class ScriptedTransport implements ModelTransport {
   calls = 0;
+  reads = 0;
+  kindChecks = 0;
+  scans = 0;
   requests: ModelRequest[] = [];
 
-  constructor(private readonly answer: (call: number) => Record<string, unknown> = () => ANSWERS) {}
+  constructor(
+    private readonly answer: (call: number) => Record<string, unknown> = () => ANSWERS,
+    private readonly script: Script = {},
+  ) {}
 
   async complete(request: ModelRequest): Promise<ModelResponse> {
     this.requests.push(request);
     this.calls += 1;
-    const fields = this.answer(this.calls);
-    return { text: JSON.stringify({ fields }), usage: { inputTokens: 1, outputTokens: 1 } };
+    const usage = { inputTokens: 1, outputTokens: 1 };
+    if (hasImage(request)) {
+      this.scans += 1;
+      const page = Number(/page (\d+)/i.exec(textOf(request))?.[1] ?? 0);
+      const lines = this.script.scan?.(page, request.tier === "hard" ? 2 : 1) ?? [];
+      if (lines === "fail") throw new Error("the scripted model is down");
+      return { text: JSON.stringify({ lines }), usage };
+    }
+    if (textOf(request).includes("What kind of document is this?")) {
+      this.kindChecks += 1;
+      const kind = this.script.kind ?? "tax-bill";
+      if (kind === "fail") throw new Error("the scripted model is down");
+      return { text: JSON.stringify({ kind, description: "scripted" }), usage };
+    }
+    this.reads += 1;
+    if (this.script.readsFail) throw new Error("the scripted model is down");
+    return { text: JSON.stringify({ fields: this.answer(this.reads) }), usage };
   }
 }
 

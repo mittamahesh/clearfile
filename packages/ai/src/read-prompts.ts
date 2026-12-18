@@ -36,8 +36,10 @@ const SYSTEM_PROMPT = [
   "A field that lists choices takes exactly one of the listed choices, or null if the document does not say. Never assume a choice.",
   "Copy an amount as printed. Never turn an annual or quarterly amount into a monthly one.",
   "For a status or a nothing-found answer (paid, none, no liens, no open permits), quote the heading line and the status line under it, as whole lines. A bare YES or NO, or a status that sits under a different heading, is not proof. If the page says pending, under review or unable to determine, return null.",
+  "If a heading ends in a colon, the status may be a row on the next line: quote both lines. If a label and its status are one cell of a long line, quote the whole line or only that cell. A sentence that wraps over two lines may be quoted as one line.",
+  "A date or a year counts only if the page prints it. A report date may be labelled Report Date, Search Date, Date Prepared, Effective Date, As Of, Good Through or Dated. A tax year may be printed as a heading such as 2025 Property Tax or a row such as 2025: PAID.",
   "A balance is only an amount the page prints. Never turn a missing balance, or the words no balance, into 0.00.",
-  "For a value from a table with a row for each year, quote the line with the column headings and the one row of the current tax year, as whole lines. Never use another year's row.",
+  "For a value from a table with a row for each year, quote the line with the column headings and the one row of the current tax year, as whole lines. Never use another year's row. If the years are the column headings, quote the line of years and the one row of that value.",
 ].join("\n");
 
 export function renderDocument(document: DocumentInput): string {

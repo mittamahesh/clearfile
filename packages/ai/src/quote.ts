@@ -1,5 +1,18 @@
 import { canonicalMoney, choicesIn, type FieldDef } from "./fields";
+import {
+  cellsOf,
+  findPage,
+  normaliseText,
+  pageLines,
+  type QuotePlace,
+  quoteIsWholeLines,
+  quoteLines,
+} from "./quote-lines";
+import { coversNames, nameBlock } from "./quote-names";
+import { isPrintedAmount, tableCell, yearTable } from "./quote-tables";
 import type { DocumentInput } from "./types";
+
+export { normaliseText, type QuotePlace, quoteIsWholeLines, tableCell };
 
 const MONTHS = [
   "january",
@@ -15,28 +28,6 @@ const MONTHS = [
   "november",
   "december",
 ];
-
-/** Lower case, one space between words, plain quotes. Used for every text comparison. */
-export function normaliseText(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-function findPage(document: DocumentInput, page: number) {
-  return document.pages.find((candidate) => candidate.page === page);
-}
-
-function quoteLines(quote: string): string[] {
-  return quote
-    .split(/\r?\n/)
-    .map(normaliseText)
-    .filter((line) => line !== "");
-}
 
 /**
  * True if the quote is on the cited page. A quote that runs on as one piece must appear as one
@@ -101,18 +92,10 @@ export function digitRuns(text: string): string[] {
   return (text.match(/\d(?:[\d -]*\d)?/g) ?? []).map((run) => run.replace(/[\s-]/g, ""));
 }
 
-/** Where a quote was cited, so the lines around it can be used as context. */
-export type QuotePlace = { document: DocumentInput; page: number };
-
 const CONTEXT_LINES = 3;
 /** Other page lines a reordered multi-line quote may have between its own lines. */
 const EXTRA_LINES = 2;
 const HEADING_LINES = 3;
-
-function pageLines(place: QuotePlace): string[] {
-  const cited = findPage(place.document, place.page);
-  return (cited?.lines ?? []).map((line) => line.trim()).filter((line) => line !== "");
-}
 
 /** "Unpaid principal balance: $1.00" names its own field. A line before it cannot rename it. */
 function hasOwnLabel(line: string): boolean {
@@ -140,55 +123,13 @@ function headingLines(place: QuotePlace): string[] {
 
 function cueShown(field: FieldDef, quote: string, place: QuotePlace | undefined): boolean {
   if (field.cues.some((cue) => cue.test(quote))) return true;
+  if (field.impliedYear?.some((form) => form.test(quote))) return true;
   const first = quote.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
   if (!place || hasOwnLabel(first)) return false;
   if (linesBefore(quote, place).some((line) => field.cues.some((cue) => cue.test(line))))
     return true;
   const headingCues = field.headingCues ?? [];
   return headingLines(place).some((line) => headingCues.some((cue) => cue.test(line)));
-}
-
-/** True if the quote is one or more complete, consecutive lines of the cited page. */
-export function quoteIsWholeLines(quote: string, place: QuotePlace): boolean {
-  const wanted = quoteLines(quote);
-  const onPage = pageLines(place).map(normaliseText);
-  for (let start = 0; wanted.length > 0 && start + wanted.length <= onPage.length; start++) {
-    if (wanted.every((line, offset) => onPage[start + offset] === line)) return true;
-  }
-  return false;
-}
-
-const CELL_BREAK = /\s{2,}|\t|\s*\|\s*/;
-const cellsOf = (line: string): string[] =>
-  line
-    .trim()
-    .split(CELL_BREAK)
-    .map((cell) => cell.trim())
-    .filter((cell) => cell !== "");
-
-/**
- * The cell of a table row under the column heading that matches `column`. The quote must be
- * exactly two page lines: the line with the column headings, then the one row, with no second
- * set of headings between them and the same number of cells in both. Anything less returns null.
- */
-export function tableCell(column: RegExp, quote: string, place: QuotePlace): string | null {
-  const wanted = quoteLines(quote);
-  const lines = pageLines(place);
-  const normal = lines.map(normaliseText);
-  const [headText, rowText] = wanted;
-  if (wanted.length !== 2 || headText === undefined || rowText === undefined) return null;
-  const head = normal.indexOf(headText);
-  const row = normal.indexOf(rowText);
-  const unique = head === normal.lastIndexOf(headText) && row === normal.lastIndexOf(rowText);
-  if (head < 0 || row <= head || !unique) return null;
-  const headings = cellsOf(lines[head] ?? "");
-  const hits = headings.flatMap((cell, index) => (column.test(cell) ? [index] : []));
-  const cells = cellsOf(lines[row] ?? "");
-  const another = lines
-    .slice(head + 1, row)
-    .some((line) => cellsOf(line).some((c) => column.test(c)));
-  if (hits.length !== 1 || cells.length !== headings.length || another) return null;
-  return cells[hits[0] as number] ?? null;
 }
 
 /** A line that carries a date without a label of its own, like one tier of a pay-by table. */
@@ -214,6 +155,30 @@ export function datesNearCues(field: FieldDef, quote: string, place: QuotePlace)
   return [...found];
 }
 
+function yearsOf(forms: readonly RegExp[], text: string): Set<string> {
+  const years = new Set<string>();
+  for (const form of forms) {
+    for (const match of text.matchAll(new RegExp(form.source, "gi"))) {
+      if (match[1]) years.add(match[1]);
+    }
+  }
+  return years;
+}
+
+/**
+ * The one year a year is printed as, in the quote and on the whole cited page, in the forms
+ * that name a tax year without saying "tax year" ("2025 Property Tax", "2025: PAID"). Two years
+ * in those forms, in the quote or anywhere on the page, and no year is clear: null.
+ */
+function onlyYear(forms: readonly RegExp[], quote: string, place: QuotePlace): string | null {
+  const inQuote = yearsOf(forms, quote);
+  const onPage = yearsOf(forms, pageLines(place).join("\n"));
+  const [year] = inQuote;
+  return inQuote.size === 1 && onPage.size === 1 && onPage.has(year as string)
+    ? (year as string)
+    : null;
+}
+
 /**
  * Does the quote prove the value for this field? The quote must carry a cue for the field,
  * either in itself or, when it has no label of its own, in the lines just before it on the cited
@@ -228,12 +193,20 @@ export function quoteSupports(
   place?: QuotePlace,
 ): boolean {
   if (!cueShown(field, quote, place)) return false;
-  if (field.wholeLines && (!place || !quoteIsWholeLines(quote, place))) return false;
+  const mode = { wrapped: field.wrapped === true, cells: field.cellQuote === true };
+  if (field.wholeLines && (!place || !quoteIsWholeLines(quote, place, mode))) return false;
   switch (field.type) {
     case "money": {
       if (field.column) {
         const cell = place ? tableCell(field.column, quote, place) : null;
-        return cell !== null && canonicalMoney(cell) === value;
+        if (cell !== null) return isPrintedAmount(cell) && canonicalMoney(cell) === value;
+        const years = field.yearRow && place ? yearTable(field.yearRow, quote, place) : null;
+        if (years) return years.cells.some((cell) => canonicalMoney(cell) === value);
+        // A heading line of several columns and a row that could not be read is not a quote of
+        // one amount: the amount may sit under another heading.
+        const heading = quote.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
+        if (!field.columnOptional || (quoteLines(quote).length > 1 && cellsOf(heading).length > 1))
+          return false;
       }
       const amounts = amountsIn(quote);
       return amounts.length === 1 && amounts[0] === value;
@@ -254,7 +227,17 @@ export function quoteSupports(
       const pageText = place ? pageLines(place).join("\n") : null;
       return pageText !== null && !blockers.some((blocker) => blocker.test(pageText));
     }
-    case "text":
+    case "text": {
+      const forms = field.impliedYear ?? [];
+      if (forms.some((form) => form.test(quote)) && !field.cues.some((cue) => cue.test(quote))) {
+        return place !== undefined && onlyYear(forms, quote, place) === value;
+      }
+      if (field.blockLabel && place) {
+        const names = nameBlock(field.blockLabel, quote, place);
+        if (names === false) return false;
+        if (names) return coversNames(value, names);
+      }
       return normaliseText(quote).includes(normaliseText(value));
+    }
   }
 }

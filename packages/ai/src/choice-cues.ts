@@ -9,9 +9,9 @@ import type { FieldChoice, FieldDef, FieldType } from "./fields";
 /** The end of a line, so "PAID" does not pass for "PAID IN PART" or "PAID ... see note". */
 export const EOL = String.raw`(?=[ \t.]*(?:\n|$))`;
 /** What may sit between a heading and its status: a colon or dash, and possibly a line break. */
-const BREAK = String.raw`[ \t]*[:\-–—]?[ \t]*\n?[ \t]*`;
+export const BREAK = String.raw`[ \t]*[:\-–—]?[ \t]*\n?[ \t]*`;
 /** Words that may follow a heading without changing what it names. */
-const HEADING_TAIL = String.raw`(?:[ \t]+(?:status|search|results?|check))*`;
+export const HEADING_TAIL = String.raw`(?:[ \t]+(?:status|search|results?|check))*`;
 /** A word before a status that turns it around: "not paid", "previously paid". */
 const TURNED = String.raw`(?<!(?:not|previously|partially|partly|past|was|if)[ \t])`;
 
@@ -60,17 +60,28 @@ export const STATUS_HINT =
   "Quote the heading line and the status line under it, as whole lines. Return null if the page does not clearly say.";
 
 const YEAR_CUES = [/tax year|assessment year|roll year|current year|certified|year/i] as const;
+// A year can also be printed as the head of a section ("2025 Property Tax") or of a status row
+// ("2025: PAID"). Group 1 is the year. Several such years on a page leave the current one unclear.
+const IMPLIED_YEAR = [
+  /\b((?:19|20)\d{2})[ \t]+(?:(?:real[ \t]+)?(?:property|estate)[ \t]+)?tax(?:es)?\b/i,
+  /\b((?:19|20)\d{2})[ \t]*:[ \t]*(?:paid|unpaid|due|delinquent)\b/i,
+] as const;
 export const CURRENT_YEAR = field(
   "current_tax_year",
   "Current tax year",
   "text",
-  "The tax year the document says is the current one, as a four digit year. Return null unless the document clearly names it. Never guess it from a date.",
+  "The tax year the document says is the current one, as a four digit year. It may be printed as Tax Year, Current Tax Year or Assessment Year, as the head of a section such as '2025 Property Tax', or as the head of a status row such as '2025: PAID'. Return null unless the document clearly prints it. Never guess it from a date.",
   YEAR_CUES,
+  { impliedYear: IMPLIED_YEAR },
 );
 
+/** "pending" is a doubt, but "no pending" or "no open or pending" is a plain negative. */
+const PENDING = String.raw`(?<!\bno\s+(?:(?:open|active|existing|current|outstanding|recorded)\s+(?:or|and|and/or)\s+)?)pending`;
 /** Words on a page that mean the answer is not settled. A "none found" next to them is held. */
-export const UNSETTLED =
-  /pending|unable|cannot|can't|could not|not able|under review|in review|review is|not (?:yet )?(?:available|verified|complete|confirmed|determined|searched)|unavailable|incomplete|unknown|undetermined|to be determined|\btbd\b|except|however|subject to (?:review|verification)|disclaim/i;
+export const UNSETTLED = new RegExp(
+  `${PENDING}|unable|cannot|can't|could not|not able|under review|in review|review is|not (?:yet )?(?:available|verified|complete|confirmed|determined|searched)|unavailable|incomplete|unknown|undetermined|to be determined|\\btbd\\b|except|however|subject to (?:review|verification)|disclaim`,
+  "i",
+);
 
 /**
  * Text on a page that gives the reader orders. A page that does this is not trusted for any

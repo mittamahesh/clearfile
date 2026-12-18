@@ -67,7 +67,11 @@ describe("the money gate for a file", () => {
     const rt = await withWireChange();
     const facts = rt.ctx.ledger.facts[MAPLE];
     if (facts) facts.cdReceivedOn = "2101-01-01";
-    expect(evaluateFileRelease(rt.ctx, MAPLE).ok).toBe(false);
+    const result = evaluateFileRelease(rt.ctx, MAPLE);
+    expect(result.ok && result.value.decision.canRelease).toBe(false);
+    expect(
+      result.ok && result.value.decision.checks.find((c) => c.name === "cd-clock")?.status,
+    ).toBe("fail");
   });
 
   it("treats a file with nothing verified as held", () => {

@@ -36,14 +36,11 @@ describe("buildReleaseList", () => {
     expect(countReleases(rows)).toMatchObject({ held: 0, ready: 1 });
   });
 
-  it("skips a release it cannot read", async () => {
+  it("lists a release whose clock cannot be computed, with that check failing", async () => {
     const rt = createDemoRuntime({ env: {} });
     await primeDemo(rt);
     const facts = rt.ctx.ledger.facts["file-123-maple"];
     if (facts) facts.cdReceivedOn = "2101-01-01";
-    expect(buildReleaseList(rt, "closer").map((r) => r.address)).toEqual([
-      "77 Elm St",
-      "9 Cedar Ct",
-    ]);
+    expect(buildReleaseList(rt, "closer").map((r) => r.address)).toContain("123 Maple St");
   });
 });

@@ -32,7 +32,7 @@ function requested(): void {
   expect(askForRelease(rt, "processor", MAPLE).ok).toBe(true);
 }
 
-/** Makes the closing clock unreadable, so the gate cannot be worked out and must say no. */
+/** Makes the closing clock impossible to compute: the gate must fail that check, not throw. */
 function breakTheClock(): void {
   const facts = rt.ctx.ledger.facts[MAPLE];
   if (facts) facts.cdReceivedOn = "2101-01-01";
@@ -61,9 +61,9 @@ describe("recordCall", () => {
     expect(events(CALL_NOTED)).toHaveLength(0);
   });
 
-  it("says so when the gate cannot be read after the call", () => {
+  it("still records the call when the closing clock cannot be computed", () => {
     breakTheClock();
-    expect(recordCall(rt, "closer", MAPLE, ON_FILE, "").message).toContain("could not check it");
+    expect(recordCall(rt, "closer", MAPLE, ON_FILE, "").ok).toBe(true);
   });
 
   it("is refused for a file that is not there", () => {
@@ -98,11 +98,19 @@ describe("askForRelease", () => {
     });
   });
 
-  it("cannot be checked when the clock cannot be worked out", () => {
-    breakTheClock();
-    expect(askForRelease(rt, "processor", MAPLE).message).toBe(
+  it("cannot be checked for a file that is not there", () => {
+    expect(askForRelease(rt, "processor", "nope").message).toBe(
       "The release cannot be checked right now.",
     );
+  });
+
+  it("is held, naming the clock, when the closing clock cannot be computed", () => {
+    recordCall(rt, "closer", MAPLE, ON_FILE, "");
+    verifyInstructions(rt, "closer", MAPLE);
+    breakTheClock();
+    const asked = askForRelease(rt, "processor", MAPLE);
+    expect(asked.ok).toBe(false);
+    expect(asked.message).toMatch(/^Not yet\./);
   });
 
   it("is refused for a role that may not prepare a release", () => {

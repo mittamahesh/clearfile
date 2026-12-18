@@ -59,6 +59,16 @@ describe("cd-clock", () => {
     expect(checkCdClock("2026-03-11", "2026-03-20", none).status).toBe("pass");
   });
 
+  it("fails, not throws, when the clock cannot be computed for a date", () => {
+    const check = checkCdClock("2026-03-11", "2026-03-16", () => true);
+    expect(check).toEqual({
+      name: "cd-clock",
+      status: "fail",
+      detail: "The 3-day clock cannot be computed for these dates",
+    });
+    expect(checkCdClock("9999-12-31", "9999-12-31", none).status).toBe("fail");
+  });
+
   it("fails closing before the CD was even received", () => {
     expect(checkCdClock("2026-03-11", "2026-03-01", none).status).toBe("fail");
   });

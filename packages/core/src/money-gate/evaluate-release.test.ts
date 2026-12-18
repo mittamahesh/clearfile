@@ -38,6 +38,18 @@ describe("evaluateRelease", () => {
     }
   });
 
+  it("returns a failing cd-clock check, and does not throw, for dates it cannot compute", () => {
+    const input: ReleaseInput = {
+      ...cleanRelease(),
+      cdReceivedOn: "2100-12-30",
+      consummationOn: "2101-01-15",
+      isHoliday: () => true,
+    };
+    const decision = evaluateRelease(input);
+    expect(statusOf(input, "cd-clock")).toBe("fail");
+    expect(decision.canRelease).toBe(false);
+  });
+
   it("never prints a full account number", () => {
     const text = JSON.stringify(evaluateRelease(wireChangeScenario()));
     expect(text).not.toContain("5550014417");

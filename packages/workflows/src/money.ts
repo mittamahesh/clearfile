@@ -105,13 +105,7 @@ export interface FileRelease {
 export function evaluateFileRelease(ctx: WorkflowContext, fileId: string): Result<FileRelease> {
   const input = buildReleaseInput(ctx, fileId);
   if (!input.ok) return refuse(input.reason);
-  let decision: ReleaseDecision;
-  try {
-    decision = evaluateRelease(input.value);
-  } catch {
-    // The gate throws when it cannot work out the Closing Disclosure clock. That is a "no".
-    return refuse("The release cannot be checked because the closing clock cannot be worked out");
-  }
+  const decision = evaluateRelease(input.value);
   return ok({
     fileId,
     decision,

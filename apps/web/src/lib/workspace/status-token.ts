@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { addDays, can, type User } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
 import { TODAY } from "./basics";
@@ -6,17 +6,27 @@ import { TODAY } from "./basics";
 /**
  * A client status link is `file-id.expiry.signature`. The signature covers the file id and the
  * expiry, so a link cannot be pointed at another file or kept alive. It opens one file, read-only,
- * through that file's client link user. The secret comes from the server environment; the demo
- * default is only for synthetic data.
+ * through that file's client link user. The secret comes from `CLEARFILE_LINK_SECRET`. When it is
+ * not set, a random secret is made once per server process, so no secret is ever written in the
+ * code and links from one run stop working after a restart.
  */
-const DEMO_SECRET = "clearfile-demo-link-secret";
+const FALLBACK = Symbol.for("clearfile.link-secret");
+type Holder = { [FALLBACK]?: string };
+
+/** One random secret per process, held on globalThis so every route bundle shares it. */
+function processSecret(): string {
+  const holder = globalThis as Holder;
+  holder[FALLBACK] ??= randomBytes(32).toString("base64url");
+  return holder[FALLBACK];
+}
 
 function sign(payload: string, secret: string): string {
   return createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 24);
 }
 
 function secretFrom(env: Record<string, string | undefined>): string {
-  return env.CLEARFILE_LINK_SECRET ?? DEMO_SECRET;
+  const configured = env.CLEARFILE_LINK_SECRET;
+  return configured !== undefined && configured !== "" ? configured : processSecret();
 }
 
 /** Links last 30 days past the closing date. */

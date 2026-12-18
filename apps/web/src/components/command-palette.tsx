@@ -3,22 +3,23 @@
 import { cx, Icon } from "@clearfile/ui";
 import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
-import { buildCommands, moveActive, searchCommands } from "../lib/command-search";
-import { FILES } from "../lib/demo-data";
+import { buildCommands, type Command, moveActive, searchCommands } from "../lib/command-search";
 
 export type CommandPaletteProps = {
   open: boolean;
   onClose: () => void;
+  /** Every file, built on the server from the shared workspace. */
+  fileCommands: Command[];
 };
 
 /** Cmd+K or Ctrl+K: jump to any screen or file. Built on a native dialog for focus and Escape. */
-export function CommandPalette({ open, onClose }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, fileCommands }: CommandPaletteProps) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
-  const commands = useMemo(() => buildCommands(FILES), []);
+  const commands = useMemo(() => buildCommands(fileCommands), [fileCommands]);
   const results = useMemo(() => searchCommands(commands, query), [commands, query]);
   const activeCommand = results[active];
 

@@ -10,7 +10,10 @@ const PORT = 3100;
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.spec.ts",
-  fullyParallel: true,
+  // The demo workspace lives in the server's memory and is shared by every test, so tests that
+  // change it run one at a time and put the morning back first (see helpers.ts).
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",

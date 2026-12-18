@@ -1,10 +1,12 @@
+import { getRuntime } from "./runtime";
+
 /**
- * Synthetic demo data for the Maple Title tenant. Every name, address and amount here is
- * made up. Wave-2 work replaces this module with the real packages; screens read it only
- * through the view-model helpers in this folder.
+ * A one-function bridge that only the settlement stub screen still uses (that screen belongs to
+ * another work package). It reads the real workspace. Delete this file when the settlement screen
+ * stops importing it.
  */
-export { FILES, fileById, fileByToken } from "./demo/files";
-export { SAMPLE_INTAKE } from "./demo/intake";
-export { OVERNIGHT, QUEUE_ITEMS } from "./demo/queue";
-export { CURRENT_USER, DEMO_NOW, memberById, TEAM, TENANT } from "./demo/team";
-export type * from "./demo/types";
+export function fileById(id: string): { id: string; address: string } | undefined {
+  const { ctx } = getRuntime();
+  const file = ctx.store.files.get(ctx.tenantId, id);
+  return file === undefined ? undefined : { id: file.id, address: file.address };
+}

@@ -1,6 +1,6 @@
-import type { DemoFile, StatusTone } from "./demo-data";
 import { formatDayDate } from "./format";
 import { stageLabel } from "./stages";
+import type { FileCard, StatusTone } from "./workspace/types";
 
 export type FileFilter = "all" | "needs-you" | "waiting" | "clear";
 export type FileSortKey = "closes" | "address" | "stage";
@@ -20,7 +20,7 @@ const FILTER_TONES: Record<Exclude<FileFilter, "all">, StatusTone[]> = {
 };
 
 /** Match every word of the query against the address, people and lender. */
-export function matchesQuery(file: DemoFile, query: string): boolean {
+export function matchesQuery(file: FileCard, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const haystack = [file.address, file.buyer, file.seller, file.lender, file.status.label]
@@ -30,10 +30,10 @@ export function matchesQuery(file: DemoFile, query: string): boolean {
 }
 
 export function filterFiles(
-  files: readonly DemoFile[],
+  files: readonly FileCard[],
   query: string,
   filter: FileFilter,
-): DemoFile[] {
+): FileCard[] {
   return files.filter(
     (file) =>
       matchesQuery(file, query) &&
@@ -42,7 +42,7 @@ export function filterFiles(
 }
 
 export function filterCounts(
-  files: readonly DemoFile[],
+  files: readonly FileCard[],
   query: string,
 ): Record<FileFilter, number> {
   return {
@@ -54,21 +54,21 @@ export function filterCounts(
 }
 
 /** Closed files always sit below the ones still in progress. */
-function isClosed(file: DemoFile): boolean {
+function isClosed(file: FileCard): boolean {
   return file.stageIndex >= 7;
 }
 
-const SORTERS: Record<FileSortKey, (a: DemoFile, b: DemoFile) => number> = {
+const SORTERS: Record<FileSortKey, (a: FileCard, b: FileCard) => number> = {
   closes: (a, b) => a.closesOn.localeCompare(b.closesOn),
   address: (a, b) => a.address.localeCompare(b.address, "en", { numeric: true }),
   stage: (a, b) => a.stageIndex - b.stageIndex,
 };
 
 export function sortFiles(
-  files: readonly DemoFile[],
+  files: readonly FileCard[],
   key: FileSortKey,
   direction: SortDirection,
-): DemoFile[] {
+): FileCard[] {
   const sign = direction === "ascending" ? 1 : -1;
   return [...files].sort(
     (a, b) =>
@@ -98,10 +98,10 @@ export type FileRow = {
   statusTone: StatusTone;
   statusLabel: string;
   closes: string;
-  ownerId: string;
+  owner: string;
 };
 
-export function toFileRow(file: DemoFile): FileRow {
+export function toFileRow(file: FileCard): FileRow {
   return {
     id: file.id,
     address: file.address,
@@ -110,6 +110,6 @@ export function toFileRow(file: DemoFile): FileRow {
     statusTone: file.status.tone,
     statusLabel: file.status.label,
     closes: formatDayDate(file.closesOn),
-    ownerId: file.ownerId,
+    owner: file.owner.name,
   };
 }

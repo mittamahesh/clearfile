@@ -1,13 +1,4 @@
-import {
-  CURRENT_USER,
-  DEMO_NOW,
-  type DemoFile,
-  FILES,
-  memberById,
-  OVERNIGHT,
-  QUEUE_ITEMS,
-  type QueueItem,
-} from "./demo-data";
+import type { Role } from "@clearfile/core";
 import {
   activityStamp,
   daysBetween,
@@ -19,6 +10,7 @@ import {
   plural,
 } from "./format";
 import { buildQueueRows, queueCounts, rankQueue } from "./queue-view";
+import type { FileCard, OvernightEvent, QueueItem, StatusTone } from "./workspace/types";
 
 const CLOSING_WINDOW_DAYS = 14;
 
@@ -28,30 +20,23 @@ export type ClosingRow = {
   day: string;
   address: string;
   parties: string;
-  tone: DemoFile["closing"]["tone"];
+  tone: StatusTone;
   label: string;
 };
 
 export type Stat = { label: string; value: number; hint: string };
 
-function waitingCount(files: readonly DemoFile[]): number {
-  return files.reduce(
-    (total, file) => total + file.requirements.filter((r) => r.state === "waiting").length,
-    0,
-  );
+/** What an item needs from the person acting: their own role's items, or all of them for a manager. */
+export function isMine(item: QueueItem, role: Role): boolean {
+  return role === "manager" || item.ownerRole === role;
 }
 
-/** Past the settlement stage, not yet closed, and nothing in the way. */
-function isClearToClose(file: DemoFile): boolean {
-  return file.stageIndex >= 5 && file.stageIndex < 7 && file.status.tone === "clear";
-}
-
-function openFiles(files: readonly DemoFile[], now: string): DemoFile[] {
-  return files.filter((file) => daysBetween(now, file.closesOn) >= 0);
+function openFiles(files: readonly FileCard[], now: string): FileCard[] {
+  return files.filter((file) => daysBetween(now, file.closesOn) >= 0 && file.stageIndex < 7);
 }
 
 /** The next closings, soonest first. */
-export function upcomingClosings(files: readonly DemoFile[], now: string, limit = 4): ClosingRow[] {
+export function upcomingClosings(files: readonly FileCard[], now: string, limit = 4): ClosingRow[] {
   return openFiles(files, now)
     .sort((a, b) => a.closesOn.localeCompare(b.closesOn))
     .slice(0, limit)
@@ -61,71 +46,82 @@ export function upcomingClosings(files: readonly DemoFile[], now: string, limit 
       day: String(parseLocal(file.closesOn).day),
       address: file.address,
       parties: `${file.buyer} · ${file.lender}`,
-      tone: file.closing.tone,
-      label: file.closing.label,
+      tone: file.status.tone,
+      label: file.status.label,
     }));
 }
 
 export function todayStats(
-  files: readonly DemoFile[],
+  files: readonly FileCard[],
   now: string,
-  items: readonly QueueItem[] = QUEUE_ITEMS,
+  items: readonly QueueItem[],
+  role: Role,
 ): Stat[] {
-  const counts = queueCounts(items);
+  const mine = items.filter((item) => isMine(item, role));
+  const counts = queueCounts(mine);
   const soon = openFiles(files, now).filter(
     (file) => daysBetween(now, file.closesOn) <= CLOSING_WINDOW_DAYS,
   );
-  const blocked = soon.filter((file) => file.closing.tone === "held").length;
+  const blocked = soon.filter((file) => file.status.tone === "held").length;
   return [
     {
       label: "Needs you",
       value: counts.all,
-      hint: `${plural(counts.approvals, "approval")}, ${plural(counts.risks, "risk")}`,
+      hint: `${plural(counts.approvals, "decision")}, ${plural(counts.risks, "risk")}`,
     },
     {
       label: "Closing soon",
       value: soon.length,
       hint: blocked > 0 ? `${blocked} blocked` : "None blocked",
     },
-    { label: "Waiting on others", value: waitingCount(files), hint: "Follow-ups are drafted" },
+    {
+      label: "Waiting on others",
+      value: files.reduce((total, file) => total + file.waiting, 0),
+      hint: "Follow-ups are drafted",
+    },
     {
       label: "Clear to close",
-      value: files.filter(isClearToClose).length,
+      value: files.filter(
+        (file) => file.stageIndex >= 5 && file.stageIndex < 7 && file.status.tone === "clear",
+      ).length,
       hint: "Ready to sign",
     },
   ];
 }
 
-export function buildTodayView(
-  now = DEMO_NOW,
-  files: readonly DemoFile[] = FILES,
-  items: readonly QueueItem[] = QUEUE_ITEMS,
-) {
-  const closesOn = (fileId: string) => files.find((f) => f.id === fileId)?.closesOn ?? "9999-12-31";
-  const ranked = rankQueue(items, closesOn);
+export function buildTodayView(input: {
+  now: string;
+  files: readonly FileCard[];
+  items: readonly QueueItem[];
+  overnight: readonly OvernightEvent[];
+  actor: { name: string; role: Role };
+}) {
+  const { now, files, items, overnight, actor } = input;
+  const byId = new Map(files.map((file) => [file.id, file]));
+  const closesOn = (fileId: string) => byId.get(fileId)?.closesOn ?? "9999-12-31";
   const rows = buildQueueRows(
-    ranked,
+    rankQueue(items, closesOn),
     {
-      address: (fileId) => files.find((f) => f.id === fileId)?.address ?? "Unknown file",
-      closesOn,
-      owner: (ownerId) => memberById(ownerId)?.name ?? "Unassigned",
+      address: (fileId) => byId.get(fileId)?.address ?? null,
+      closesOn: (fileId) => byId.get(fileId)?.closesOn ?? null,
     },
     now,
   );
-  const first = CURRENT_USER.name.split(" ")[0] ?? CURRENT_USER.name;
-  const count = rows.length;
-  const dueToday = rows.filter((row) => row.dueUrgent).length;
+  const mineIds = new Set(items.filter((item) => isMine(item, actor.role)).map((item) => item.id));
+  const count = mineIds.size;
+  const dueToday = rows.filter((row) => mineIds.has(row.id) && row.dueUrgent).length;
+  const first = actor.name.split(" ")[0] ?? actor.name;
   return {
     greeting: `${greeting(now)}, ${first}`,
     subtitle:
       count === 0
         ? "Nothing needs you right now. Everything is running on its own."
         : `${numberWord(count)} ${count === 1 ? "thing needs" : "things need"} you${dueToday > 0 ? `, ${numberWord(dueToday).toLowerCase()} due today` : ""}. Everything else is running on its own.`,
-    stats: todayStats(files, now, items),
+    stats: todayStats(files, now, items, actor.role),
     rows,
     counts: queueCounts(items),
     closings: upcomingClosings(files, now),
-    overnight: OVERNIGHT.map((event) => ({
+    overnight: overnight.map((event) => ({
       ...event,
       stamp: activityStamp(event.at, now).replace("Today ", ""),
     })),

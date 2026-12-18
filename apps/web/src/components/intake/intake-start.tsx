@@ -110,8 +110,9 @@ export function IntakeStart({ onFile, onPaste, problem }: IntakeStartProps) {
         />
       </Card>
       <Callout tone="neutral">
-        Demo mode: whatever you add, the assistant shows the same sample contract. Nothing leaves
-        your computer, and nothing is sent to anyone.
+        Demo mode: the recorded assistant has only seen one contract, the sample for 310 Birch Ln,
+        so whatever you add, that is the one it reads. It is read three times for real, and nothing
+        is sent to anyone.
       </Callout>
     </div>
   );

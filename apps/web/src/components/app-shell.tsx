@@ -4,21 +4,23 @@ import { Button, Icon, MobileTabBar, type NavItem, Sidebar } from "@clearfile/ui
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import type { Command } from "../lib/command-search";
 import { isPaletteShortcut } from "../lib/command-search";
-import { CURRENT_USER, TENANT } from "../lib/demo-data";
-import { activeNavId, MOBILE_NAV_IDS, NAV_ENTRIES } from "../lib/navigation";
+import { activeNavId, MOBILE_NAV_IDS, type NavCounts, navEntries } from "../lib/navigation";
+import type { StaffRole } from "../lib/workspace/act-as";
+import { ActAsSwitcher } from "./act-as";
 import { CommandPalette } from "./command-palette";
-import { DemoButton } from "./demo-button";
 import { LinkButton } from "./link-button";
 import { ToastProvider } from "./toast";
 
-const NAV_ITEMS: NavItem[] = NAV_ENTRIES.map((entry) => ({
-  id: entry.id,
-  label: entry.label,
-  href: entry.href,
-  icon: entry.icon,
-  badge: entry.badge,
-}));
+export type ShellProps = {
+  children: ReactNode;
+  tenant: string;
+  /** The person this browser is acting as. */
+  actor: { name: string; role: StaffRole; label: string };
+  counts: NavCounts;
+  fileCommands: Command[];
+};
 
 function SearchTrigger({ onOpen }: { onOpen: () => void }) {
   return (
@@ -36,13 +38,14 @@ function SearchTrigger({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Sidebar on wide screens, tab bar on phones, and the search palette everywhere. */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, tenant, actor, counts, fileCommands }: ShellProps) {
   const pathname = usePathname();
   const activeId = activeNavId(pathname);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const items: NavItem[] = useMemo(() => navEntries(counts), [counts]);
   const mobileItems = useMemo(
-    () => MOBILE_NAV_IDS.flatMap((id) => NAV_ITEMS.filter((item) => item.id === id)),
-    [],
+    () => MOBILE_NAV_IDS.flatMap((id) => items.filter((item) => item.id === id)),
+    [items],
   );
 
   useEffect(() => {
@@ -64,27 +67,26 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
       <div className="min-h-dvh md:grid md:grid-cols-[232px_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-dvh md:block">
-          <Sidebar
-            items={NAV_ITEMS}
-            activeId={activeId}
-            brand={{ name: "Clearfile", tenant: TENANT.name }}
-            user={CURRENT_USER}
-            Link={Link}
+        <aside className="sticky top-0 hidden h-dvh flex-col md:flex">
+          <div className="min-h-0 flex-1">
+            <Sidebar
+              items={items}
+              activeId={activeId}
+              brand={{ name: "Clearfile", tenant }}
+              user={{ name: actor.name, role: actor.label }}
+              Link={Link}
+            />
+          </div>
+          <ActAsSwitcher
+            role={actor.role}
+            className="border-r border-line bg-surface px-3.5 pt-1 pb-5"
           />
         </aside>
         <div className="flex min-w-0 flex-col">
-          <MobileHeader onSearch={() => setPaletteOpen(true)} />
+          <MobileHeader onSearch={() => setPaletteOpen(true)} actor={actor} />
           <div className="hidden items-center gap-4 px-8 pt-6 md:flex">
             <SearchTrigger onOpen={() => setPaletteOpen(true)} />
             <div className="flex-1" />
-            <DemoButton
-              size="icon"
-              aria-label="Notifications, 3 unread"
-              note="Notifications arrive in a later release."
-            >
-              <Icon name="bell" />
-            </DemoButton>
             <LinkButton href="/files/new">
               <Icon name="plus" size={16} />
               New file
@@ -102,12 +104,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-x-0 bottom-0 z-30 md:hidden">
         <MobileTabBar items={mobileItems} activeId={activeId} Link={Link} />
       </div>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        fileCommands={fileCommands}
+      />
     </ToastProvider>
   );
 }
 
-function MobileHeader({ onSearch }: { onSearch: () => void }) {
+function MobileHeader({ onSearch, actor }: { onSearch: () => void; actor: ShellProps["actor"] }) {
   return (
     <header className="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5 md:hidden">
       <span
@@ -120,13 +126,20 @@ function MobileHeader({ onSearch }: { onSearch: () => void }) {
       <Button size="icon" aria-label="Search files and screens" onClick={onSearch}>
         <Icon name="search" />
       </Button>
-      <DemoButton
-        size="icon"
-        aria-label="Notifications, 3 unread"
-        note="Notifications arrive in a later release."
-      >
-        <Icon name="bell" />
-      </DemoButton>
+      <details className="relative">
+        <summary
+          aria-label={`Acting as ${actor.name}, ${actor.label}. Change who you act as`}
+          className="flex size-11 cursor-pointer list-none items-center justify-center rounded-control border border-line-control bg-surface text-[13px] font-medium"
+        >
+          {actor.label.slice(0, 1)}
+        </summary>
+        <div className="absolute right-0 z-40 mt-2 w-64 rounded-card border border-line bg-surface p-3 shadow-lg">
+          <p className="m-0 mb-2 text-xs text-muted">
+            You are {actor.name}. Pick a role to see what it can and cannot do.
+          </p>
+          <ActAsSwitcher role={actor.role} />
+        </div>
+      </details>
       <LinkButton href="/files/new" size="icon" aria-label="New file">
         <Icon name="plus" />
       </LinkButton>

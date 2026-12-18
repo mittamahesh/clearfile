@@ -1,0 +1,113 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getActor } from "../lib/actor";
+import { getWorkspace, resetRuntime } from "../lib/runtime";
+import { ACT_AS_COOKIE, parseActAs } from "../lib/workspace/act-as";
+import {
+  type ActionResult,
+  approveFollowUp,
+  closeQueueItem,
+  markFlagReviewed,
+  readDocumentNow,
+  readSampleContract,
+  resolveFieldValue,
+  runChasingNow,
+  SAMPLE_CONTRACT,
+  simulateInbound,
+  startFileNow,
+  verifyAudit,
+} from "../lib/workspace/commands";
+
+/** What a form shows after it ran: null before the first try. */
+export type FormState = ActionResult | null;
+
+const text = (data: FormData, key: string): string => {
+  const value = data.get(key);
+  return typeof value === "string" ? value : "";
+};
+
+/** Runs one command as the person this browser is acting as, then refreshes every screen. */
+async function run(
+  command: (
+    rt: Awaited<ReturnType<typeof getWorkspace>>,
+    actor: Awaited<ReturnType<typeof getActor>>,
+  ) => ActionResult | Promise<ActionResult>,
+): Promise<ActionResult> {
+  const [rt, actor] = [await getWorkspace(), await getActor()];
+  const result = await command(rt, actor);
+  revalidatePath("/", "layout");
+  return result;
+}
+
+export async function setActAs(data: FormData): Promise<void> {
+  (await cookies()).set(ACT_AS_COOKIE, parseActAs(text(data, "role")), {
+    path: "/",
+    sameSite: "lax",
+    httpOnly: true,
+  });
+  revalidatePath("/", "layout");
+}
+
+export async function closeItemAction(_: FormState, data: FormData): Promise<FormState> {
+  return run((rt, actor) => closeQueueItem(rt, actor, text(data, "itemId"), text(data, "note")));
+}
+
+export async function markReviewedAction(_: FormState, data: FormData): Promise<FormState> {
+  return run((rt, actor) => markFlagReviewed(rt, actor, text(data, "itemId"), text(data, "note")));
+}
+
+export async function resolveFieldAction(_: FormState, data: FormData): Promise<FormState> {
+  return run((rt, actor) =>
+    resolveFieldValue(rt, actor, {
+      documentId: text(data, "documentId"),
+      field: text(data, "field"),
+      value: text(data, "value"),
+      note: text(data, "note"),
+    }),
+  );
+}
+
+export async function readDocumentAction(_: FormState, data: FormData): Promise<FormState> {
+  return run((rt, actor) => readDocumentNow(rt, actor, text(data, "documentId")));
+}
+
+export async function runChasingAction(_: FormState, data: FormData): Promise<FormState> {
+  const fileId = text(data, "fileId");
+  return run((rt, actor) => runChasingNow(rt, actor, fileId === "" ? undefined : fileId));
+}
+
+export async function approveFollowUpAction(_: FormState, data: FormData): Promise<FormState> {
+  return run((rt, actor) => approveFollowUp(rt, actor, text(data, "draftId")));
+}
+
+export async function simulateInboundAction(_: FormState, data: FormData): Promise<FormState> {
+  return run((rt, actor) => simulateInbound(rt, actor, text(data, "emailId")));
+}
+
+export async function verifyAuditAction(): Promise<FormState> {
+  return run((rt, actor) => verifyAudit(rt, actor));
+}
+
+export async function readSampleAction(): Promise<FormState> {
+  const result = await run((rt, actor) => readSampleContract(rt, actor));
+  if (result.ok) redirect(`/files/new?file=${SAMPLE_CONTRACT.fileId}`);
+  return result;
+}
+
+export async function startFileAction(_: FormState, data: FormData): Promise<FormState> {
+  const fileId = text(data, "fileId");
+  const result = await run((rt, actor) => startFileNow(rt, actor, fileId));
+  if (result.ok) redirect(`/files/${fileId}`);
+  return result;
+}
+
+/** Throws away every change made in this session and plays the morning again from the seed. */
+export async function resetDemoAction(): Promise<FormState> {
+  resetRuntime();
+  await getWorkspace();
+  revalidatePath("/", "layout");
+  return { ok: true, message: "The demo is back to the start of the morning." };
+}

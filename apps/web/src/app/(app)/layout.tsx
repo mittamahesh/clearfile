@@ -1,6 +1,24 @@
 import type { ReactNode } from "react";
 import { AppShell } from "../../components/app-shell";
+import { getActor } from "../../lib/actor";
+import { getWorkspace } from "../../lib/runtime";
+import { parseActAs } from "../../lib/workspace/act-as";
+import { fileCommands, navBadges } from "../../lib/workspace/nav-model";
+import { ROLE_LABEL } from "../../lib/workspace/team";
 
-export default function AppLayout({ children }: { children: ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+/** Every screen is rendered on request from the shared workspace, never cached. */
+export const dynamic = "force-dynamic";
+
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const [rt, actor] = [await getWorkspace(), await getActor()];
+  return (
+    <AppShell
+      tenant={rt.ctx.store.tenants.get(rt.ctx.tenantId)?.name ?? "Clearfile"}
+      actor={{ name: actor.name, role: parseActAs(actor.role), label: ROLE_LABEL[actor.role] }}
+      counts={navBadges(rt.ctx)}
+      fileCommands={fileCommands(rt.ctx)}
+    >
+      {children}
+    </AppShell>
+  );
 }

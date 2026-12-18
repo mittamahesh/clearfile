@@ -6,6 +6,7 @@ import {
   type SettlementView,
   shortDate,
 } from "@clearfile/workflows";
+import { formatFullDate, formatTime } from "./format";
 import { buildClockModel, type ClockModel, roomLabel } from "./settlement-clock";
 import { buildFeesModel, type FeesModel } from "./settlement-fees";
 
@@ -18,6 +19,8 @@ export type FileFacts = {
   buyers: string[];
   sellers: string[];
   lender: string | null;
+  /** The name of the person who signed off the settlement, when someone has. */
+  signerName: string | null;
 };
 
 export type TrustInputs = { bankStatementCents: number; outstanding: readonly OutstandingItem[] };
@@ -76,6 +79,8 @@ export type SettlementModel = {
   trust: TrustModel;
   blockers: Blocker[];
   canSignOff: boolean;
+  /** Who signed the settlement off and when, in words. Null while it is still open. */
+  signedOff: { by: string; when: string } | null;
 };
 
 function list(names: readonly string[]): string {
@@ -251,5 +256,12 @@ export function buildSettlementModel(
     trust: trustModel(view.trust, trust),
     blockers: view.signOffBlockers.map((text) => ({ text, ...blockerTarget(text, file.slug) })),
     canSignOff: view.canSignOff,
+    signedOff:
+      view.signedOff === null
+        ? null
+        : {
+            by: file.signerName ?? "Someone",
+            when: `${formatFullDate(view.signedOff.at)} at ${formatTime(view.signedOff.at)}`,
+          },
   };
 }

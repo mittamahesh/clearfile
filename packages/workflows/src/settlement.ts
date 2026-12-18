@@ -9,7 +9,7 @@ import { readingOf, type WorkflowContext } from "./state";
 
 function blockers(
   ctx: WorkflowContext,
-  view: Omit<SettlementView, "signOffBlockers" | "canSignOff">,
+  view: Omit<SettlementView, "signOffBlockers" | "canSignOff" | "signedOff">,
   purchase: boolean,
 ): string[] {
   const out: string[] = [];
@@ -55,7 +55,12 @@ export function buildSettlement(ctx: WorkflowContext, fileId: string): Result<Se
     trust: trustSection(ctx, fileId),
   };
   const signOffBlockers = blockers(ctx, base, file.type === "purchase");
-  return ok({ ...base, signOffBlockers, canSignOff: signOffBlockers.length === 0 });
+  return ok({
+    ...base,
+    signOffBlockers,
+    canSignOff: signOffBlockers.length === 0,
+    signedOff: facts?.settlementSignoff ?? null,
+  });
 }
 
 /**

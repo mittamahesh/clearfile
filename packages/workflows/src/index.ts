@@ -29,5 +29,6 @@ export type { OutboundMessage, Sender, SendReceipt } from "./sender";
 export { OutboxSender } from "./sender";
 export { addCureCredit, buildSettlement } from "./settlement";
 export type * from "./settlement-types";
+export { isSettlementSignedOff, signOffSettlement } from "./signoff";
 export type * from "./state";
 export { SYSTEM_ACTOR, UNFILED } from "./state";

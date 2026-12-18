@@ -59,8 +59,13 @@ const zeroAndPrepaids: FeeLine[] = [
   },
 ];
 
-/** Every file starts with the buyer owning the closing day, tax year 2026 and no credits. */
-const baseFacts = () => ({ closingDayOwner: "buyer" as const, taxYear: 2026, credits: [] });
+/** Every file starts with the buyer owning the closing day, tax year 2026 and no credits or sign-off. */
+const baseFacts = () => ({
+  closingDayOwner: "buyer" as const,
+  taxYear: 2026,
+  credits: [],
+  settlementSignoff: null,
+});
 
 export const FILE_SEEDS: FileSeed[] = [
   {

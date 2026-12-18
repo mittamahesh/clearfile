@@ -14,6 +14,7 @@ import {
   recordCall,
   verifyInstructions,
 } from "./gate-commands";
+import { signOff } from "./signoff-command";
 import { type ActionResult, refused } from "./types";
 
 const field = (data: FormData, name: string): string => {
@@ -72,6 +73,10 @@ export async function authoriseAction(_: ActionResult | null, data: FormData) {
 
 export async function addCreditAction(_: ActionResult | null, data: FormData) {
   return run(data, (rt, role, id) => addCredit(rt, role, id));
+}
+
+export async function signOffAction(_: ActionResult | null, data: FormData) {
+  return run(data, (rt, role, id) => signOff(rt, role, id));
 }
 
 /** Switches who the demo is acting as. It is remembered in a cookie for this browser. */

@@ -133,6 +133,8 @@ export interface FileFacts {
   /** When the borrower received the Closing Disclosure, or null if not yet. */
   cdReceivedOn: string | null;
   credits: Credit[];
+  /** Who signed off the settlement and when, or null while it is still open. */
+  settlementSignoff: { userId: string; at: string } | null;
 }
 
 export interface TrustAccount {

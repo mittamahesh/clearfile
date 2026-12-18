@@ -114,6 +114,8 @@ export function describeEvent(ctx: WorkflowContext, event: AuditEvent): string {
       return `Verified new payment instructions: ${after}.`;
     case "settlement.cure-credit-added":
       return `Added a credit: ${after}.`;
+    case "settlement.signed-off":
+      return `Settlement ${after}.`;
     default:
       return `${event.action.replace(/[.-]/g, " ")} on ${addressOf(ctx, fileId)}.`;
   }

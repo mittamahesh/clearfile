@@ -1,4 +1,4 @@
-import { createLiveTransport, type ModelTransport } from "@clearfile/ai";
+import { createGeminiTransport, createLiveTransport, type ModelTransport } from "@clearfile/ai";
 import type { Deps, Role, User } from "@clearfile/core";
 import { createDemoTransport } from "./demo-recordings";
 import { fileSummaries } from "./process-inbound";
@@ -28,9 +28,13 @@ export function createDemoRuntime(
 ): DemoRuntime {
   const env = options.env ?? process.env;
   const workspace = createDemoWorkspace(options.deps);
-  const live = env.AI_MODE === "live" && Boolean(env.MODELGATE_API_KEY);
+  const gemini = env.AI_PROVIDER === "gemini";
+  const live =
+    env.AI_MODE === "live" && Boolean(gemini ? env.GEMINI_API_KEY : env.MODELGATE_API_KEY);
   const transport = live
-    ? createLiveTransport({ env })
+    ? gemini
+      ? createGeminiTransport({ env })
+      : createLiveTransport({ env })
     : createDemoTransport(fileSummaries(workspace.ctx));
   return {
     ctx: workspace.ctx,

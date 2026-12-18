@@ -3,6 +3,12 @@ export type { DraftContext, DraftMessage, DraftPurpose } from "./draft-message";
 export { buildDraftRequest, draftMessage } from "./draft-message";
 export type { FieldDef, FieldType } from "./fields";
 export { FIELDS_BY_KIND } from "./fields";
+export type { GeminiTransportOptions } from "./gemini-transport";
+export {
+  createGeminiTransport,
+  DEFAULT_GEMINI_HARD_MODEL,
+  DEFAULT_GEMINI_MODEL,
+} from "./gemini-transport";
 export type {
   FileSummary,
   InboundCategory,

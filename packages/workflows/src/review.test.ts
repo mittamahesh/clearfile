@@ -7,6 +7,7 @@ import { openQueue } from "./queue-sync";
 import { resolveField, resolveReview } from "./review";
 import { createDemoRuntime } from "./runtime";
 import { buildSettlement } from "./settlement";
+import { addUploadedPdf } from "./uploads";
 
 async function cedarReady() {
   const rt = createDemoRuntime({ env: {} });
@@ -14,6 +15,39 @@ async function cedarReady() {
   await processDocument(rt.ctx, "doc-payoff-cedar", rt.transport);
   return rt;
 }
+
+describe("resolveField on a choice", () => {
+  it("takes only an answer the document can give", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const added = addUploadedPdf(rt.ctx, pat, {
+      fileId: "file-123-maple",
+      aiKind: "lien-search-report",
+      fileName: "liens.pdf",
+      pages: [["PERMITS", "NO OPEN PERMITS"]],
+    });
+    if (!added.ok) throw new Error(added.reason);
+    const id = added.value.documentId;
+    const nothing = {
+      complete: async () => ({ text: '{"fields":{}}', usage: { inputTokens: 0, outputTokens: 0 } }),
+    };
+    await processDocument(rt.ctx, id, nothing);
+    expect(resolveField(rt.ctx, pat, id, "permit_status", "maybe")).toEqual({
+      ok: false,
+      reason: "Choose one of the listed answers",
+    });
+    expect(
+      resolveField(rt.ctx, pat, id, "permit_status", "no-open-permits", "read the page"),
+    ).toEqual({
+      ok: true,
+      value: "no-open-permits",
+    });
+    expect(rt.ctx.ledger.readings[id]?.fields.permit_status?.value).toMatchObject({
+      status: "accepted",
+      value: "no-open-permits",
+    });
+  });
+});
 
 describe("resolveField", () => {
   it("lets a person supply a smudged routing number only if it passes the check digit", async () => {

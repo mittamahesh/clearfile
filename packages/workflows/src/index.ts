@@ -15,7 +15,8 @@ export {
   requestRelease,
   verifyNewInstructions,
 } from "./money";
-export { processDocument } from "./process-document";
+export type { ProcessOptions } from "./process-document";
+export { processDocument, TYPE_MISMATCH_MESSAGE, TYPE_UNCHECKED_MESSAGE } from "./process-document";
 export { fileSummaries, processInbound } from "./process-inbound";
 export type { QueueEntry } from "./queue-sync";
 export { openQueue, resolveQueueItem, syncQueue } from "./queue-sync";
@@ -33,4 +34,4 @@ export { isSettlementSignedOff, signOffSettlement } from "./signoff";
 export type * from "./state";
 export { SYSTEM_ACTOR, UNFILED } from "./state";
 export type { UploadedPdf } from "./uploads";
-export { addUploadedPdf, SCAN_MESSAGE, unreadableQueueId } from "./uploads";
+export { addUploadedPdf, holdForPerson, unreadableQueueId } from "./uploads";

@@ -24,6 +24,19 @@ import {
   SYSTEM_ACTOR,
   type WorkflowContext,
 } from "./state";
+import { holdForPerson } from "./uploads";
+
+/** Shown on a document when the type check says it is not the kind the person chose. */
+export const TYPE_MISMATCH_MESSAGE =
+  "This looks like a different kind of document than you chose, so nothing was read. Choose the right kind and upload again.";
+/** Shown when the type check itself failed. A document whose kind is not confirmed is not read. */
+export const TYPE_UNCHECKED_MESSAGE =
+  "We could not check what kind of document this is, so nothing was read. Try uploading it again.";
+
+export type ProcessOptions = {
+  /** Ask the model what the document is first. If it is not the chosen kind, nothing is read. */
+  checkKind?: boolean;
+};
 
 /** Core's contract for one value. Anything not proven by all three reads is not accepted. */
 export function toCoreValue(doc: Document, ai: AiValue): ExtractedValue {
@@ -141,13 +154,26 @@ export async function processDocument(
   ctx: WorkflowContext,
   documentId: string,
   transport: ModelTransport,
+  options: ProcessOptions = {},
 ): Promise<Result<DocumentReading>> {
   const doc = ctx.store.documents.get(ctx.tenantId, documentId);
   if (doc === undefined) return refuse("Document not found");
   // A person chose the kind of an uploaded PDF; its text has no printed label to tell it apart.
-  const aiKind = ctx.ledger.docMeta[documentId]?.upload?.aiKind ?? aiKindOf(doc);
+  const upload = ctx.ledger.docMeta[documentId]?.upload;
+  const aiKind = upload?.aiKind ?? aiKindOf(doc);
   if (aiKind === null) return refuse("This document type cannot be read by the AI");
-  const result = await readDocument(toDocumentInput(doc, aiKind), transport);
+  const result = await readDocument(toDocumentInput(doc, aiKind, upload?.scanPages), transport, {
+    checkKind: options.checkKind === true,
+  });
+  if (result.documentTypeMismatch !== undefined) {
+    // Nothing was read. The document stays on the file with a person, and nothing is invented.
+    const reason =
+      result.documentTypeMismatch.found === "unchecked"
+        ? TYPE_UNCHECKED_MESSAGE
+        : TYPE_MISMATCH_MESSAGE;
+    holdForPerson(ctx, documentId, reason);
+    return refuse(reason);
+  }
   const reading = toReading(ctx, doc, aiKind, result);
   ctx.ledger.readings[documentId] = reading;
   const accepted = Object.values(reading.fields).filter(

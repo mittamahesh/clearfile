@@ -53,9 +53,12 @@ export interface DocumentReading {
 export interface DocumentMeta {
   receivedAt: string;
   emailId: string | null;
-  /** Set on a PDF a person uploaded: its file name, and the AI kind they chose for it. */
-  upload?: { fileName: string; aiKind: AiKind };
-  /** Why a person must handle this document instead of the reader (a scan with no text). */
+  /**
+   * Set on a PDF a person uploaded: its file name, the AI kind they chose for it, and the pages
+   * (from 1) whose lines a model transcribed from a picture, so no value on them is auto-accepted.
+   */
+  upload?: { fileName: string; aiKind: AiKind; scanPages?: number[] };
+  /** Why a person must handle this document instead of the reader (a scan, or the wrong kind). */
   needsPerson?: string;
 }
 

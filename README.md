@@ -47,10 +47,13 @@ By default the demo replays recorded answers. To call a model, set these in the 
 AI_MODE=live
 MODELGATE_API_KEY=...        # your gateway key
 AI_BASE_URL=...              # the gateway address, if it is not the default
+# or, to call Google's Gemini directly instead of the gateway:
+AI_PROVIDER=gemini
+GEMINI_API_KEY=...           # your Gemini key
 CLEARFILE_LINK_SECRET=...    # signs client status links; a random one is used if unset
 ```
 
-See `.env.example` and `docs/decisions/0004-ai-gateway.md`.
+See `.env.example` and `docs/decisions/0004-ai-gateway.md` and `docs/decisions/0006-gemini-transport.md`.
 
 ## Run the checks
 

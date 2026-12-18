@@ -14,6 +14,7 @@ describe("package surface", () => {
     expect(typeof ai.classifyInbound).toBe("function");
     expect(typeof ai.draftMessage).toBe("function");
     expect(typeof ai.createLiveTransport).toBe("function");
+    expect(typeof ai.createGeminiTransport).toBe("function");
     expect(typeof ai.RecordedTransport).toBe("function");
   });
 });

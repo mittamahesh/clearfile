@@ -2,32 +2,70 @@
 
 An AI-native title production system. The file runs itself: AI reads documents and drafts messages, plain code does the math and owns the outcomes, and licensed people approve every external send, legal field and release of funds.
 
-**Status:** early. The repo has the project skeleton, the checks that gate every change, and the first tested rules.
+Everything in the demo is synthetic. No real customer data is used anywhere.
 
-## What is here
-
-- `docs/product/build-plan.md`: the build plan and the demo story.
-- `AGENTS.md`: the rules every builder, human or AI, follows.
-- `packages/rules`: pure money and date rules (routing-number check so far).
-- `packages/core`: the eight file stages.
-- `packages/ui`: Indigo design tokens, tested for text contrast.
-
-## Run the checks
+## Try it
 
 Needs Node 24 or newer and pnpm.
 
 ```bash
 pnpm install
-pnpm lint
-pnpm typecheck
-pnpm test:coverage
+pnpm --filter @clearfile/web build
+pnpm --filter @clearfile/web start
 ```
 
-## Merges per hour
+Open http://localhost:3000. The demo runs on recorded AI answers, so it needs no API key. Use **Act as** at the bottom of the sidebar to switch between Processor, Closer and Manager, and **Settings > Start the demo over** to reset it.
+
+### A five-minute tour
+
+1. **Today** shows what needs a person, ranked.
+2. **123 Maple St**: open the payoff letter review. Each value shows the verbatim quote and page it came from. The $1,900.18 gap against the estimate is flagged for a person.
+3. **Inbox**: a phishing email and a wire-change email are held. The inbox agent can only classify and draft; it can never send.
+4. **48 Oak Ave settlement**: recording fees are $6.00 over the 10% limit. Add the credit to clear the blocker.
+5. **Money gate**: the changed First Bank wire (account ending 4417, not the verified 9082) is held. Record the call-back, re-verify, request the release, then approve with a second person. The requester can never approve their own release.
+6. **Client view**: a signed, read-only status link for the buyer.
+
+## How it works
+
+| Piece                | What it does                                                                                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/rules`     | Pure money and date rules in whole cents: three-day Closing Disclosure clock, fee tolerance buckets, prorations, payoff per diem, trust three-way reconciliation, routing-number check digit. 100% test coverage.                 |
+| `packages/core`      | File model, eight guarded stages, tamper-evident audit log, roles with tenant isolation, requirements engine, dual approvals, and the money gate (seven checks; release only when all pass).                                      |
+| `packages/ai`        | Three-read document pipeline (a value is accepted only if all reads agree and the quote is on the cited page), inbox classifier that cannot send, draft writer. An evaluation set fails the build if any wrong value is accepted. |
+| `packages/workflows` | Wires the pieces together and holds the end-to-end demo story test.                                                                                                                                                               |
+| `packages/fixtures`  | Synthetic files, documents and emails.                                                                                                                                                                                            |
+| `packages/ui`        | Indigo design system, with text contrast checked in tests.                                                                                                                                                                        |
+| `apps/web`           | The Next.js app.                                                                                                                                                                                                                  |
+
+Principles: unknown is never zero; every AI-read value carries its quote and page; every outside effect is a draft until a person approves it; nothing here moves money. See `AGENTS.md` and `docs/decisions/`.
+
+## Live AI (optional)
+
+By default the demo replays recorded answers. To call a model, set these in the server environment, never in the repo:
 
 ```bash
-pnpm merges-per-hour 24
+AI_MODE=live
+MODELGATE_API_KEY=...        # your gateway key
+AI_BASE_URL=...              # the gateway address, if it is not the default
+CLEARFILE_LINK_SECRET=...    # signs client status links; a random one is used if unset
 ```
+
+See `.env.example` and `docs/decisions/0004-ai-gateway.md`.
+
+## Run the checks
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test:coverage          # unit and property tests plus the coverage gate
+pnpm test:e2e               # browser tests with accessibility checks (build the web app first)
+```
+
+The coverage gate is 80% overall, and 100% for the money rules, the money gate and the money-gate screens. `pnpm merges-per-hour 24` prints the merge rate.
+
+## Before real use
+
+The money rules and the money gate encode title-closing practice (TRID timing and tolerance, trust reconciliation, wire verification). Have someone who closes files review them before this is used for real work. State practice models in the demo are illustrative.
 
 ## License
 

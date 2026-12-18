@@ -1,0 +1,88 @@
+import type { Document, DocumentKind } from "@clearfile/core";
+import type { ReviewFlag, WorkflowContext } from "@clearfile/workflows";
+import { plural } from "../format";
+import type { DocumentRow } from "./types";
+
+const KIND_NAME: Partial<Record<DocumentKind, string>> = {
+  "purchase-contract": "Purchase contract",
+  commitment: "Title commitment",
+  "payoff-letter": "Payoff letter",
+  "wire-instructions": "Wire instructions",
+  "hoa-letter": "HOA letter",
+  "closing-disclosure": "Closing Disclosure",
+  "lender-instructions": "Lender instructions",
+  "escrow-instructions": "Escrow instructions",
+  "attorney-review-letter": "Attorney review letter",
+};
+
+/** Kinds the assistant can read. Email notes and the placeholders seeded with a file cannot. */
+const READABLE: ReadonlySet<DocumentKind> = new Set([
+  "purchase-contract",
+  "commitment",
+  "payoff-letter",
+  "wire-instructions",
+  "hoa-letter",
+  "other",
+]);
+
+export const isEmailNote = (doc: Document): boolean => doc.id.startsWith("doc-email-");
+
+export function isReadable(doc: Document): boolean {
+  return READABLE.has(doc.kind) && !isEmailNote(doc) && !doc.id.startsWith("doc-seed-");
+}
+
+export function documentName(doc: Document): string {
+  const named = KIND_NAME[doc.kind];
+  if (named !== undefined) return named;
+  const first = (doc.pages[0]?.[0] ?? "Document").replace(/^Email:\s*/, "Email: ");
+  return first.length > 60 ? `${first.slice(0, 57)}...` : first;
+}
+
+export const flagQueueItemId = (flag: ReviewFlag): string => `queue:${flag.id}`;
+
+/** Review flags on a document, open ones first. */
+export function flagsOn(
+  ctx: WorkflowContext,
+  documentId: string,
+): { flag: ReviewFlag; open: boolean }[] {
+  return Object.values(ctx.ledger.flags)
+    .filter((flag) => flag.documentId === documentId)
+    .map((flag) => ({ flag, open: ctx.ledger.resolvedQueue[flagQueueItemId(flag)] === undefined }))
+    .sort((a, b) => Number(b.open) - Number(a.open));
+}
+
+export function documentsOf(ctx: WorkflowContext, fileId: string): Document[] {
+  return ctx.store.documents.list(ctx.tenantId).filter((doc) => doc.fileId === fileId);
+}
+
+function statusOf(ctx: WorkflowContext, doc: Document): DocumentRow["status"] {
+  const reading = ctx.ledger.readings[doc.id];
+  if (reading !== undefined) {
+    const open = flagsOn(ctx, doc.id).filter((entry) => entry.open).length;
+    const unsettled = Object.values(reading.fields).filter((f) => f.value.status !== "accepted");
+    if (open > 0 || unsettled.length > 0) {
+      const count = open + unsettled.length;
+      return { tone: "review", label: `${plural(count, "thing")} to check` };
+    }
+    return { tone: "clear", label: "Read, all clear" };
+  }
+  return isReadable(doc)
+    ? { tone: "waiting", label: "Not read yet" }
+    : { tone: "clear", label: "On file" };
+}
+
+export function documentRow(ctx: WorkflowContext, doc: Document): DocumentRow {
+  const meta = ctx.ledger.docMeta[doc.id];
+  const email = meta?.emailId == null ? undefined : ctx.ledger.inbox[meta.emailId];
+  const opened = ctx.store.files.get(ctx.tenantId, doc.fileId)?.stageHistory[0]?.at ?? "";
+  return {
+    id: doc.id,
+    name: documentName(doc),
+    from: email?.fromAddress ?? (meta === undefined ? "From the order" : "Added by staff"),
+    pages: doc.pages.length,
+    receivedOn: (meta?.receivedAt ?? opened).slice(0, 10),
+    status: statusOf(ctx, doc),
+    readable: isReadable(doc),
+    read: ctx.ledger.readings[doc.id] !== undefined,
+  };
+}

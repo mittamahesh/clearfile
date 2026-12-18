@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_INTAKE } from "./demo-data";
-import {
-  INITIAL_INTAKE,
-  type IntakeState,
-  intakeReducer,
-  MAX_BYTES,
-  unresolvedFields,
-  validateUpload,
-} from "./intake-flow";
+import { INITIAL_INTAKE, intakeReducer, MAX_BYTES, validateUpload } from "./intake-flow";
 
 describe("validateUpload", () => {
   it("accepts contracts and photos", () => {
@@ -25,8 +17,10 @@ describe("validateUpload", () => {
 
 describe("intakeReducer", () => {
   it("starts idle, then reads a dropped file", () => {
-    const next = intakeReducer(INITIAL_INTAKE, { type: "drop", fileName: "a.pdf", size: 10 });
-    expect(next).toEqual({ phase: "reading", fileName: "a.pdf" });
+    expect(intakeReducer(INITIAL_INTAKE, { type: "drop", fileName: "a.pdf", size: 10 })).toEqual({
+      phase: "reading",
+      fileName: "a.pdf",
+    });
   });
 
   it("goes to an error with the reason for a bad file", () => {
@@ -43,48 +37,12 @@ describe("intakeReducer", () => {
     });
   });
 
-  it("finishes reading only from the reading state", () => {
-    const reading: IntakeState = { phase: "reading", fileName: "a.pdf" };
-    expect(intakeReducer(reading, { type: "read-done" })).toEqual({
-      phase: "ready",
-      fileName: "a.pdf",
-      choices: {},
+  it("shows why a read failed, and resets to idle", () => {
+    const reading = { phase: "reading", fileName: "a.pdf" } as const;
+    expect(intakeReducer(reading, { type: "failed", message: "No contract." })).toEqual({
+      phase: "error",
+      message: "No contract.",
     });
-    expect(intakeReducer(INITIAL_INTAKE, { type: "read-done" })).toBe(INITIAL_INTAKE);
-  });
-
-  it("records a choice only once the read is ready", () => {
-    const ready: IntakeState = { phase: "ready", fileName: "a.pdf", choices: {} };
-    const chosen = intakeReducer(ready, { type: "choose", field: "HOA", value: "No HOA" });
-    expect(chosen).toMatchObject({ choices: { HOA: "No HOA" } });
-    expect(intakeReducer(INITIAL_INTAKE, { type: "choose", field: "HOA", value: "No HOA" })).toBe(
-      INITIAL_INTAKE,
-    );
-  });
-
-  it("lets a person change their mind", () => {
-    let state: IntakeState = { phase: "ready", fileName: "a.pdf", choices: {} };
-    state = intakeReducer(state, { type: "choose", field: "HOA", value: "No HOA" });
-    state = intakeReducer(state, { type: "choose", field: "HOA", value: "Yes, Birchwood HOA" });
-    expect(state).toMatchObject({ choices: { HOA: "Yes, Birchwood HOA" } });
-  });
-
-  it("resets to idle", () => {
-    expect(intakeReducer({ phase: "error", message: "x" }, { type: "reset" })).toEqual(
-      INITIAL_INTAKE,
-    );
-  });
-});
-
-describe("unresolvedFields", () => {
-  it("lists fields where reads disagree and nobody has chosen", () => {
-    expect(unresolvedFields(SAMPLE_INTAKE.fields, {})).toEqual(["HOA"]);
-    expect(unresolvedFields(SAMPLE_INTAKE.fields, { HOA: "No HOA" })).toEqual([]);
-  });
-
-  it("never treats an unknown value as resolved", () => {
-    expect(unresolvedFields([{ label: "Price", choices: ["A", "B"] }], { Other: "A" })).toEqual([
-      "Price",
-    ]);
+    expect(intakeReducer(reading, { type: "reset" })).toEqual(INITIAL_INTAKE);
   });
 });

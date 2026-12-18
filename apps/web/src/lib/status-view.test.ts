@@ -1,78 +1,66 @@
-import { describe, expect, it } from "vitest";
-import { FILES, fileById, fileByToken } from "./demo-data";
-import { buildStatusView, clientStepIndex } from "./status-view";
+import { createDemoRuntime, DEMO_NOW } from "@clearfile/workflows";
+import { beforeAll, describe, expect, it } from "vitest";
+import { playMorning } from "./runtime";
+import { buildStatusView, clientStepIndex, OFFICE_PHONE } from "./status-view";
+import { buildFileDetail } from "./workspace/file-model";
+import { closerOf } from "./workspace/team";
+
+let rt: Awaited<ReturnType<typeof playMorning>>;
+beforeAll(async () => {
+  rt = await playMorning(createDemoRuntime({ env: {} }));
+});
+
+const viewOf = (fileId: string, now = DEMO_NOW) => {
+  const file = buildFileDetail(rt.ctx, fileId);
+  if (file === null) throw new Error("missing file");
+  return buildStatusView(file, "Maple Title", closerOf(rt.ctx), now);
+};
 
 describe("clientStepIndex", () => {
-  it("maps the eight internal stages onto the five client steps", () => {
+  it("maps the eight stages onto five client steps", () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7].map(clientStepIndex)).toEqual([0, 1, 1, 2, 3, 4, 4, 5]);
     expect(clientStepIndex(-1)).toBe(0);
   });
 });
 
 describe("buildStatusView", () => {
-  const maple = fileById("123-maple-st");
-  const view = maple ? buildStatusView(maple) : null;
-
-  it("tells the client where they stand in their own words", () => {
-    expect(view?.address).toBe("123 Maple St");
-    expect(view?.status).toEqual({ tone: "review", label: "Almost there" });
-    expect(view?.closingLine).toBe("Closing on Tuesday, December 22");
-    expect(view?.current).toBe(2);
-    expect(view?.steps.map((s) => s.title)).toEqual([
+  it("shows plain steps, the closing day and the one task the client has", () => {
+    const status = viewOf("file-123-maple");
+    expect(status.address).toBe("123 Maple St");
+    expect(status.closingLine).toBe("Closing on Tuesday, December 22");
+    expect(status.steps.map((s) => s.title)).toEqual([
       "Contract received",
       "Title search finished",
       "Collecting final documents",
       "Review your Closing Disclosure",
       "Sign and get your keys",
     ]);
+    expect(status.current).toBe(2);
+    expect(status.steps[0]?.detail).toBe("Received Dec 1");
+    expect(status.tasks.map((t) => t.title)).toEqual(["Tell us who is coming to closing"]);
+    expect(status.tasksIntro).toBe("One thing we need from you by Dec 20.");
+    expect(status.closer).toEqual({ name: "Cleo Closer", firstName: "Cleo" });
+    expect(status.phone).toBe(OFFICE_PHONE);
   });
 
-  it("shows detail for done and current steps only", () => {
-    expect(view?.steps[0]?.detail).toBe("Dec 4");
-    expect(view?.steps[2]?.detail).toContain("waiting on a few items");
-    expect(view?.steps[3]?.detail).toBeUndefined();
-  });
-
-  it("lists what the client must do and who to call", () => {
-    expect(view?.tasks.map((t) => t.action)).toEqual(["Upload ID", "Pick a time"]);
-    expect(view?.tasksIntro).toBe("Two things, both before Monday.");
-    expect(view?.closer).toEqual({ name: "Dana Kim", firstName: "Dana" });
-    expect(view?.phone).toBe("(512) 555-0100");
-  });
-
-  it("says nothing is needed when there are no tasks", () => {
-    const oak = fileById("48-oak-ave");
-    expect(oak && buildStatusView(oak).tasksIntro).toMatch(/^Nothing needed from you/);
-  });
-
-  it("falls back to a count when a task list has no intro", () => {
-    const file = maple && { ...maple, client: { ...maple.client, tasksDue: "" } };
-    expect(file && buildStatusView(file).tasksIntro).toBe("2 things we need from you.");
-  });
-
-  it("speaks in the past tense once a file has closed", () => {
-    const pine = fileById("62-pine-hollow");
-    const closed = pine && buildStatusView(pine);
-    expect(closed?.closingLine).toBe("Closed on Tuesday, December 15");
-    expect(closed?.current).toBe(5);
+  it("says closed once the day has passed, and when nothing is needed", () => {
+    const later = viewOf("file-48-oak", "2026-12-30T09:00:00.000Z");
+    expect(later.closingLine).toBe("Closed on Wednesday, December 23");
+    expect(viewOf("file-310-birch").tasksIntro).toMatch(/^Nothing needed from you/);
   });
 
   it("never leaks internal stage names or staff-only fields", () => {
-    for (const file of FILES) {
-      const text = JSON.stringify(buildStatusView(file));
-      expect(text).not.toMatch(/money gate|chasing|requirements|per diem|routing/i);
+    for (const id of [
+      "file-123-maple",
+      "file-48-oak",
+      "file-77-elm",
+      "file-310-birch",
+      "file-9-cedar",
+    ]) {
+      const text = JSON.stringify(viewOf(id));
+      expect(text).not.toMatch(
+        /money gate|chasing|queue|per diem|payoff|routing|account|three reads|Pat Processor|Max Manager|user-/i,
+      );
     }
-  });
-});
-
-describe("status tokens", () => {
-  it("are unique, unguessable-looking and resolve back to their file", () => {
-    const tokens = FILES.map((f) => f.statusToken);
-    expect(new Set(tokens).size).toBe(FILES.length);
-    for (const file of FILES) {
-      expect(file.statusToken).toMatch(/^[a-z]+-[a-z0-9]{6}$/);
-      expect(fileByToken(file.statusToken)?.id).toBe(file.id);
-    }
-    expect(fileByToken("nope")).toBeUndefined();
   });
 });

@@ -1,14 +1,109 @@
+import {
+  Card,
+  CardHeader,
+  Chip,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@clearfile/ui";
 import type { Metadata } from "next";
-import { StubPage } from "../../../components/stub-page";
+import { ActAsSwitcher } from "../../../components/act-as";
+import { ActionForm, SubmitButton } from "../../../components/action-form";
+import { PageHeader } from "../../../components/page-header";
+import { parseActingRole } from "../../../lib/acting-user";
+import { getActor } from "../../../lib/actor";
+import { getWorkspace } from "../../../lib/runtime";
+import { permissionRows, rulesInForce } from "../../../lib/workspace/settings-model";
+import { resetDemoAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default function Page() {
+export default async function SettingsPage() {
+  const [rt, actor] = [await getWorkspace(), await getActor()];
+  const rules = rulesInForce(rt);
+  const { roles, rows } = permissionRows(rt);
   return (
-    <StubPage
-      title="Settings"
-      purpose="Team, roles and how the assistant works for Maple Title."
-      builtIn="Settings are built in a later work package."
-    />
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Settings"
+        subtitle="The rules in force at this office. They are set in code and shown here so nobody has to guess."
+        chips={<Chip tone={rt.mode === "live" ? "review" : "info"}>AI mode: {rt.mode}</Chip>}
+      />
+      <Card as="section" aria-labelledby="acting" padding="lg">
+        <h2 id="acting" className="m-0 mb-1 text-base font-medium">
+          Acting as {actor.name}
+        </h2>
+        <p className="m-0 mb-3 text-[13px] text-muted">
+          Switch role to see what each one can do. The checks are the real ones: a refusal comes
+          from the rule, not from a hidden button.
+        </p>
+        <ActAsSwitcher role={parseActingRole(actor.role)} className="max-w-sm" />
+      </Card>
+      <Card as="section" aria-labelledby="demo" padding="lg">
+        <h2 id="demo" className="m-0 mb-1 text-base font-medium">
+          Demo workspace
+        </h2>
+        <p className="m-0 mb-3 text-[13px] text-muted">
+          Everything here is synthetic and lives in memory. Start over to put every file, email and
+          draft back where the morning began.
+        </p>
+        <ActionForm action={resetDemoAction}>
+          <div>
+            <SubmitButton variant="secondary">Start the demo over</SubmitButton>
+          </div>
+        </ActionForm>
+      </Card>
+      <Card as="section" aria-labelledby="rules" padding="none">
+        <CardHeader id="rules" title="Rules in force" />
+        <ul className="m-0 list-none p-0">
+          {rules.map((rule) => (
+            <li key={rule.id} className="border-t border-line px-5 py-3.5">
+              <p className="m-0 font-medium">{rule.title}</p>
+              <p className="m-0 text-[13px] text-muted">{rule.detail}</p>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card as="section" aria-labelledby="perms" padding="none">
+        <CardHeader id="perms" title="Who can do what" />
+        <ul className="m-0 list-none p-0 md:hidden">
+          {rows.map((row) => (
+            <li key={row.action} className="border-t border-line px-5 py-3">
+              <p className="m-0 font-medium">{row.action}</p>
+              <p className="m-0 text-[13px] text-muted">
+                {roles.filter((role) => row.can[role]).join(", ") || "Nobody"}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block">
+          <Table caption="What each role is allowed to do">
+            <TableHead>
+              <TableRow className="border-t-0 hover:bg-transparent">
+                <TableHeaderCell>Action</TableHeaderCell>
+                {roles.map((role) => (
+                  <TableHeaderCell key={role}>{role}</TableHeaderCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.action}>
+                  <TableCell>{row.action}</TableCell>
+                  {roles.map((role) => (
+                    <TableCell key={role}>
+                      {row.can[role] ? "Yes" : <span className="text-muted">No</span>}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+    </div>
   );
 }

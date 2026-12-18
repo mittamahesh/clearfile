@@ -1,5 +1,4 @@
-import type { DemoFile } from "./demo-data";
-import { NAV_ENTRIES } from "./navigation";
+import { navEntries } from "./navigation";
 
 export type Command = {
   id: string;
@@ -11,13 +10,13 @@ export type Command = {
   keywords: string;
 };
 
-/** Everything the palette can jump to: the main screens, new file, and every file. */
-export function buildCommands(files: readonly DemoFile[]): Command[] {
-  const screens: Command[] = NAV_ENTRIES.map((entry) => ({
+/** Everything the palette can jump to: the main screens, new file, and every file (built on the server). */
+export function buildCommands(files: readonly Command[]): Command[] {
+  const screens: Command[] = navEntries({ needYou: 0, held: 0 }).map((entry) => ({
     id: `screen-${entry.id}`,
     group: "Go to",
     label: entry.label,
-    hint: entry.placeholder ? "Coming soon" : "Screen",
+    hint: "Screen",
     href: entry.href,
     keywords: entry.id,
   }));
@@ -29,15 +28,7 @@ export function buildCommands(files: readonly DemoFile[]): Command[] {
     href: "/files/new",
     keywords: "intake create start contract upload",
   };
-  const fileCommands: Command[] = files.map((file) => ({
-    id: `file-${file.id}`,
-    group: "Files",
-    label: file.address,
-    hint: `${file.buyer} · ${file.status.label}`,
-    href: `/files/${file.id}`,
-    keywords: `${file.buyer} ${file.seller} ${file.lender}`,
-  }));
-  return [...screens, intake, ...fileCommands];
+  return [...screens, intake, ...files];
 }
 
 function score(command: Command, words: string[]): number {

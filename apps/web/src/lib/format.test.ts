@@ -5,6 +5,7 @@ import {
   dueLabel,
   formatCents,
   formatDayDate,
+  formatFullDate,
   formatLongDate,
   formatShortDate,
   formatTime,
@@ -12,6 +13,7 @@ import {
   numberWord,
   parseLocal,
   plural,
+  prettyDates,
 } from "./format";
 
 describe("formatCents", () => {
@@ -82,6 +84,15 @@ describe("dueLabel", () => {
     expect(dueLabel("2026-12-21T09:00", now)).toEqual({ text: "Due Mon, Dec 21", urgent: false });
   });
 
+  it("has no due date means it needs a person today", () => {
+    expect(dueLabel(null, now)).toEqual({ text: "Needs you today", urgent: true });
+  });
+
+  it("reads a date with no time as the whole day", () => {
+    expect(dueLabel("2026-12-17", now)).toEqual({ text: "Due today", urgent: true });
+    expect(dueLabel("2026-12-18", now)).toEqual({ text: "Due tomorrow", urgent: false });
+  });
+
   it("flags anything past as overdue", () => {
     expect(dueLabel("2026-12-16T09:00", now)).toEqual({ text: "Overdue", urgent: true });
   });
@@ -110,5 +121,17 @@ describe("greeting, numberWord, plural", () => {
     expect(plural(1, "approval")).toBe("1 approval");
     expect(plural(3, "risk")).toBe("3 risks");
     expect(plural(2, "box", "boxes")).toBe("2 boxes");
+  });
+});
+
+describe("formatFullDate and prettyDates", () => {
+  it("writes the year out", () => {
+    expect(formatFullDate("2027-01-08")).toBe("Jan 8, 2027");
+  });
+
+  it("turns dates inside a sentence into short dates and leaves the rest alone", () => {
+    expect(prettyDates("Due 2026-12-08, closing 2026-12-22. Ref 12345.")).toBe(
+      "Due Dec 8, closing Dec 22. Ref 12345.",
+    );
   });
 });

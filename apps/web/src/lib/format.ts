@@ -70,6 +70,12 @@ export function formatShortDate(value: string): string {
   return `${MONTHS[p.month - 1]} ${p.day}`;
 }
 
+/** "Dec 21, 2026" */
+export function formatFullDate(value: string): string {
+  const p = parseLocal(value);
+  return `${MONTHS[p.month - 1]} ${p.day}, ${p.year}`;
+}
+
 /** "Tue, Dec 22" */
 export function formatDayDate(value: string): string {
   const p = parseLocal(value);
@@ -91,14 +97,19 @@ export function formatTime(value: string): string {
 }
 
 /** When something is due, in the words a person would use. */
-export function dueLabel(dueAt: string, now: string): { text: string; urgent: boolean } {
+export function dueLabel(dueAt: string | null, now: string): { text: string; urgent: boolean } {
+  if (dueAt === null) return { text: "Needs you today", urgent: true };
   const days = daysBetween(now, dueAt);
   if (days < 0) return { text: "Overdue", urgent: true };
-  const time = formatTime(dueAt);
+  const timed = dueAt.includes("T");
+  const time = timed ? `, ${formatTime(dueAt)}` : "";
   if (days === 0) {
-    return { text: time === "12:00 pm" ? "Due by noon" : `Due today, ${time}`, urgent: true };
+    return {
+      text: timed && time === ", 12:00 pm" ? "Due by noon" : `Due today${time}`,
+      urgent: true,
+    };
   }
-  if (days === 1) return { text: `Due tomorrow, ${time}`, urgent: false };
+  if (days === 1) return { text: `Due tomorrow${time}`, urgent: false };
   return { text: `Due ${formatDayDate(dueAt)}`, urgent: false };
 }
 
@@ -120,4 +131,9 @@ export function numberWord(n: number): string {
 
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Turns every YYYY-MM-DD in a sentence into "Dec 8". Anything else is left alone. */
+export function prettyDates(text: string): string {
+  return text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (whole) => formatShortDate(whole));
 }

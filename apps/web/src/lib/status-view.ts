@@ -1,5 +1,8 @@
-import { DEMO_NOW, type DemoFile, TEAM, TENANT } from "./demo-data";
-import { daysBetween, formatLongDate, plural } from "./format";
+import { daysBetween, formatLongDate } from "./format";
+import type { ClientView, FileDetail, TeamMember } from "./workspace/types";
+
+/** The office's public number on the client page. Synthetic. */
+export const OFFICE_PHONE = "(512) 555-0100";
 
 const CLIENT_STEPS = [
   { id: "contract", title: "Contract received" },
@@ -20,11 +23,11 @@ export function clientStepIndex(stageIndex: number): number {
 
 export type ClientStatusView = {
   address: string;
-  status: DemoFile["client"]["status"];
+  status: ClientView["status"];
   closingLine: string;
   steps: Array<{ id: string; title: string; detail?: string }>;
   current: number;
-  tasks: DemoFile["client"]["tasks"];
+  tasks: ClientView["tasks"];
   tasksIntro: string;
   closer: { name: string; firstName: string };
   tenant: string;
@@ -33,14 +36,21 @@ export type ClientStatusView = {
 };
 
 function closingLine(closesOn: string, now: string): string {
-  const days = daysBetween(now, closesOn);
-  return days < 0
+  return daysBetween(now, closesOn) < 0
     ? `Closed on ${formatLongDate(closesOn)}`
     : `Closing on ${formatLongDate(closesOn)}`;
 }
 
-/** What a client sees. Plain words, no internal stage names, nothing they can change. */
-export function buildStatusView(file: DemoFile, now = DEMO_NOW): ClientStatusView {
+/**
+ * What a client sees. Plain words, no internal stage names, nothing they can change. It takes
+ * only the fields below, so a staff-only value can not leak into this page by accident.
+ */
+export function buildStatusView(
+  file: Pick<FileDetail, "address" | "buyer" | "closesOn" | "stageIndex" | "client">,
+  tenant: string,
+  closer: TeamMember,
+  now: string,
+): ClientStatusView {
   const current = clientStepIndex(file.stageIndex);
   const { client } = file;
   const steps = CLIENT_STEPS.map((step, index) => {
@@ -48,8 +58,6 @@ export function buildStatusView(file: DemoFile, now = DEMO_NOW): ClientStatusVie
       index < 2 ? client.doneDetails[index] : index === current ? client.nowDetail : undefined;
     return detail ? { ...step, detail } : { ...step };
   });
-  const owner = TEAM.find((member) => member.id === file.ownerId) ?? TEAM[0];
-  const closerName = owner?.name ?? "Your closer";
   return {
     address: file.address,
     status: client.status,
@@ -60,10 +68,10 @@ export function buildStatusView(file: DemoFile, now = DEMO_NOW): ClientStatusVie
     tasksIntro:
       client.tasks.length === 0
         ? "Nothing needed from you right now. We will tell you as soon as that changes."
-        : client.tasksDue || `${plural(client.tasks.length, "thing")} we need from you.`,
-    closer: { name: closerName, firstName: closerName.split(" ")[0] ?? closerName },
-    tenant: TENANT.name,
-    phone: TENANT.phone,
+        : client.tasksDue,
+    closer: { name: closer.name, firstName: closer.name.split(" ")[0] ?? closer.name },
+    tenant,
+    phone: OFFICE_PHONE,
     buyer: file.buyer,
   };
 }

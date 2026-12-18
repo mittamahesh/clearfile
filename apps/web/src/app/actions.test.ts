@@ -1,0 +1,165 @@
+import { openDrafts } from "@clearfile/workflows";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { jar, set, revalidate, redirectTo } = vi.hoisted(() => {
+  const jar = new Map<string, string>();
+  return {
+    jar,
+    set: vi.fn((name: string, value: string) => void jar.set(name, value)),
+    revalidate: vi.fn(),
+    redirectTo: vi.fn((path: string) => {
+      throw new Error(`redirect:${path}`);
+    }),
+  };
+});
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    set,
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: revalidate }));
+vi.mock("next/navigation", () => ({ redirect: redirectTo }));
+
+import { ACTOR_COOKIE } from "../lib/acting-user";
+import { getWorkspace, resetRuntime } from "../lib/runtime";
+import {
+  approveFollowUpAction,
+  closeItemAction,
+  markReviewedAction,
+  readDocumentAction,
+  readSampleAction,
+  resetDemoAction,
+  resolveFieldAction,
+  runChasingAction,
+  setActAs,
+  simulateInboundAction,
+  startFileAction,
+  verifyAuditAction,
+} from "./actions";
+
+const form = (values: Record<string, string>): FormData => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+};
+
+beforeEach(() => {
+  jar.clear();
+  resetRuntime();
+  set.mockClear();
+  revalidate.mockClear();
+  redirectTo.mockClear();
+});
+
+describe("setActAs", () => {
+  it("stores the chosen staff role and refreshes every screen", async () => {
+    await setActAs(form({ role: "processor" }));
+    expect(set).toHaveBeenCalledWith(
+      ACTOR_COOKIE,
+      "processor",
+      expect.objectContaining({ httpOnly: true, path: "/" }),
+    );
+    expect(revalidate).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("stores the default for a role it does not offer", async () => {
+    await setActAs(form({ role: "client" }));
+    expect(set).toHaveBeenCalledWith(ACTOR_COOKIE, "closer", expect.anything());
+    await setActAs(new FormData());
+    expect(set).toHaveBeenLastCalledWith(ACTOR_COOKIE, "closer", expect.anything());
+  });
+});
+
+describe("approval needs two people", () => {
+  it("refuses the person who wrote the draft, then lets the closer send it", async () => {
+    const rt = await getWorkspace();
+    const draftId = openDrafts(rt.ctx)[0]?.id ?? "";
+    jar.set(ACTOR_COOKIE, "processor");
+    const refused = await approveFollowUpAction(null, form({ draftId }));
+    expect(refused?.ok).toBe(false);
+    expect(refused?.message).toMatch(/cannot approve your own request/);
+    jar.set(ACTOR_COOKIE, "closer");
+    const sent = await approveFollowUpAction(null, form({ draftId }));
+    expect(sent?.ok).toBe(true);
+    expect(rt.outbox.sent).toHaveLength(1);
+    expect(revalidate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("commands run as the person acting", () => {
+  it("runs chasing for one file or for all, as the processor", async () => {
+    jar.set(ACTOR_COOKIE, "processor");
+    expect((await runChasingAction(null, form({ fileId: "file-310-birch" })))?.ok).toBe(true);
+    expect((await runChasingAction(null, form({})))?.ok).toBe(true);
+  });
+
+  it("closes an item only with a note", async () => {
+    const id = "queue:inbox:email-unrelated-vendor";
+    expect((await closeItemAction(null, form({ itemId: id, note: "" })))?.ok).toBe(false);
+    expect((await closeItemAction(null, form({ itemId: id, note: "Not ours" })))?.ok).toBe(true);
+  });
+
+  it("marks a flag checked, reads a document and simulates mail", async () => {
+    const flag = "queue:flag:doc-payoff-maple:payoff-variance";
+    expect((await markReviewedAction(null, form({ itemId: flag, note: "Called" })))?.ok).toBe(true);
+    expect(
+      (await readDocumentAction(null, form({ documentId: "doc-wire-maple-original" })))?.ok,
+    ).toBe(true);
+    const sim = await simulateInboundAction(null, form({ emailId: "email-elm-payoff" }));
+    expect(sim?.ok).toBe(true);
+    expect((await simulateInboundAction(null, form({ emailId: "email-elm-payoff" })))?.ok).toBe(
+      false,
+    );
+  });
+
+  it("verifies the audit chain for a closer and refuses a processor", async () => {
+    expect((await verifyAuditAction())?.message).toMatch(/intact/);
+    jar.set(ACTOR_COOKIE, "processor");
+    expect((await verifyAuditAction())?.ok).toBe(false);
+  });
+});
+
+describe("starting a file from intake", () => {
+  it("reads the sample contract and goes to the review", async () => {
+    await expect(readSampleAction()).rejects.toThrow("redirect:/files/new?file=file-310-birch");
+  });
+
+  it("saves a person's choice, then starts the file and opens it", async () => {
+    await expect(readSampleAction()).rejects.toThrow();
+    const saved = await resolveFieldAction(
+      null,
+      form({
+        documentId: "doc-contract-birch",
+        field: "closing_date",
+        value: "2027-01-08",
+        note: "Matches the signature page",
+      }),
+    );
+    expect(saved?.ok).toBe(true);
+    await expect(startFileAction(null, form({ fileId: "file-310-birch" }))).rejects.toThrow(
+      "redirect:/files/file-310-birch",
+    );
+  });
+
+  it("stays on the page with the reason when the file cannot start", async () => {
+    const refused = await startFileAction(null, form({ fileId: "file-nope" }));
+    expect(refused?.ok).toBe(false);
+    expect(redirectTo).not.toHaveBeenCalled();
+  });
+});
+
+describe("resetDemoAction", () => {
+  it("puts the morning back after changes were made", async () => {
+    const rt = await getWorkspace();
+    await simulateInboundAction(null, form({ emailId: "email-elm-payoff" }));
+    expect(rt.ctx.ledger.inbox["email-elm-payoff"]).toBeDefined();
+    const result = await resetDemoAction();
+    expect(result).toEqual({ ok: true, message: "The demo is back to the start of the morning." });
+    const again = await getWorkspace();
+    expect(again).not.toBe(rt);
+    expect(again.ctx.ledger.inbox["email-elm-payoff"]).toBeUndefined();
+    expect(again.ctx.ledger.inbox["email-maple-payoff"]).toBeDefined();
+  });
+});

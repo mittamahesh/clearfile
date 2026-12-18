@@ -1,14 +1,34 @@
 import { Card, CardHeader, Chip, cx, EmptyState } from "@clearfile/ui";
-import type { DemoFile } from "../../lib/demo-data";
+import { runChasingAction } from "../../app/actions";
 import { REQUIREMENT_CHIPS, requirementSummary } from "../../lib/file-view";
-import { DemoButton } from "../demo-button";
+import type { RequirementRow } from "../../lib/workspace/types";
+import { ActionForm, SubmitButton } from "../action-form";
 import { LinkButton } from "../link-button";
 
-export function RequirementsCard({ file }: { file: DemoFile }) {
-  const { requirements } = file;
+export function RequirementsCard({
+  fileId,
+  requirements,
+  canChase,
+}: {
+  fileId: string;
+  requirements: RequirementRow[];
+  /** Some requirement is open and waiting on someone else. */
+  canChase: boolean;
+}) {
   return (
     <Card as="section" aria-labelledby="req" padding="none">
-      <CardHeader id="req" title="Requirements" meta={requirementSummary(requirements)} />
+      <CardHeader
+        id="req"
+        title="Requirements"
+        meta={requirementSummary(requirements)}
+        actions={
+          canChase ? (
+            <ActionForm action={runChasingAction} fields={{ fileId }}>
+              <SubmitButton>Run chasing now</SubmitButton>
+            </ActionForm>
+          ) : undefined
+        }
+      />
       {requirements.length === 0 ? (
         <EmptyState
           icon="files"
@@ -36,15 +56,6 @@ export function RequirementsCard({ file }: { file: DemoFile }) {
                   <p className={cx("m-0", req.state === "review" && "font-medium")}>{req.label}</p>
                   {req.note ? <p className="m-0 text-xs text-muted">{req.note}</p> : null}
                 </div>
-                {req.action ? (
-                  <DemoButton
-                    className="max-sm:ml-[84px]"
-                    note="Drafted for your approval. Nothing is sent until you approve it."
-                  >
-                    {req.action}
-                    <span className="sr-only"> for {req.label}</span>
-                  </DemoButton>
-                ) : null}
               </li>
             );
           })}

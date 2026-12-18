@@ -1,32 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { buildCommands, isPaletteShortcut, moveActive, searchCommands } from "./command-search";
-import { FILES } from "./demo-data";
+import {
+  buildCommands,
+  type Command,
+  isPaletteShortcut,
+  moveActive,
+  searchCommands,
+} from "./command-search";
 
-const commands = buildCommands(FILES);
+const fileCommands: Command[] = [
+  {
+    id: "file-file-123-maple",
+    group: "Files",
+    label: "123 Maple St",
+    hint: "J. Rivera · Needs review",
+    href: "/files/file-123-maple",
+    keywords: "J. Rivera P. Okafor Harbor Mortgage",
+  },
+  {
+    id: "file-file-48-oak",
+    group: "Files",
+    label: "48 Oak Ave",
+    hint: "M. Patel · Waiting on others",
+    href: "/files/file-48-oak",
+    keywords: "M. Patel Willa Fenwick Summit Bank",
+  },
+];
+const commands = buildCommands(fileCommands);
 
 describe("buildCommands", () => {
-  it("includes every screen, new file and every file", () => {
-    expect(commands.filter((c) => c.group === "Go to").map((c) => c.label)).toEqual(
-      expect.arrayContaining([
-        "Today",
-        "Files",
-        "Inbox",
-        "Money gate",
-        "Reports",
-        "Settings",
-        "New file",
-      ]),
-    );
-    expect(commands.filter((c) => c.group === "Files")).toHaveLength(FILES.length);
+  it("puts every screen and New file before the files it is given", () => {
+    expect(commands.filter((c) => c.group === "Go to").map((c) => c.label)).toEqual([
+      "Today",
+      "Files",
+      "Inbox",
+      "Money gate",
+      "Reports",
+      "Settings",
+      "New file",
+    ]);
+    expect(commands.filter((c) => c.group === "Files")).toEqual(fileCommands);
   });
 
-  it("flags placeholder screens as coming soon", () => {
-    expect(commands.find((c) => c.label === "Inbox")?.hint).toBe("Coming soon");
-    expect(commands.find((c) => c.label === "Today")?.hint).toBe("Screen");
-  });
-
-  it("links files to their screen", () => {
-    expect(commands.find((c) => c.label === "123 Maple St")?.href).toBe("/files/123-maple-st");
+  it("labels every screen as a screen, none as coming soon", () => {
+    expect(commands.find((c) => c.label === "Inbox")?.hint).toBe("Screen");
   });
 });
 
@@ -34,12 +50,11 @@ describe("searchCommands", () => {
   it("finds a file by address, by person and by lender", () => {
     expect(searchCommands(commands, "maple")[0]?.label).toBe("123 Maple St");
     expect(searchCommands(commands, "patel")[0]?.label).toBe("48 Oak Ave");
-    expect(searchCommands(commands, "summit").map((c) => c.label)).toContain("21 Juniper Ct");
+    expect(searchCommands(commands, "summit")[0]?.label).toBe("48 Oak Ave");
   });
 
   it("ranks a label that starts with the word above one that merely contains it", () => {
-    const results = searchCommands(commands, "fil");
-    expect(results[0]?.label).toBe("Files");
+    expect(searchCommands(commands, "fil")[0]?.label).toBe("Files");
   });
 
   it("finds screens by their alternate words", () => {
@@ -53,7 +68,7 @@ describe("searchCommands", () => {
   it("returns the first few for an empty query and respects the limit", () => {
     expect(searchCommands(commands, "")).toHaveLength(8);
     expect(searchCommands(commands, "  ", 3)).toHaveLength(3);
-    expect(searchCommands(commands, "st", 2)).toHaveLength(2);
+    expect(searchCommands(commands, "e", 2)).toHaveLength(2);
   });
 });
 

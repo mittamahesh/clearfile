@@ -1,0 +1,137 @@
+import type { AuditEvent } from "@clearfile/core";
+import { createDemoRuntime } from "@clearfile/workflows";
+import { describe, expect, it } from "vitest";
+import { playMorning } from "../runtime";
+import { describeEvent, eventFileId, fileActivity } from "./activity";
+import {
+  approveFollowUp,
+  closeQueueItem,
+  readSampleContract,
+  resolveFieldValue,
+  simulateInbound,
+  startFileNow,
+} from "./commands";
+
+/** A file's whole first day: contract in, read, chosen, started, then mail and an approval. */
+async function busyDay() {
+  const rt = await playMorning(createDemoRuntime({ env: {} }));
+  const pat = rt.actAs("processor");
+  await readSampleContract(rt, pat);
+  await resolveFieldValue(rt, pat, {
+    documentId: "doc-contract-birch",
+    field: "closing_date",
+    value: "2027-01-08",
+    note: "Matches the signature page",
+  });
+  startFileNow(rt, pat, "file-310-birch");
+  await simulateInbound(rt, pat, "email-maple-wire-change");
+  const draft = [...rt.ctx.store.drafts.list(rt.ctx.tenantId)].find((d) => d.status === "draft");
+  await approveFollowUp(rt, rt.actAs("closer"), draft?.id ?? "");
+  closeQueueItem(rt, rt.actAs("closer"), "queue:inbox:email-unrelated-vendor", "Not ours");
+  return rt;
+}
+
+describe("fileActivity", () => {
+  it("tells a file's story in plain sentences, with who did each step", async () => {
+    const rt = await busyDay();
+    const birch = fileActivity(rt.ctx, "file-310-birch", 100).map((e) => e.text);
+    expect(birch).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Built the checklist:/),
+        expect.stringMatching(
+          /^Entered closing date: 2027-01-08 \(Matches the signature page\)\.$/,
+        ),
+        expect.stringMatching(
+          /^Read the purchase contract three times\. 2 of 3 values were accepted\.$/,
+        ),
+        expect.stringMatching(/^Moved the file from .+ to .+\.$/),
+      ]),
+    );
+    const resolved = fileActivity(rt.ctx, "file-310-birch", 100).find((e) =>
+      e.text.startsWith("Entered closing date"),
+    );
+    expect(resolved?.actor).toBe("Pat Processor");
+    const maple = fileActivity(rt.ctx, "file-123-maple", 200).map((e) => e.text);
+    expect(maple.some((t) => /^Sorted an email:/.test(t))).toBe(true);
+    expect(maple.some((t) => /^Approved a draft message\.$/.test(t))).toBe(true);
+    expect(maple.some((t) => /^Marked a message as sent/.test(t))).toBe(true);
+    expect(maple.some((t) => /^Drafted a follow-up/.test(t))).toBe(true);
+    expect(maple.some((t) => /^Approved \(/.test(t))).toBe(true);
+  });
+
+  it("never lists the seeding event and leaves out other files' events", async () => {
+    const rt = await busyDay();
+    const all = fileActivity(rt.ctx, "file-123-maple", 500);
+    expect(all.some((e) => /workspace seeded/i.test(e.text))).toBe(false);
+    expect(fileActivity(rt.ctx, "file-9-cedar", 500).every((e) => !/Birch/.test(e.text))).toBe(
+      true,
+    );
+  });
+});
+
+describe("describeEvent and eventFileId", () => {
+  const event = (over: Partial<AuditEvent>): AuditEvent =>
+    ({
+      id: "e1",
+      tenantId: "tenant-maple-title",
+      at: "2026-12-17T09:00:00.000Z",
+      actorId: "user-pat",
+      action: "file.opened",
+      subject: { type: "file", id: "file-123-maple" },
+      before: null,
+      after: null,
+      ...over,
+    }) as AuditEvent;
+
+  it("writes a sentence for each kind of event, and falls back to the action's words", async () => {
+    const { ctx } = await playMorning(createDemoRuntime({ env: {} }));
+    const say = (over: Partial<AuditEvent>) => describeEvent(ctx, event(over));
+    expect(say({ action: "file.opened" })).toBe("Opened the file.");
+    expect(say({ action: "money.call-back-recorded", after: "Called Harbor" })).toBe(
+      "Recorded a call-back: Called Harbor.",
+    );
+    expect(say({ action: "money.instructions-verified", after: "ok" })).toBe(
+      "Verified new payment instructions: ok.",
+    );
+    expect(say({ action: "settlement.cure-credit-added", after: "$10.00" })).toBe(
+      "Added a credit: $10.00.",
+    );
+    expect(say({ action: "queue.raised", after: "x: Look at this" })).toBe(
+      "Asked a person to look: Look at this",
+    );
+    expect(say({ action: "queue.resolved", after: "Done" })).toBe("Closed an item: Done");
+    expect(say({ action: "document.uploaded", after: "Payoff added" })).toBe(
+      "Added a document to the file (Payoff).",
+    );
+    expect(
+      say({
+        action: "document.field-resolved",
+        subject: { type: "document", id: "x" },
+        after: "weird",
+      }),
+    ).toBe("Entered a value.");
+    expect(
+      say({ action: "requirement.satisfied", subject: { type: "requirement", id: "nope" } }),
+    ).toBe("A requirement is satisfied: a requirement.");
+    expect(say({ action: "something.new-thing" })).toBe("something new thing on 123 Maple St.");
+    expect(say({ action: "something.else", subject: { type: "tenant", id: "t" } })).toBe(
+      "something else on no file.",
+    );
+  });
+
+  it("finds the file behind each kind of subject", async () => {
+    const { ctx } = await playMorning(createDemoRuntime({ env: {} }));
+    const at = (type: string, id: string) =>
+      eventFileId(ctx, event({ subject: { type, id } as AuditEvent["subject"] }));
+    expect(at("file", "file-48-oak")).toBe("file-48-oak");
+    expect(at("document", "doc-payoff-maple")).toBe("file-123-maple");
+    expect(at("document", "doc-nope")).toBeNull();
+    expect(at("requirement", "file-123-maple:hoa-letter")).toBe("file-123-maple");
+    expect(at("email", "email-maple-payoff")).toBe("file-123-maple");
+    expect(at("email", "email-nope")).toBeNull();
+    expect(at("approval", "nope")).toBeNull();
+    expect(at("queue-item", "nope")).toBeNull();
+    expect(at("draft", "nope")).toBeNull();
+    expect(at("tenant", "t")).toBeNull();
+  });
+});

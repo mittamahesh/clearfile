@@ -1,0 +1,88 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { addDays, can, type User } from "@clearfile/core";
+import type { WorkflowContext } from "@clearfile/workflows";
+import { TODAY } from "./basics";
+
+/**
+ * A client status link is `file-id.expiry.signature`. The signature covers the file id and the
+ * expiry, so a link cannot be pointed at another file or kept alive. It opens one file, read-only,
+ * through that file's client link user. The secret comes from the server environment; the demo
+ * default is only for synthetic data.
+ */
+const DEMO_SECRET = "clearfile-demo-link-secret";
+
+function sign(payload: string, secret: string): string {
+  return createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 24);
+}
+
+function secretFrom(env: Record<string, string | undefined>): string {
+  return env.CLEARFILE_LINK_SECRET ?? DEMO_SECRET;
+}
+
+/** Links last 30 days past the closing date. */
+export function expiryFor(closingDate: string): string {
+  return addDays(closingDate, 30);
+}
+
+export function makeStatusToken(
+  fileId: string,
+  closingDate: string,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const payload = `${fileId}.${expiryFor(closingDate)}`;
+  return `${payload}.${sign(payload, secretFrom(env))}`;
+}
+
+export type TokenCheck = { ok: true; fileId: string } | { ok: false };
+
+export function checkStatusToken(
+  token: string,
+  today: string = TODAY,
+  env: Record<string, string | undefined> = process.env,
+): TokenCheck {
+  const parts = token.split(".");
+  if (parts.length !== 3) return { ok: false };
+  const [fileId = "", expiry = "", signature = ""] = parts;
+  const expected = Buffer.from(sign(`${fileId}.${expiry}`, secretFrom(env)));
+  const given = Buffer.from(signature);
+  const same = expected.length === given.length && timingSafeEqual(expected, given);
+  return same && /^\d{4}-\d{2}-\d{2}$/.test(expiry) && expiry >= today
+    ? { ok: true, fileId }
+    : { ok: false };
+}
+
+/** The read-only user behind a file's link. Created on first use, one per file. */
+export function clientUserFor(ctx: WorkflowContext, fileId: string): User | undefined {
+  const file = ctx.store.files.get(ctx.tenantId, fileId);
+  if (file === undefined) return undefined;
+  const existing = ctx.store.users
+    .list(ctx.tenantId)
+    .find((user) => user.role === "client" && user.fileId === fileId);
+  if (existing !== undefined) return existing;
+  const buyer = file.parties.find((p) => p.role === "buyer")?.name ?? "Buyer";
+  const created: User = {
+    id: `user-client-${fileId}`,
+    tenantId: ctx.tenantId,
+    name: `${buyer} (client link)`,
+    role: "client",
+    fileId,
+  };
+  ctx.store.users.put(ctx.tenantId, created);
+  return created;
+}
+
+/** The file a token opens, or null for anything that should look like a dead link. */
+export function fileForToken(
+  ctx: WorkflowContext,
+  token: string,
+  today: string = TODAY,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  const checked = checkStatusToken(token, today, env);
+  if (!checked.ok) return null;
+  const client = clientUserFor(ctx, checked.fileId);
+  return client !== undefined &&
+    can(client, "status:read", { tenantId: ctx.tenantId, fileId: checked.fileId })
+    ? checked.fileId
+    : null;
+}

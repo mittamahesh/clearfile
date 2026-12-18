@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { FilesBrowser } from "../../../components/files/files-browser";
 import { LinkButton } from "../../../components/link-button";
 import { PageHeader } from "../../../components/page-header";
-import { FILES } from "../../../lib/demo-data";
 import { parseDemoState } from "../../../lib/demo-state";
+import { getWorkspace } from "../../../lib/runtime";
+import { listFileCards } from "../../../lib/workspace/file-model";
 
 export const metadata: Metadata = { title: "Files" };
 
@@ -14,19 +15,22 @@ export default async function FilesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const state = parseDemoState((await searchParams).state);
+  const rt = await getWorkspace();
+  const files = listFileCards(rt.ctx);
+  const tenant = rt.ctx.store.tenants.get(rt.ctx.tenantId)?.name ?? "your office";
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Files"
-        subtitle="Every file in progress at Maple Title. Search by address, person or lender."
+        subtitle={`Every file in progress at ${tenant}. Search by address, person or lender.`}
       />
-      {state === "ready" ? <FilesBrowser files={FILES} /> : null}
+      {state === "ready" && files.length > 0 ? <FilesBrowser files={files} /> : null}
       {state === "loading" ? (
         <Card padding="none">
           <SkeletonRows rows={6} label="Loading files" />
         </Card>
       ) : null}
-      {state === "empty" ? (
+      {state === "empty" || (state === "ready" && files.length === 0) ? (
         <Card padding="none">
           <EmptyState
             icon="files"

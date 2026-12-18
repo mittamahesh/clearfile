@@ -1,7 +1,6 @@
 import { Avatar, buttonClasses, Card, Chip, Icon, StepList } from "@clearfile/ui";
 import Link from "next/link";
 import type { ClientStatusView } from "../../lib/status-view";
-import { DemoButton } from "../demo-button";
 
 function StatusHeader({ view }: { view: ClientStatusView }) {
   return (
@@ -83,13 +82,15 @@ export function StatusPageView({ view, previewHref }: StatusViewProps) {
                     <p className="m-0 font-medium">{task.title}</p>
                     <p className="m-0 text-sm text-muted">{task.detail}</p>
                   </div>
-                  <DemoButton
-                    size="lg"
-                    variant={index === 0 ? "primary" : "secondary"}
-                    note="This is a preview. In the live page this opens a private, secure upload."
+                  <a
+                    href={`tel:${view.phone.replace(/\D/g, "")}`}
+                    className={buttonClasses({
+                      size: "lg",
+                      variant: index === 0 ? "primary" : "secondary",
+                    })}
                   >
                     {task.action}
-                  </DemoButton>
+                  </a>
                 </li>
               ))}
             </ul>
@@ -129,12 +130,16 @@ export function StatusPageView({ view, previewHref }: StatusViewProps) {
               {view.closer.name}
             </h2>
             <p className="m-0 text-sm text-muted">
-              Your closer at {view.tenant}. Replies within a few hours.
+              Your closer at {view.tenant}. Call and ask for {view.closer.firstName}.
             </p>
           </div>
-          <DemoButton size="lg" note="Messages to your closer open here in the live page.">
-            Message {view.closer.firstName}
-          </DemoButton>
+          <a
+            href={`tel:${view.phone.replace(/\D/g, "")}`}
+            className={buttonClasses({ size: "lg" })}
+          >
+            <Icon name="phone" size={16} />
+            Call {view.closer.firstName}
+          </a>
         </Card>
       </main>
     </div>

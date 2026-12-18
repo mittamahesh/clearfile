@@ -3,25 +3,49 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActivityCard } from "../../../../components/files/activity-card";
 import { DocumentsCard } from "../../../../components/files/documents-card";
+import { FollowUpsCard } from "../../../../components/files/follow-ups-card";
+import { OpenItemsCard } from "../../../../components/files/open-items-card";
 import { RequirementsCard } from "../../../../components/files/requirements-card";
-import { ReviewPanel } from "../../../../components/files/review-panel";
 import { LinkButton } from "../../../../components/link-button";
 import { PageHeader } from "../../../../components/page-header";
-import { DEMO_NOW, fileById } from "../../../../lib/demo-data";
+import { ReviewPanel } from "../../../../components/review/review-panel";
+import { resolveFileId } from "../../../../lib/file-resolve";
 import { activityRows, fileSubtitle } from "../../../../lib/file-view";
+import { getWorkspace } from "../../../../lib/runtime";
 import { STAGE_STEPS } from "../../../../lib/stages";
+import { fileActivity } from "../../../../lib/workspace/activity";
+import { NOW } from "../../../../lib/workspace/basics";
+import {
+  followUpsFor,
+  openItemsFor,
+  reviewDocumentId,
+} from "../../../../lib/workspace/file-extras";
+import { buildFileDetail } from "../../../../lib/workspace/file-model";
+import { buildReviewModel } from "../../../../lib/workspace/review-model";
+import { makeStatusToken } from "../../../../lib/workspace/status-token";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const file = fileById((await params).id);
-  return { title: file?.address ?? "File" };
+  const rt = await getWorkspace();
+  const id = resolveFileId(rt.ctx, (await params).id) ?? "";
+  return { title: rt.ctx.store.files.get(rt.ctx.tenantId, id)?.address ?? "File" };
 }
 
-export default async function FilePage({ params }: Props) {
-  const file = fileById((await params).id);
-  if (!file) notFound();
-  const hasReview = Boolean(file.review);
+export default async function FilePage({ params, searchParams }: Props) {
+  const [param, query, rt] = [(await params).id, await searchParams, await getWorkspace()];
+  // A link may carry the file's id or the address slug the money screens use.
+  const id = resolveFileId(rt.ctx, param) ?? param;
+  const file = buildFileDetail(rt.ctx, id);
+  const record = rt.ctx.store.files.get(rt.ctx.tenantId, id);
+  if (!file || !record) notFound();
+  const requested = typeof query.doc === "string" ? query.doc : null;
+  const docId = reviewDocumentId(rt.ctx, id, requested);
+  const review = docId === null ? null : buildReviewModel(rt.ctx, docId);
+  const followUps = followUpsFor(rt.ctx, id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -33,7 +57,9 @@ export default async function FilePage({ params }: Props) {
         actions={
           <>
             <LinkButton href={`/files/${file.id}/settlement`}>Settlement</LinkButton>
-            <LinkButton href={`/status/${file.statusToken}?preview=1`}>Client view</LinkButton>
+            <LinkButton href={`/status/${makeStatusToken(file.id, record.closingDate)}?preview=1`}>
+              Client view
+            </LinkButton>
           </>
         }
       />
@@ -46,15 +72,24 @@ export default async function FilePage({ params }: Props) {
         />
       </Card>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          <RequirementsCard file={file} />
-          {hasReview ? <DocumentsCard file={file} /> : null}
+          <RequirementsCard
+            fileId={file.id}
+            requirements={file.requirements}
+            canChase={file.requirements.some((r) => r.state === "waiting")}
+          />
+          <OpenItemsCard items={openItemsFor(rt.ctx, id)} />
         </div>
-        {hasReview ? <ReviewPanel file={file} /> : <DocumentsCard file={file} />}
+        <div className="flex min-w-0 flex-col gap-6">
+          <DocumentsCard fileId={file.id} documents={file.documents} selectedId={docId} />
+          <FollowUpsCard rows={followUps} />
+        </div>
       </div>
 
-      <ActivityCard rows={activityRows(file.activity, DEMO_NOW)} />
+      {review ? <ReviewPanel key={review.documentId} model={review} /> : null}
+
+      <ActivityCard rows={activityRows(fileActivity(rt.ctx, id), NOW)} />
     </div>
   );
 }

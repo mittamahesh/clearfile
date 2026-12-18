@@ -15,7 +15,6 @@ import {
 } from "@clearfile/ui";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { type DemoFile, memberById } from "../../lib/demo-data";
 import {
   FILE_FILTERS,
   type FileFilter,
@@ -27,8 +26,9 @@ import {
   sortFiles,
   toFileRow,
 } from "../../lib/files-view";
+import type { FileCard } from "../../lib/workspace/types";
 
-export function FilesBrowser({ files }: { files: readonly DemoFile[] }) {
+export function FilesBrowser({ files }: { files: readonly FileCard[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FileFilter>("all");
   const [sort, setSort] = useState<{ key: FileSortKey; direction: SortDirection }>({
@@ -134,9 +134,7 @@ export function FilesBrowser({ files }: { files: readonly DemoFile[] }) {
                       <Chip tone={row.statusTone}>{row.statusLabel}</Chip>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{row.closes}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted">
-                      {memberById(row.ownerId)?.name ?? "Unassigned"}
-                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted">{row.owner}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -157,7 +155,7 @@ export function FilesBrowser({ files }: { files: readonly DemoFile[] }) {
                   <span className="mt-1.5 block font-medium">{row.address}</span>
                   <span className="block text-sm text-muted">{row.parties}</span>
                   <span className="mt-1 block text-xs text-muted">
-                    {row.stage} · {memberById(row.ownerId)?.name ?? "Unassigned"}
+                    {row.stage} · {row.owner}
                   </span>
                 </Link>
               </li>

@@ -1,14 +1,10 @@
 export type IntakeState =
-  | { phase: "idle" }
-  | { phase: "reading"; fileName: string }
-  | { phase: "ready"; fileName: string; choices: Record<string, string> }
-  | { phase: "error"; message: string };
+  { phase: "idle" } | { phase: "reading"; fileName: string } | { phase: "error"; message: string };
 
 export type IntakeEvent =
   | { type: "drop"; fileName: string; size: number }
   | { type: "paste"; text: string }
-  | { type: "read-done" }
-  | { type: "choose"; field: string; value: string }
+  | { type: "failed"; message: string }
   | { type: "reset" };
 
 export const MAX_BYTES = 25 * 1024 * 1024;
@@ -27,7 +23,7 @@ export function validateUpload(fileName: string, size: number): string | null {
 
 export const INITIAL_INTAKE: IntakeState = { phase: "idle" };
 
-export function intakeReducer(state: IntakeState, event: IntakeEvent): IntakeState {
+export function intakeReducer(_state: IntakeState, event: IntakeEvent): IntakeState {
   switch (event.type) {
     case "drop": {
       const problem = validateUpload(event.fileName, event.size);
@@ -39,23 +35,9 @@ export function intakeReducer(state: IntakeState, event: IntakeEvent): IntakeSta
       return event.text.trim().length < 40
         ? { phase: "error", message: "That is too short to be a contract. Paste more of the text." }
         : { phase: "reading", fileName: "Pasted text" };
-    case "read-done":
-      return state.phase === "reading"
-        ? { phase: "ready", fileName: state.fileName, choices: {} }
-        : state;
-    case "choose":
-      return state.phase === "ready"
-        ? { ...state, choices: { ...state.choices, [event.field]: event.value } }
-        : state;
+    case "failed":
+      return { phase: "error", message: event.message };
     case "reset":
       return INITIAL_INTAKE;
   }
-}
-
-/** Fields where the reads disagreed and nobody has chosen yet. */
-export function unresolvedFields(
-  fields: ReadonlyArray<{ label: string; choices?: string[] | undefined }>,
-  choices: Record<string, string>,
-): string[] {
-  return fields.filter((f) => f.choices && !choices[f.label]).map((f) => f.label);
 }

@@ -1,0 +1,105 @@
+/** Shapes the screens read. They are built from the shared workspace in this folder. */
+
+export type StatusTone = "clear" | "review" | "held" | "waiting";
+
+export type Labelled = { tone: StatusTone; label: string };
+
+export type TeamMember = { id: string; name: string; role: string };
+
+export type RequirementState = "done" | "review" | "waiting" | "received";
+
+export type RequirementRow = {
+  id: string;
+  label: string;
+  state: RequirementState;
+  /** One line under the label. */
+  note?: string;
+};
+
+export type DocumentRow = {
+  id: string;
+  name: string;
+  from: string;
+  pages: number;
+  /** Date received, YYYY-MM-DD. */
+  receivedOn: string;
+  status: Labelled;
+  /** The assistant can read this kind of document. */
+  readable: boolean;
+  /** It has been read three times already. */
+  read: boolean;
+};
+
+export type ActivityEntry = {
+  id: string;
+  /** ISO time. */
+  at: string;
+  /** Who acted. "assistant" is shown without a name. */
+  actor: string;
+  text: string;
+};
+
+/** What a list of files needs from each file. */
+export type FileCard = {
+  id: string;
+  address: string;
+  buyer: string;
+  seller: string;
+  lender: string;
+  /** Closing date, YYYY-MM-DD. */
+  closesOn: string;
+  /** Zero-based stage index, 0 to 7. */
+  stageIndex: number;
+  status: Labelled;
+  owner: TeamMember;
+  /** Requirements still open and late, or waiting on someone else. */
+  waiting: number;
+};
+
+export type ClientTask = { id: string; title: string; detail: string; action: string };
+
+/** Everything a client may see. Plain words only. */
+export type ClientView = {
+  status: Labelled;
+  /** One plain sentence about what is happening now. */
+  nowDetail: string;
+  /** Dates behind the first two steps, plain language. */
+  doneDetails: string[];
+  tasks: readonly ClientTask[];
+  tasksDue: string;
+};
+
+export type FileDetail = FileCard & {
+  requirements: RequirementRow[];
+  documents: DocumentRow[];
+  client: ClientView;
+};
+
+export type QueueReason =
+  "held" | "mismatch" | "over-limit" | "approve" | "choose" | "unmatched" | "new-file" | "overdue";
+
+export type QueueItem = {
+  id: string;
+  /** The file it belongs to, or "unfiled" for mail that matched none. */
+  fileId: string;
+  reason: QueueReason;
+  summary: string;
+  /** When the person needs to act by, YYYY-MM-DD (or with a time). Null when nothing is due. */
+  dueAt: string | null;
+  ownerId: string;
+  ownerName: string;
+  /** The role that owns it, so Today can show what is yours. */
+  ownerRole: string;
+  href: string;
+  actionLabel: string;
+};
+
+export type OvernightEvent = {
+  id: string;
+  tone: "danger" | "info" | "clear";
+  what: string;
+  where: string;
+  at: string;
+};
+
+export const UNFILED_ID = "unfiled";

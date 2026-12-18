@@ -1,12 +1,20 @@
 import { Card, EmptyState, ErrorState, SkeletonRows, Stat, StatGroup } from "@clearfile/ui";
 import type { Metadata } from "next";
+import { ActionForm, SubmitButton } from "../../components/action-form";
 import { LinkButton } from "../../components/link-button";
 import { PageHeader } from "../../components/page-header";
 import { ClosingsCard } from "../../components/today/closings-card";
 import { OvernightCard } from "../../components/today/overnight-card";
 import { QueueList } from "../../components/today/queue-list";
+import { getActor } from "../../lib/actor";
 import { parseDemoState } from "../../lib/demo-state";
+import { getWorkspace } from "../../lib/runtime";
 import { buildTodayView } from "../../lib/today-view";
+import { overnightEvents } from "../../lib/workspace/activity";
+import { NOW } from "../../lib/workspace/basics";
+import { listFileCards } from "../../lib/workspace/file-model";
+import { buildQueueItems } from "../../lib/workspace/queue-model";
+import { runChasingAction } from "../actions";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -16,13 +24,25 @@ export default async function TodayPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const state = parseDemoState((await searchParams).state);
-  const view = buildTodayView();
+  const [rt, actor] = [await getWorkspace(), await getActor()];
+  const view = buildTodayView({
+    now: NOW,
+    files: listFileCards(rt.ctx),
+    items: buildQueueItems(rt.ctx),
+    overnight: overnightEvents(rt.ctx),
+    actor,
+  });
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={view.greeting}
         subtitle={state === "ready" ? view.subtitle : "Here is where things stand."}
+        actions={
+          <ActionForm action={runChasingAction}>
+            <SubmitButton>Run chasing now</SubmitButton>
+          </ActionForm>
+        }
       />
       <StatGroup aria-label="Where things stand">
         {view.stats.map((stat) => (

@@ -1,5 +1,5 @@
-import type { QueueItem, QueueReason, StatusTone } from "./demo-data";
 import { dueLabel, formatDayDate } from "./format";
+import type { QueueItem, QueueReason, StatusTone } from "./workspace/types";
 
 export type ReasonChip = {
   label: string;
@@ -13,13 +13,16 @@ export const REASONS: Record<QueueReason, ReasonChip> = {
   held: { label: "Held", tone: "held", rank: 0, group: "risk" },
   mismatch: { label: "Mismatch", tone: "review", rank: 1, group: "risk" },
   "over-limit": { label: "Over limit", tone: "review", rank: 2, group: "risk" },
-  approve: { label: "Approve", tone: "info", rank: 3, group: "approval" },
-  "new-file": { label: "New file", tone: "waiting", rank: 4, group: "approval" },
+  choose: { label: "Your choice", tone: "review", rank: 3, group: "approval" },
+  unmatched: { label: "Unmatched", tone: "review", rank: 4, group: "approval" },
+  approve: { label: "Approve", tone: "info", rank: 5, group: "approval" },
+  overdue: { label: "Late", tone: "waiting", rank: 6, group: "risk" },
+  "new-file": { label: "New file", tone: "waiting", rank: 7, group: "approval" },
 };
 
 export type QueueFilter = "all" | "approvals" | "risks";
 
-/** Most urgent first: reason, then the sooner due time, then the sooner closing. */
+/** Most urgent first: reason, then the sooner due date, then the sooner closing. */
 export function rankQueue(
   items: readonly QueueItem[],
   closesOn: (fileId: string) => string,
@@ -27,7 +30,7 @@ export function rankQueue(
   return [...items].sort(
     (a, b) =>
       REASONS[a.reason].rank - REASONS[b.reason].rank ||
-      a.dueAt.localeCompare(b.dueAt) ||
+      (a.dueAt ?? "").localeCompare(b.dueAt ?? "") ||
       closesOn(a.fileId).localeCompare(closesOn(b.fileId)) ||
       a.id.localeCompare(b.id),
   );
@@ -57,15 +60,16 @@ export type QueueRow = {
   summary: string;
   due: string;
   dueUrgent: boolean;
+  /** "Closes Tue, Dec 22", or empty for mail that belongs to no file. */
   closes: string;
   owner: string;
   actionLabel: string;
 };
 
 export type QueueLookup = {
-  address: (fileId: string) => string;
-  closesOn: (fileId: string) => string;
-  owner: (ownerId: string) => string;
+  /** The file's address, or null for something that belongs to no file. */
+  address: (fileId: string) => string | null;
+  closesOn: (fileId: string) => string | null;
 };
 
 /** Turn ranked queue items into the plain fields a row needs. */
@@ -77,18 +81,19 @@ export function buildQueueRows(
   return items.map((item) => {
     const reason = REASONS[item.reason];
     const due = dueLabel(item.dueAt, now);
+    const closes = lookup.closesOn(item.fileId);
     return {
       id: item.id,
       href: item.href,
-      address: lookup.address(item.fileId),
+      address: lookup.address(item.fileId) ?? "No file yet",
       reasonLabel: reason.label,
       reasonTone: reason.tone,
       group: reason.group,
       summary: item.summary,
       due: due.text,
       dueUrgent: due.urgent,
-      closes: `Closes ${formatDayDate(lookup.closesOn(item.fileId))}`,
-      owner: lookup.owner(item.ownerId),
+      closes: closes === null ? "" : `Closes ${formatDayDate(closes)}`,
+      owner: item.ownerName,
       actionLabel: item.actionLabel,
     };
   });

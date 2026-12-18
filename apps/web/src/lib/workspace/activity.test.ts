@@ -96,6 +96,9 @@ describe("describeEvent and eventFileId", () => {
     expect(say({ action: "settlement.cure-credit-added", after: "$10.00" })).toBe(
       "Added a credit: $10.00.",
     );
+    expect(say({ action: "settlement.signed-off", after: "signed off by Cleo Closer" })).toBe(
+      "Settlement signed off by Cleo Closer.",
+    );
     expect(say({ action: "queue.raised", after: "x: Look at this" })).toBe(
       "Asked a person to look: Look at this",
     );

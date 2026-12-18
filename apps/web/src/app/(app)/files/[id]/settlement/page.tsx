@@ -130,7 +130,12 @@ export default async function SettlementPage({ params, searchParams }: Props) {
         />
       </Card>
       <Stats stats={model.stats} />
-      <SignOffCard blockers={model.blockers} canSignOff={model.canSignOff} />
+      <SignOffCard
+        blockers={model.blockers}
+        canSignOff={model.canSignOff}
+        signedOff={model.signedOff}
+        fileId={model.fileId}
+      />
       <FeesCard fees={model.fees} fileId={model.fileId} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <ClockCard clock={model.clock} />

@@ -26,6 +26,9 @@ export function loadSettlementPage(rt: DemoRuntime, param: string): SettlementPa
       buyers: names("buyer"),
       sellers: names("seller"),
       lender: ctx.ledger.facts[fileId]?.lenderName ?? null,
+      signerName:
+        ctx.store.users.list(ctx.tenantId).find((u) => u.id === view.value.signedOff?.userId)
+          ?.name ?? null,
     },
     {
       bankStatementCents: ctx.ledger.trust.bankBalanceCents,

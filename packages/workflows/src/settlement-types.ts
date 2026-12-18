@@ -110,4 +110,6 @@ export interface SettlementView {
   /** Why the settlement cannot be signed off yet. Empty means it can. */
   signOffBlockers: string[];
   canSignOff: boolean;
+  /** Who signed the settlement off, and when. Null until a closer or manager does. */
+  signedOff: { userId: string; at: string } | null;
 }

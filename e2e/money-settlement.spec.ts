@@ -72,6 +72,9 @@ test.describe("Settlement", () => {
     await expect(
       page.getByRole("region", { name: "Three-day clock" }).getByText("Sat, Dec 19"),
     ).toBeVisible();
+    await signOff.click();
+    await expect(page.getByTestId("signed-off")).toContainText("Signed off by Cleo Closer on");
+    await expect(page.getByRole("button", { name: "Sign off settlement" })).toHaveCount(0);
   });
 });
 

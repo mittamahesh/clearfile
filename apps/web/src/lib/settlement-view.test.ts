@@ -1,4 +1,9 @@
-import { addCureCredit, createDemoRuntime, type DemoRuntime } from "@clearfile/workflows";
+import {
+  addCureCredit,
+  createDemoRuntime,
+  type DemoRuntime,
+  signOffSettlement,
+} from "@clearfile/workflows";
 import { beforeAll, describe, expect, it } from "vitest";
 import { primeDemo } from "./demo-prime";
 import { loadSettlementPage } from "./settlement-page";
@@ -74,6 +79,28 @@ describe("48 Oak Ave, $6.00 over the 10% limit", () => {
     expect(oak.stats[2]).toMatchObject({ value: "$0.00", hint: "$6.00 added" });
     expect(oak.blockers).toEqual([]);
     expect(oak.canSignOff).toBe(true);
+  });
+});
+
+describe("who signed the settlement off", () => {
+  it("is nobody until a closer signs, then the name and the time in words", async () => {
+    const rt = await primed();
+    expect(model(rt, "48-oak-ave").signedOff).toBeNull();
+    addCureCredit(rt.ctx, rt.actAs("closer"), "file-48-oak");
+    expect(signOffSettlement(rt.ctx, rt.actAs("closer"), "file-48-oak").ok).toBe(true);
+    expect(model(rt, "48-oak-ave").signedOff).toEqual({
+      by: "Cleo Closer",
+      when: expect.stringMatching(/^[A-Z][a-z]{2} \d{1,2}, \d{4} at \d{1,2}:\d{2} (am|pm)$/),
+    });
+  });
+
+  it("falls back to 'Someone' when the signer is no longer in the team", async () => {
+    const rt = await primed();
+    addCureCredit(rt.ctx, rt.actAs("closer"), "file-48-oak");
+    signOffSettlement(rt.ctx, rt.actAs("closer"), "file-48-oak");
+    const facts = rt.ctx.ledger.facts["file-48-oak"];
+    if (facts?.settlementSignoff) facts.settlementSignoff.userId = "gone";
+    expect(model(rt, "48-oak-ave").signedOff?.by).toBe("Someone");
   });
 });
 

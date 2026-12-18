@@ -22,6 +22,7 @@ import {
   recordCallAction,
   requestAction,
   resetDemoAction,
+  signOffAction,
   switchActorAction,
   verifyAction,
 } from "./actions";
@@ -63,6 +64,19 @@ describe("the money gate actions", () => {
     expect((await addCreditAction(null, form({ fileId: "file-48-oak" }))).message).toContain(
       "$6.00",
     );
+  });
+
+  it("sign off 48 Oak Ave only for a closer, once the credit is in", async () => {
+    const fileId = "file-48-oak";
+    expect((await signOffAction(null, form({ fileId }))).ok).toBe(false);
+    await addCreditAction(null, form({ fileId }));
+    as("processor");
+    expect((await signOffAction(null, form({ fileId }))).message).toBe(
+      "A processor cannot sign off a settlement",
+    );
+    as("closer");
+    expect((await signOffAction(null, form({ fileId }))).ok).toBe(true);
+    expect(revalidated).toContainEqual(["/files/[id]/settlement", "page"]);
   });
 
   it("say so when the file is unknown, and read a missing or odd field as empty", async () => {

@@ -1,18 +1,24 @@
 import { Card, CardHeader, Chip, EmptyState } from "@clearfile/ui";
 import Link from "next/link";
-import { DemoButton } from "../../../../../../components/demo-button";
-import type { Blocker } from "../../../../../../lib/settlement-view";
+import { signOffAction } from "../../../../../../features/money-gate/actions";
+import { ActionForm } from "../../../../../../features/money-gate/components/action-form";
+import { SubmitButton } from "../../../../../../features/money-gate/components/submit-button";
+import type { Blocker, SettlementModel } from "../../../../../../lib/settlement-view";
 
 /**
  * What stands between this settlement and sign-off, in plain words. The button opens only when
- * the list is empty. Sign-off itself is not built in the service layer yet, so it says so.
+ * the list is empty, and only a closer or manager can press it. Once signed, it says who and when.
  */
 export function SignOffCard({
   blockers,
   canSignOff,
+  signedOff,
+  fileId,
 }: {
   blockers: readonly Blocker[];
   canSignOff: boolean;
+  signedOff: SettlementModel["signedOff"];
+  fileId: string;
 }) {
   return (
     <Card
@@ -27,13 +33,19 @@ export function SignOffCard({
         title="Before sign-off"
         actions={
           <Chip tone={canSignOff ? "clear" : "review"}>
-            {canSignOff ? "Nothing in the way" : `${blockers.length} to clear`}
+            {signedOff
+              ? "Signed off"
+              : canSignOff
+                ? "Nothing in the way"
+                : `${blockers.length} to clear`}
           </Chip>
         }
       />
       {canSignOff ? (
         <EmptyState title="Nothing is in the way">
-          Every number is known and inside its limit. A closer can sign off this settlement.
+          {signedOff
+            ? "Every number was known and inside its limit when it was signed."
+            : "Every number is known and inside its limit. A closer can sign off this settlement."}
         </EmptyState>
       ) : (
         <ul aria-label="Things to clear before sign-off" className="m-0 list-none p-0">
@@ -54,18 +66,25 @@ export function SignOffCard({
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3 border-t border-line bg-row-hover px-5 py-4">
-        <p className="m-0 min-w-0 flex-1 basis-60 text-[13px] text-muted">
-          {canSignOff
-            ? "Sign-off is a person's decision. Nothing is sent when you sign."
-            : "Sign-off stays closed until every item above is cleared."}
-        </p>
-        <DemoButton
-          variant="primary"
-          disabled={!canSignOff}
-          note="Recording the sign-off is not built yet. Every check here already passes."
-        >
-          Sign off settlement
-        </DemoButton>
+        {signedOff ? (
+          <p className="m-0 min-w-0 flex-1 basis-60 text-[13px]" data-testid="signed-off">
+            Signed off by <strong>{signedOff.by}</strong> on {signedOff.when}. Nothing was sent and
+            no money moved.
+          </p>
+        ) : (
+          <>
+            <p className="m-0 min-w-0 flex-1 basis-60 text-[13px] text-muted">
+              {canSignOff
+                ? "Sign-off is a person's decision. Only a closer or manager can sign. Nothing is sent when you sign."
+                : "Sign-off stays closed until every item above is cleared."}
+            </p>
+            <ActionForm action={signOffAction} fileId={fileId}>
+              <SubmitButton variant="primary" disabled={!canSignOff}>
+                Sign off settlement
+              </SubmitButton>
+            </ActionForm>
+          </>
+        )}
       </div>
     </Card>
   );

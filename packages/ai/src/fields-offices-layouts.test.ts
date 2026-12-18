@@ -202,11 +202,13 @@ describe("the current tax year printed as a heading or a row", () => {
   const year = (value: string, quote: string, lines: string[]) =>
     proves("lien-search-report", "current_tax_year", value, quote, lines);
 
-  it("reads a year in a section heading, or in the head of a status row", () => {
-    expect(year("2025", "2025 Property Tax", ["REPORT", "2025 Property Tax", "PAID"])).toBe(true);
-    expect(year("2025", "2025 Taxes", ["REPORT", "2025 Taxes"])).toBe(true);
+  it("never takes the year of a section heading or a status row as the current tax year", () => {
+    // "2025: PAID" is a past year's status. The bill for the next year may be unpaid, so the
+    // current year must be printed with its own label.
+    expect(year("2025", "2025 Property Tax", ["REPORT", "2025 Property Tax", "PAID"])).toBe(false);
+    expect(year("2025", "2025 Taxes", ["REPORT", "2025 Taxes"])).toBe(false);
     const row = `Property Taxes${WIDE}2025: PAID${WIDE}Taxes Owned Prior: NO`;
-    expect(year("2025", row, ["REPORT", row])).toBe(true);
+    expect(year("2025", row, ["REPORT", row])).toBe(false);
   });
 
   it("still reads a year with its own label", () => {

@@ -52,11 +52,6 @@ export type FieldDef = {
    */
   blockLabel?: RegExp;
   /**
-   * For a year: forms that name it without saying "tax year", each with the year as group 1.
-   * Such a year counts only when no other year is written in these forms on the cited page.
-   */
-  impliedYear?: readonly RegExp[];
-  /**
    * Hold the value when the cited page shows more than one distinct date next to the cue lines
    * (a bill that lists a different pay-by date for each way of paying).
    */

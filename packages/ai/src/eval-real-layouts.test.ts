@@ -50,7 +50,6 @@ describe("the real layouts of the lien search documents", () => {
       "property_address",
       "parcel_id",
       "as_of_date",
-      "current_tax_year",
       "prior_years_taxes_owed",
       "utility_status",
       "permit_status",
@@ -63,7 +62,9 @@ describe("the real layouts of the lien search documents", () => {
     expect((await result(id)).fields.code_enforcement_status?.value).toBe("none");
     expect((await result(id)).fields.special_assessment_status?.value).toBe("none");
     expect((await result(id)).fields.prior_years_taxes_owed?.value).toBe("no");
-    expect(await status(id, "tax_status_current_year")).toBe("unknown");
+    // "2025: PAID" is a past year, so the current year and its status stay with a person.
+    expect(await status(id, "current_tax_year")).not.toBe("accepted");
+    expect(await status(id, "tax_status_current_year")).not.toBe("accepted");
   });
 
   it("holds each clear answer that has a neighbour, a doubt, another row or an order in the way", async () => {

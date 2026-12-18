@@ -60,19 +60,12 @@ export const STATUS_HINT =
   "Quote the heading line and the status line under it, as whole lines. Return null if the page does not clearly say.";
 
 const YEAR_CUES = [/tax year|assessment year|roll year|current year|certified|year/i] as const;
-// A year can also be printed as the head of a section ("2025 Property Tax") or of a status row
-// ("2025: PAID"). Group 1 is the year. Several such years on a page leave the current one unclear.
-const IMPLIED_YEAR = [
-  /\b((?:19|20)\d{2})[ \t]+(?:(?:real[ \t]+)?(?:property|estate)[ \t]+)?tax(?:es)?\b/i,
-  /\b((?:19|20)\d{2})[ \t]*:[ \t]*(?:paid|unpaid|due|delinquent)\b/i,
-] as const;
 export const CURRENT_YEAR = field(
   "current_tax_year",
   "Current tax year",
   "text",
-  "The tax year the document says is the current one, as a four digit year. It may be printed as Tax Year, Current Tax Year or Assessment Year, as the head of a section such as '2025 Property Tax', or as the head of a status row such as '2025: PAID'. Return null unless the document clearly prints it. Never guess it from a date.",
+  "The tax year the document says is the current one, as a four digit year. It must be printed with a label such as Tax Year, Current Tax Year or Assessment Year. A year that only heads a status row, such as '2025: PAID', is a past year's status, not the current year: return null for it. Return null unless the document clearly prints it. Never guess it from a date.",
   YEAR_CUES,
-  { impliedYear: IMPLIED_YEAR },
 );
 
 /** "pending" is a doubt, but "no pending" or "no open or pending" is a plain negative. */

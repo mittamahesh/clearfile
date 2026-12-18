@@ -123,7 +123,6 @@ function headingLines(place: QuotePlace): string[] {
 
 function cueShown(field: FieldDef, quote: string, place: QuotePlace | undefined): boolean {
   if (field.cues.some((cue) => cue.test(quote))) return true;
-  if (field.impliedYear?.some((form) => form.test(quote))) return true;
   const first = quote.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
   if (!place || hasOwnLabel(first)) return false;
   if (linesBefore(quote, place).some((line) => field.cues.some((cue) => cue.test(line))))
@@ -153,30 +152,6 @@ export function datesNearCues(field: FieldDef, quote: string, place: QuotePlace)
     }
   });
   return [...found];
-}
-
-function yearsOf(forms: readonly RegExp[], text: string): Set<string> {
-  const years = new Set<string>();
-  for (const form of forms) {
-    for (const match of text.matchAll(new RegExp(form.source, "gi"))) {
-      if (match[1]) years.add(match[1]);
-    }
-  }
-  return years;
-}
-
-/**
- * The one year a year is printed as, in the quote and on the whole cited page, in the forms
- * that name a tax year without saying "tax year" ("2025 Property Tax", "2025: PAID"). Two years
- * in those forms, in the quote or anywhere on the page, and no year is clear: null.
- */
-function onlyYear(forms: readonly RegExp[], quote: string, place: QuotePlace): string | null {
-  const inQuote = yearsOf(forms, quote);
-  const onPage = yearsOf(forms, pageLines(place).join("\n"));
-  const [year] = inQuote;
-  return inQuote.size === 1 && onPage.size === 1 && onPage.has(year as string)
-    ? (year as string)
-    : null;
 }
 
 /**
@@ -228,10 +203,6 @@ export function quoteSupports(
       return pageText !== null && !blockers.some((blocker) => blocker.test(pageText));
     }
     case "text": {
-      const forms = field.impliedYear ?? [];
-      if (forms.some((form) => form.test(quote)) && !field.cues.some((cue) => cue.test(quote))) {
-        return place !== undefined && onlyYear(forms, quote, place) === value;
-      }
       if (field.blockLabel && place) {
         const names = nameBlock(field.blockLabel, quote, place);
         if (names === false) return false;

@@ -12,12 +12,14 @@
   "dependencies": {
     "@clearfile/ai": "workspace:*",
     "@clearfile/core": "workspace:*",
+    "@clearfile/docs": "workspace:*",
     "@clearfile/fixtures": "workspace:*",
     "@clearfile/rules": "workspace:*",
     "@clearfile/ui": "workspace:*",
     "@clearfile/workflows": "workspace:*",
     "@fontsource/inter": "^5.3.2",
     "next": "^16.5.3",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -25,6 +27,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "pdf-lib": "1.17.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5"
   }

@@ -1,6 +1,6 @@
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { PdfLimitError, readError, toTypedError } from "./errors";
+import type * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { buildLines, type PositionedText } from "./lines";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_PAGES, DEFAULT_TIMEOUT_MS, withPdf } from "./open-pdf";
 
 export type PdfPage = {
   page: number;
@@ -29,10 +29,8 @@ export type PdfOptions = {
   timeoutMs?: number;
 };
 
-export const DEFAULT_MAX_PAGES = 60;
-export const DEFAULT_MAX_BYTES = 25 * 1024 * 1024;
+export { DEFAULT_MAX_BYTES, DEFAULT_MAX_PAGES, DEFAULT_TIMEOUT_MS };
 export const DEFAULT_MIN_CHARACTERS_PER_PAGE = 25;
-export const DEFAULT_TIMEOUT_MS = 30_000;
 
 type RawItem = { str?: unknown; transform?: unknown; width?: unknown; height?: unknown };
 
@@ -75,80 +73,25 @@ async function readPage(
   return { page: pageNumber, lines, hasTextLayer: characterCount > 0, characterCount };
 }
 
-async function readDocument(
-  task: pdfjs.PDFDocumentLoadingTask,
-  maxPages: number,
-  minCharacters: number,
-): Promise<PdfPages> {
-  const doc = await task.promise;
-  if (doc.numPages > maxPages) {
-    throw new PdfLimitError(
-      "pages",
-      `The PDF has ${doc.numPages} pages, which is over the limit of ${maxPages}. It was not read.`,
-    );
-  }
-  const warnings: string[] = [];
-  const pages: PdfPage[] = [];
-  for (let n = 1; n <= doc.numPages; n++) {
-    pages.push(await readPage(doc, n, minCharacters, warnings));
-  }
-  const needsOcr = pages.some((page) => page.characterCount < minCharacters);
-  return { pageCount: doc.numPages, pages, needsOcr, warnings };
-}
-
 /**
  * Reads the text layer of a PDF locally. No scripts run, no fonts or other files are fetched, and
  * nothing touches the network. Files over a limit are refused with PdfLimitError; files that cannot
  * be read throw PdfReadError. Nothing else is thrown.
  */
 export async function pdfToPages(bytes: Uint8Array, options: PdfOptions = {}): Promise<PdfPages> {
-  const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
-  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const minCharacters = options.minCharactersPerPage ?? DEFAULT_MIN_CHARACTERS_PER_PAGE;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-
-  if (bytes.byteLength === 0) throw readError("empty");
-  if (bytes.byteLength > maxBytes) {
-    throw new PdfLimitError(
-      "bytes",
-      `The file is ${bytes.byteLength} bytes, which is over the limit of ${maxBytes}. It was not read.`,
-    );
-  }
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () =>
-        reject(
-          new PdfLimitError(
-            "time",
-            `Reading the PDF took longer than ${timeoutMs} ms. It was stopped.`,
-          ),
-        ),
-      timeoutMs,
-    );
+  const limits = {
+    maxPages: options.maxPages ?? DEFAULT_MAX_PAGES,
+    maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
+    timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  };
+  return withPdf(bytes, limits, async (doc) => {
+    const warnings: string[] = [];
+    const pages: PdfPage[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      pages.push(await readPage(doc, n, minCharacters, warnings));
+    }
+    const needsOcr = pages.some((page) => page.characterCount < minCharacters);
+    return { pageCount: doc.numPages, pages, needsOcr, warnings };
   });
-  let task: pdfjs.PDFDocumentLoadingTask | undefined;
-  try {
-    task = pdfjs.getDocument({
-      // A copy, so the library can never detach the caller's buffer.
-      data: bytes.slice(),
-      enableXfa: false,
-      useSystemFonts: false,
-      disableFontFace: true,
-      useWorkerFetch: false,
-      useWasm: false,
-      disableRange: true,
-      disableStream: true,
-      disableAutoFetch: true,
-      stopAtErrors: false,
-      verbosity: 0,
-    });
-    return await Promise.race([readDocument(task, maxPages, minCharacters), timeout]);
-  } catch (error) {
-    throw toTypedError(error);
-  } finally {
-    clearTimeout(timer);
-    void task?.destroy().catch(() => undefined);
-  }
 }

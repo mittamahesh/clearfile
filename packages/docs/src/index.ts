@@ -9,4 +9,10 @@ export {
   type PdfPages,
   pdfToPages,
 } from "./pdf-to-pages";
+export {
+  DEFAULT_MAX_WIDTH_PX,
+  type RenderedPage,
+  type RenderOptions,
+  renderPageToPng,
+} from "./render-page";
 export { type DocumentInput, type DocumentKind, toDocumentInput } from "./to-document-input";

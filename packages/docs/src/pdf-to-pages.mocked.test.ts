@@ -7,7 +7,7 @@ vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
   getDocument: (opts: unknown) => getDocument(opts),
 }));
 
-const { pdfToPages, PdfLimitError, PdfReadError } = await import("./index");
+const { pdfToPages, renderPageToPng, PdfLimitError, PdfReadError } = await import("./index");
 
 const BYTES = new Uint8Array([1, 2, 3]);
 
@@ -136,6 +136,52 @@ describe("pdfToPages error mapping", () => {
         disableFontFace: true,
         useWorkerFetch: false,
         useWasm: false,
+        disableRange: true,
+        disableStream: true,
+        disableAutoFetch: true,
+      }),
+    );
+  });
+});
+
+describe("renderPageToPng error mapping", () => {
+  it("hides a library failure while drawing behind an unreadable-file error", async () => {
+    const doc = {
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: () => ({ width: 100, height: 100 }),
+        render: () => ({ promise: Promise.reject(namedError("RenderingCancelledException")) }),
+      }),
+    };
+    getDocument.mockReturnValue(task(Promise.resolve(doc)));
+    const error = await renderPageToPng(BYTES, 1).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PdfReadError);
+    expect(error).toMatchObject({ code: "unreadable" });
+    expect((error as Error).message).not.toMatch(/raw library/);
+  });
+
+  it("maps a password exception to a typed password error", async () => {
+    getDocument.mockReturnValue(task(Promise.reject(namedError("PasswordException"))));
+    await expect(renderPageToPng(BYTES, 1)).rejects.toMatchObject({ code: "password-protected" });
+  });
+
+  it("stops and refuses when drawing takes too long", async () => {
+    const stalled = task(new Promise(() => undefined));
+    getDocument.mockReturnValue(stalled);
+    const error = await renderPageToPng(BYTES, 1, { timeoutMs: 10 }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PdfLimitError);
+    expect(error).toMatchObject({ limit: "time" });
+    expect(stalled.destroy).toHaveBeenCalled();
+  });
+
+  it("asks the library for the same safe settings as the text reader", async () => {
+    getDocument.mockReturnValue(task(Promise.reject(namedError("InvalidPDFException"))));
+    await renderPageToPng(BYTES, 1).catch(() => undefined);
+    expect(getDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enableXfa: false,
+        useSystemFonts: false,
+        useWorkerFetch: false,
         disableRange: true,
         disableStream: true,
         disableAutoFetch: true,

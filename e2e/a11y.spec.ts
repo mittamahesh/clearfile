@@ -75,6 +75,8 @@ test("axe: client status pages", async ({ page }) => {
 
 test("axe: command palette is open", async ({ page }) => {
   await page.goto("/files");
+  // The shortcut only works once the page's scripts have loaded; a slow machine needs the wait.
+  await page.waitForLoadState("networkidle");
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByRole("combobox", { name: "Search files and screens" })).toBeVisible();
   await expectNoViolations(page);

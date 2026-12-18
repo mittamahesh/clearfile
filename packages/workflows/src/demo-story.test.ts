@@ -356,8 +356,18 @@ describe("the demo story", () => {
 
     it("verifies by phone, then needs two approvers who did not prepare it", () => {
       const [pat, cleo, max] = [rt.actAs("processor"), rt.actAs("closer"), rt.actAs("manager")];
+      const heldWire = () =>
+        openQueue(rt.ctx).filter(
+          (item) =>
+            item.fileId === MAPLE &&
+            (item.id.startsWith("queue:instructions-changed:") ||
+              item.id === "queue:inbox:email-maple-wire-change"),
+        );
+      expect(heldWire().length).toBeGreaterThan(0);
       expect(recordCallBack(rt.ctx, cleo, MAPLE, "(555) 010-0142").ok).toBe(true);
+      expect(heldWire().length).toBeGreaterThan(0); // a call alone does not clear the hold
       expect(verifyNewInstructions(rt.ctx, cleo, MAPLE).ok).toBe(true);
+      expect(heldWire()).toEqual([]); // verified: Today no longer shows the held wire
       expect(requestRelease(rt.ctx, pat, MAPLE).ok).toBe(true);
       expect(approveRelease(rt.ctx, pat, MAPLE).ok).toBe(false);
       expect(approveRelease(rt.ctx, cleo, MAPLE).ok).toBe(true);

@@ -11,6 +11,7 @@ import {
   listEmailsInThread,
   listEvalCases,
   listFiles,
+  listKindEvalCases,
   MESSY_DEMO,
 } from "./index";
 
@@ -82,6 +83,24 @@ describe("fixtures", () => {
     expect(new Set(cases.map((c) => c.document.id)).size).toBe(cases.length);
     for (const c of cases) expect(c.reads).toHaveLength(3);
     expect(listEmailEvalCases().length).toBeGreaterThanOrEqual(12);
+  });
+
+  it("adds lien search documents that are made up and never use a real-looking contact", () => {
+    const lien = listEvalCases().filter((c) =>
+      ["lien-search-report", "municipal-search-response", "assessor-record"].includes(
+        c.document.kind,
+      ),
+    );
+    expect(lien.length).toBeGreaterThanOrEqual(36);
+    for (const c of lien) {
+      const text = c.document.pages.flatMap((page) => page.lines).join("\n");
+      expect(text, c.id).toMatch(/\(fictional\)/);
+      expect(text, c.id).not.toMatch(/@|https?:|\(\d{3}\) \d{3}-\d{4}|\b\d{3}-\d{2}-\d{4}\b/);
+      expect(text, c.id).toMatch(/Example|Sample|Demo|Test/i);
+    }
+    expect(
+      listKindEvalCases().filter((c) => c.expectedNote === null).length,
+    ).toBeGreaterThanOrEqual(4);
   });
 
   it("gives every recorded email classification a real one-line summary", () => {

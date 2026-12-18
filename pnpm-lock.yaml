@@ -122,6 +122,9 @@ importers:
 
   packages/docs:
     dependencies:
+      '@napi-rs/canvas':
+        specifier: 1.2.1
+        version: 1.2.1
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
@@ -1676,7 +1679,6 @@ snapshots:
       '@napi-rs/canvas-linux-x64-musl': 1.2.1
       '@napi-rs/canvas-win32-arm64-msvc': 1.2.1
       '@napi-rs/canvas-win32-x64-msvc': 1.2.1
-    optional: true
 
   '@next/env@16.5.3': {}
 

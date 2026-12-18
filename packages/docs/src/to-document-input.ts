@@ -14,7 +14,7 @@ export type DocumentKind =
 export type DocumentInput = {
   id: string;
   kind: DocumentKind;
-  pages: readonly { page: number; lines: readonly string[] }[];
+  pages: readonly { page: number; lines: readonly string[]; source?: "text" | "scan" }[];
 };
 
 /** Wraps extracted pages in the shape the reader expects. It does not check needsOcr: the caller does. */

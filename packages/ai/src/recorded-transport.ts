@@ -1,3 +1,4 @@
+import { contentText } from "./message-content";
 import { hashRequest } from "./request-hash";
 import type { ModelRequest, ModelResponse, ModelTransport } from "./types";
 
@@ -34,7 +35,8 @@ export class RecordedTransport implements ModelTransport {
     const key = hashRequest(request);
     const found = this.responses.get(key);
     if (!found) {
-      const preview = request.messages.at(-1)?.content.slice(0, 60).replace(/\s+/g, " ") ?? "";
+      const last = request.messages.at(-1);
+      const preview = last ? contentText(last.content).slice(0, 60).replace(/\s+/g, " ") : "";
       throw new RecordedResponseMissingError(key, preview);
     }
     return found;

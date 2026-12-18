@@ -11,8 +11,9 @@ const config: NextConfig = {
     "@clearfile/fixtures",
   ],
   // pdfjs-dist is loaded by Node itself (not bundled), as its own docs advise for servers. It also
-  // finds its own worker file that way. See docs/decisions/0008-uploaded-documents.md.
-  serverExternalPackages: ["pdfjs-dist"],
+  // finds its own worker file that way. @napi-rs/canvas is a native module (page pictures for scans)
+  // and cannot be bundled at all. See docs/decisions/0008-uploaded-documents.md.
+  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
   reactStrictMode: true,
   poweredByHeader: false,
   // Keep generated agent notes out of the repository. The root AGENTS.md is the only one.

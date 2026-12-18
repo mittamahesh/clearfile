@@ -1,5 +1,7 @@
 import { z } from "zod";
-import type { ModelRequest, ModelResponse, ModelTier, ModelTransport } from "./types";
+import { type ImageLimits, imageProblem } from "./image-limits";
+import { contentParts } from "./message-content";
+import type { ModelMessage, ModelRequest, ModelResponse, ModelTier, ModelTransport } from "./types";
 
 export const DEFAULT_MODEL = "claude-sonnet-5-5";
 export const DEFAULT_HARD_MODEL = "claude-fable-5-2";
@@ -21,6 +23,8 @@ export type LiveTransportOptions = {
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Most images per request and most bytes per image. Over either, the request is refused. */
+  imageLimits?: ImageLimits;
 };
 
 const responseSchema = z.object({
@@ -30,6 +34,22 @@ const responseSchema = z.object({
 
 function modelFor(tier: ModelTier, env: Record<string, string | undefined>): string {
   return tier === "hard" ? env.AI_MODEL_HARD || DEFAULT_HARD_MODEL : env.AI_MODEL || DEFAULT_MODEL;
+}
+
+/** A plain string stays a plain string. Parts become Anthropic content blocks. */
+function toApiMessage(message: ModelMessage) {
+  if (typeof message.content === "string") return message;
+  return {
+    role: message.role,
+    content: contentParts(message.content).map((part) =>
+      part.type === "text"
+        ? { type: "text", text: part.text }
+        : {
+            type: "image",
+            source: { type: "base64", media_type: part.mediaType, data: part.data },
+          },
+    ),
+  };
 }
 
 function messagesUrl(env: Record<string, string | undefined>): string {
@@ -50,6 +70,8 @@ export function createLiveTransport(options: LiveTransportOptions = {}): ModelTr
       const env = options.env ?? process.env;
       const key = env.MODELGATE_API_KEY;
       if (!key) throw new ModelTransportError("MODELGATE_API_KEY is not set.");
+      const refusal = imageProblem(request, options.imageLimits);
+      if (refusal) throw new ModelTransportError(refusal);
       const headers: Record<string, string> = {
         "content-type": "application/json",
         "anthropic-version": ANTHROPIC_VERSION,
@@ -68,7 +90,7 @@ export function createLiveTransport(options: LiveTransportOptions = {}): ModelTr
             max_tokens: request.maxTokens,
             temperature: request.temperature,
             system: request.system,
-            messages: request.messages,
+            messages: request.messages.map(toApiMessage),
           }),
         });
       } catch {

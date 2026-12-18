@@ -11,7 +11,8 @@ export class PdfLimitError extends Error {
   }
 }
 
-export type PdfReadErrorCode = "empty" | "corrupt" | "password-protected" | "unreadable";
+export type PdfReadErrorCode =
+  "empty" | "corrupt" | "password-protected" | "unreadable" | "page-not-found";
 
 /** The file could not be read as a PDF. The message is plain English and safe to show a person. */
 export class PdfReadError extends Error {
@@ -30,6 +31,7 @@ const READ_MESSAGES: Record<PdfReadErrorCode, string> = {
   "password-protected":
     "The PDF is password protected. Remove the password or ask for an unprotected copy.",
   unreadable: "The PDF could not be read. Ask for a fresh copy.",
+  "page-not-found": "That page number is not in the PDF.",
 };
 
 export function readError(code: PdfReadErrorCode): PdfReadError {

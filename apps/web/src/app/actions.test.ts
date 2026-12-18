@@ -22,8 +22,8 @@ vi.mock("next/headers", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: revalidate }));
 vi.mock("next/navigation", () => ({ redirect: redirectTo }));
 
+import { ACTOR_COOKIE } from "../lib/acting-user";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
-import { ACT_AS_COOKIE } from "../lib/workspace/act-as";
 import {
   approveFollowUpAction,
   closeItemAction,
@@ -57,7 +57,7 @@ describe("setActAs", () => {
   it("stores the chosen staff role and refreshes every screen", async () => {
     await setActAs(form({ role: "processor" }));
     expect(set).toHaveBeenCalledWith(
-      ACT_AS_COOKIE,
+      ACTOR_COOKIE,
       "processor",
       expect.objectContaining({ httpOnly: true, path: "/" }),
     );
@@ -66,9 +66,9 @@ describe("setActAs", () => {
 
   it("stores the default for a role it does not offer", async () => {
     await setActAs(form({ role: "client" }));
-    expect(set).toHaveBeenCalledWith(ACT_AS_COOKIE, "closer", expect.anything());
+    expect(set).toHaveBeenCalledWith(ACTOR_COOKIE, "closer", expect.anything());
     await setActAs(new FormData());
-    expect(set).toHaveBeenLastCalledWith(ACT_AS_COOKIE, "closer", expect.anything());
+    expect(set).toHaveBeenLastCalledWith(ACTOR_COOKIE, "closer", expect.anything());
   });
 });
 
@@ -76,11 +76,11 @@ describe("approval needs two people", () => {
   it("refuses the person who wrote the draft, then lets the closer send it", async () => {
     const rt = await getWorkspace();
     const draftId = openDrafts(rt.ctx)[0]?.id ?? "";
-    jar.set(ACT_AS_COOKIE, "processor");
+    jar.set(ACTOR_COOKIE, "processor");
     const refused = await approveFollowUpAction(null, form({ draftId }));
     expect(refused?.ok).toBe(false);
     expect(refused?.message).toMatch(/cannot approve your own request/);
-    jar.set(ACT_AS_COOKIE, "closer");
+    jar.set(ACTOR_COOKIE, "closer");
     const sent = await approveFollowUpAction(null, form({ draftId }));
     expect(sent?.ok).toBe(true);
     expect(rt.outbox.sent).toHaveLength(1);
@@ -90,7 +90,7 @@ describe("approval needs two people", () => {
 
 describe("commands run as the person acting", () => {
   it("runs chasing for one file or for all, as the processor", async () => {
-    jar.set(ACT_AS_COOKIE, "processor");
+    jar.set(ACTOR_COOKIE, "processor");
     expect((await runChasingAction(null, form({ fileId: "file-310-birch" })))?.ok).toBe(true);
     expect((await runChasingAction(null, form({})))?.ok).toBe(true);
   });
@@ -107,14 +107,16 @@ describe("commands run as the person acting", () => {
     expect(
       (await readDocumentAction(null, form({ documentId: "doc-wire-maple-original" })))?.ok,
     ).toBe(true);
-    const sim = await simulateInboundAction(null, form({ emailId: "email-oak-hoa" }));
+    const sim = await simulateInboundAction(null, form({ emailId: "email-elm-payoff" }));
     expect(sim?.ok).toBe(true);
-    expect((await simulateInboundAction(null, form({ emailId: "email-oak-hoa" })))?.ok).toBe(false);
+    expect((await simulateInboundAction(null, form({ emailId: "email-elm-payoff" })))?.ok).toBe(
+      false,
+    );
   });
 
   it("verifies the audit chain for a closer and refuses a processor", async () => {
     expect((await verifyAuditAction())?.message).toMatch(/intact/);
-    jar.set(ACT_AS_COOKIE, "processor");
+    jar.set(ACTOR_COOKIE, "processor");
     expect((await verifyAuditAction())?.ok).toBe(false);
   });
 });
@@ -151,13 +153,13 @@ describe("starting a file from intake", () => {
 describe("resetDemoAction", () => {
   it("puts the morning back after changes were made", async () => {
     const rt = await getWorkspace();
-    await simulateInboundAction(null, form({ emailId: "email-oak-hoa" }));
-    expect(rt.ctx.ledger.inbox["email-oak-hoa"]).toBeDefined();
+    await simulateInboundAction(null, form({ emailId: "email-elm-payoff" }));
+    expect(rt.ctx.ledger.inbox["email-elm-payoff"]).toBeDefined();
     const result = await resetDemoAction();
     expect(result).toEqual({ ok: true, message: "The demo is back to the start of the morning." });
     const again = await getWorkspace();
     expect(again).not.toBe(rt);
-    expect(again.ctx.ledger.inbox["email-oak-hoa"]).toBeUndefined();
+    expect(again.ctx.ledger.inbox["email-elm-payoff"]).toBeUndefined();
     expect(again.ctx.ledger.inbox["email-maple-payoff"]).toBeDefined();
   });
 });

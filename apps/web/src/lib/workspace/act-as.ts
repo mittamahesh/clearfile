@@ -1,19 +1,15 @@
-import type { Role } from "@clearfile/core";
-import { ROLE_LABEL } from "./team";
+import { ACTING_ROLES, type ActingRole, ROLE_LABEL } from "../acting-user";
 
-export const ACT_AS_COOKIE = "clearfile-act-as";
+/** The role cookie, the parser and the default person are shared with the money screens. */
+export { ACTOR_COOKIE, parseActingRole } from "../acting-user";
 
-export type StaffRole = Exclude<Role, "client">;
+export type StaffRole = ActingRole;
 
-export const STAFF_CHOICES: ReadonlyArray<{ role: StaffRole; label: string; blurb: string }> = [
-  { role: "processor", label: ROLE_LABEL.processor, blurb: "Prepares files and drafts follow-ups" },
-  { role: "closer", label: ROLE_LABEL.closer, blurb: "Approves, signs off and verifies wires" },
-  { role: "manager", label: ROLE_LABEL.manager, blurb: "Everything a closer can do" },
-];
+const BLURB: Record<StaffRole, string> = {
+  processor: "Prepares files and drafts follow-ups",
+  closer: "Approves, signs off and verifies wires",
+  manager: "Everything a closer can do",
+};
 
-export const DEFAULT_ROLE: StaffRole = "closer";
-
-/** The role in the cookie, or the default when it is missing or not one we offer. */
-export function parseActAs(value: string | undefined): StaffRole {
-  return STAFF_CHOICES.find((choice) => choice.role === value)?.role ?? DEFAULT_ROLE;
-}
+export const STAFF_CHOICES: ReadonlyArray<{ role: StaffRole; label: string; blurb: string }> =
+  ACTING_ROLES.map((role) => ({ role, label: ROLE_LABEL[role], blurb: BLURB[role] }));

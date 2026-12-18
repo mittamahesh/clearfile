@@ -7,9 +7,9 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+import { ACTOR_COOKIE } from "./acting-user";
 import { getActor } from "./actor";
 import { resetRuntime } from "./runtime";
-import { ACT_AS_COOKIE } from "./workspace/act-as";
 
 beforeEach(() => {
   jar.clear();
@@ -22,14 +22,14 @@ describe("getActor", () => {
   });
 
   it("is whoever the sidebar switcher chose", async () => {
-    jar.set(ACT_AS_COOKIE, "processor");
+    jar.set(ACTOR_COOKIE, "processor");
     expect((await getActor()).role).toBe("processor");
-    jar.set(ACT_AS_COOKIE, "manager");
+    jar.set(ACTOR_COOKIE, "manager");
     expect((await getActor()).name).toBe("Max Manager");
   });
 
   it("ignores a cookie that names a role we do not offer", async () => {
-    jar.set(ACT_AS_COOKIE, "client");
+    jar.set(ACTOR_COOKIE, "client");
     expect((await getActor()).role).toBe("closer");
   });
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getRuntime, getWorkspace, MORNING_MAIL, resetRuntime } from "./runtime";
+import { primeDemo } from "./demo-prime";
+import { getRuntime, getWorkspace, MORNING_MAIL, playMorning, resetRuntime } from "./runtime";
 
 afterEach(() => resetRuntime());
 
@@ -29,10 +30,25 @@ describe("getWorkspace", () => {
     expect(a.outbox.sent).toHaveLength(0);
   });
 
+  it("shares the money screens' priming, so the changed wire instructions are already held", async () => {
+    const rt = await getWorkspace();
+    expect(rt.ctx.ledger.inbox["email-maple-wire-change"]?.outcome).toBe("held");
+    expect(rt.ctx.ledger.inbox["email-oak-hoa"]).toBeDefined();
+  });
+
   it("leaves the rest of the demo mail for a person to feed in", async () => {
     const rt = await getWorkspace();
     expect(rt.ctx.ledger.inbox["email-birch-contract"]).toBeUndefined();
-    expect(rt.ctx.ledger.inbox["email-maple-wire-change"]).toBeUndefined();
+    expect(rt.ctx.ledger.inbox["email-elm-payoff"]).toBeUndefined();
+  });
+
+  it("does not play a morning step twice when the money screens primed first", async () => {
+    const rt = getRuntime();
+    await primeDemo(rt);
+    const before = Object.keys(rt.ctx.ledger.inbox).length;
+    await playMorning(rt);
+    await playMorning(rt);
+    expect(Object.keys(rt.ctx.ledger.inbox).length).toBe(before + 3);
   });
 
   it("plays the morning again after a reset", async () => {

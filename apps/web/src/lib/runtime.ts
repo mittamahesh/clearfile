@@ -7,6 +7,7 @@ import {
   processInbound,
   runChasing,
 } from "@clearfile/workflows";
+import { primeDemo } from "./demo-prime";
 
 /**
  * The one in-memory workspace the whole server shares. It lives on globalThis so
@@ -34,21 +35,36 @@ export const MORNING_READS = ["doc-payoff-maple"] as const;
 export const MORNING_CHASE_FILE = "file-123-maple";
 
 /**
- * Plays the morning into a fresh workspace with the same functions a person triggers later: the
+ * Plays the morning into a workspace with the same functions a person triggers later: the
  * overnight mail is sorted, the Maple payoff is read, and the Maple HOA follow-up is drafted.
- * Nothing is sent. The wire change, the Birch contract and the rest are left for the demo.
+ * Every step is skipped when it already happened, so it is safe next to {@link primeDemo}.
+ * Nothing is sent.
  */
 export async function playMorning(rt: DemoRuntime): Promise<DemoRuntime> {
-  for (const id of MORNING_MAIL) await processInbound(rt.ctx, fixtureMail(id), rt.transport);
-  for (const id of MORNING_READS) await processDocument(rt.ctx, id, rt.transport);
+  for (const id of MORNING_MAIL) {
+    if (rt.ctx.ledger.inbox[id] === undefined) {
+      await processInbound(rt.ctx, fixtureMail(id), rt.transport);
+    }
+  }
+  for (const id of MORNING_READS) {
+    if (rt.ctx.ledger.readings[id] === undefined) await processDocument(rt.ctx, id, rt.transport);
+  }
   await runChasing(rt.ctx, DEMO_NOW, rt.transport, { fileId: MORNING_CHASE_FILE });
   return rt;
 }
 
-/** The workspace after the morning has played. Every page awaits this one. */
+/**
+ * The workspace after the demo story's first steps have played: the money and settlement
+ * priming shared with those screens (the Maple payoff and its changed wire instructions, the Oak
+ * documents), then the morning. Every page that needs the whole picture awaits this one.
+ */
 export function getWorkspace(): Promise<DemoRuntime> {
   const holder = globalThis as Holder;
-  holder[READY] ??= playMorning(getRuntime());
+  holder[READY] ??= (async () => {
+    const rt = getRuntime();
+    await primeDemo(rt);
+    return playMorning(rt);
+  })();
   return holder[READY];
 }
 

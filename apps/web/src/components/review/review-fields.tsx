@@ -26,7 +26,7 @@ function Candidates({
   if (field.candidates.length === 0) {
     return (
       <p className="m-0 text-xs text-muted">
-        No read found a legible value, so nothing was guessed.
+        Reads that found nothing are not shown, and nothing was guessed.
       </p>
     );
   }

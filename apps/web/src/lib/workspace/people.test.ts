@@ -1,23 +1,22 @@
 import { createDemoRuntime, SYSTEM_ACTOR } from "@clearfile/workflows";
 import { describe, expect, it } from "vitest";
-import { ACT_AS_COOKIE, DEFAULT_ROLE, parseActAs, STAFF_CHOICES } from "./act-as";
+import { ACTOR_COOKIE, parseActingRole, STAFF_CHOICES } from "./act-as";
 import { actorName, closerOf, fileOwner, memberOf, ROLE_LABEL, staff } from "./team";
 
 const { ctx } = createDemoRuntime({ env: {} });
 
-describe("parseActAs", () => {
+describe("parseActingRole", () => {
   it("reads the three staff roles from the cookie", () => {
-    expect(ACT_AS_COOKIE).toBe("clearfile-act-as");
-    expect(parseActAs("processor")).toBe("processor");
-    expect(parseActAs("manager")).toBe("manager");
+    expect(ACTOR_COOKIE).toBe("clearfile-acting-as");
+    expect(parseActingRole("processor")).toBe("processor");
+    expect(parseActingRole("manager")).toBe("manager");
     expect(STAFF_CHOICES.map((c) => c.label)).toEqual(["Processor", "Closer", "Manager"]);
   });
 
   it("falls back to closer for anything else, and never to a client", () => {
-    expect(DEFAULT_ROLE).toBe("closer");
-    expect(parseActAs(undefined)).toBe("closer");
-    expect(parseActAs("client")).toBe("closer");
-    expect(parseActAs("admin")).toBe("closer");
+    expect(parseActingRole(undefined)).toBe("closer");
+    expect(parseActingRole("client")).toBe("closer");
+    expect(parseActingRole("admin")).toBe("closer");
   });
 });
 

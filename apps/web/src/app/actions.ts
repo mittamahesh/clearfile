@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { ACTOR_COOKIE, parseActingRole } from "../lib/acting-user";
 import { getActor } from "../lib/actor";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
-import { ACT_AS_COOKIE, parseActAs } from "../lib/workspace/act-as";
 import {
   type ActionResult,
   approveFollowUp,
@@ -43,7 +43,7 @@ async function run(
 }
 
 export async function setActAs(data: FormData): Promise<void> {
-  (await cookies()).set(ACT_AS_COOKIE, parseActAs(text(data, "role")), {
+  (await cookies()).set(ACTOR_COOKIE, parseActingRole(text(data, "role")), {
     path: "/",
     sameSite: "lax",
     httpOnly: true,

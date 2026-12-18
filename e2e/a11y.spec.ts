@@ -17,6 +17,12 @@ test.beforeAll(async ({ browser }) => {
   await page.close();
 });
 
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage({ baseURL: "http://localhost:3100" });
+  await resetDemo(page);
+  await page.close();
+});
+
 /** Every screen, in every state we can reach, must have no automatically detectable violations. */
 const SCREENS: Array<[string, string]> = [
   ["Today", "/"],
@@ -32,8 +38,17 @@ const SCREENS: Array<[string, string]> = [
   ["File, review of the payoff letter", "/files/file-123-maple?doc=doc-payoff-maple#review"],
   ["File, no checklist yet", "/files/file-310-birch"],
   ["File that does not exist", "/files/nope"],
-  ["Settlement stub", "/files/file-48-oak/settlement"],
-  ["Money gate stub", "/money"],
+  ["Settlement, fees over a limit", "/files/48-oak-ave/settlement"],
+  ["Settlement, payoff that expires", "/files/123-maple-st/settlement"],
+  ["Settlement, nothing read yet", "/files/310-birch-ln/settlement"],
+  ["Settlement, loading", "/files/48-oak-ave/settlement?state=loading"],
+  ["Settlement, empty", "/files/48-oak-ave/settlement?state=empty"],
+  ["Settlement, error", "/files/48-oak-ave/settlement?state=error"],
+  ["Money gate, held wire", "/money"],
+  ["Money gate, waiting on instructions", "/money?file=77-elm-st"],
+  ["Money gate, loading", "/money?state=loading"],
+  ["Money gate, empty", "/money?state=empty"],
+  ["Money gate, error", "/money?state=error"],
   ["Inbox", "/inbox"],
   ["Inbox, a held email", "/inbox?email=email-phishing-verify"],
   ["Inbox, a matched email", "/inbox?email=email-maple-payoff"],
@@ -45,7 +60,7 @@ const SCREENS: Array<[string, string]> = [
 for (const [name, path] of SCREENS) {
   test(`axe: ${name}`, async ({ page }) => {
     await page.goto(path);
-    await expect(page.locator("h1, h2, p").first()).toBeVisible();
+    await expect(page.locator("main").locator("h1, h2, p").first()).toBeVisible();
     await expectNoViolations(page);
   });
 }
@@ -75,7 +90,6 @@ test("axe: a field row is open on the review", async ({ page }) => {
 test("axe: intake after reading, with a choice still to make", async ({ page }) => {
   await page.goto("/files/new");
   await page.getByRole("button", { name: "Try the sample contract" }).click();
-  await expect(page.getByText("Needs your eyes").first()).toBeVisible();
   await page.getByRole("button", { name: /Closing date/ }).click();
   await expect(page.getByRole("button", { name: "Use this value" })).toBeVisible();
   await expectNoViolations(page);

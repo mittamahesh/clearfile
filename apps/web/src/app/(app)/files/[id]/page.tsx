@@ -9,6 +9,7 @@ import { RequirementsCard } from "../../../../components/files/requirements-card
 import { LinkButton } from "../../../../components/link-button";
 import { PageHeader } from "../../../../components/page-header";
 import { ReviewPanel } from "../../../../components/review/review-panel";
+import { resolveFileId } from "../../../../lib/file-resolve";
 import { activityRows, fileSubtitle } from "../../../../lib/file-view";
 import { getWorkspace } from "../../../../lib/runtime";
 import { STAGE_STEPS } from "../../../../lib/stages";
@@ -30,11 +31,14 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const rt = await getWorkspace();
-  return { title: rt.ctx.store.files.get(rt.ctx.tenantId, (await params).id)?.address ?? "File" };
+  const id = resolveFileId(rt.ctx, (await params).id) ?? "";
+  return { title: rt.ctx.store.files.get(rt.ctx.tenantId, id)?.address ?? "File" };
 }
 
 export default async function FilePage({ params, searchParams }: Props) {
-  const [{ id }, query, rt] = [await params, await searchParams, await getWorkspace()];
+  const [param, query, rt] = [(await params).id, await searchParams, await getWorkspace()];
+  // A link may carry the file's id or the address slug the money screens use.
+  const id = resolveFileId(rt.ctx, param) ?? param;
   const file = buildFileDetail(rt.ctx, id);
   const record = rt.ctx.store.files.get(rt.ctx.tenantId, id);
   if (!file || !record) notFound();

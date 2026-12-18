@@ -63,7 +63,6 @@ function reasonOf(record: InboxRecord): string {
 }
 
 export function inboxRow(ctx: WorkflowContext, record: InboxRecord): InboxRow {
-  const cls = record.classification;
   return {
     emailId: record.emailId,
     from: record.fromAddress,

@@ -6,5 +6,12 @@
   "main": "src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "@clearfile/ai": "workspace:*",
+    "pdf-lib": "1.17.1"
   }
 }

@@ -20,6 +20,7 @@ import {
   startFileNow,
   verifyAudit,
 } from "../lib/workspace/commands";
+import { uploadPdf } from "../lib/workspace/upload";
 
 /** What a form shows after it ran: null before the first try. */
 export type FormState = ActionResult | null;
@@ -85,6 +86,24 @@ export async function approveFollowUpAction(_: FormState, data: FormData): Promi
 
 export async function simulateInboundAction(_: FormState, data: FormData): Promise<FormState> {
   return run((rt, actor) => simulateInbound(rt, actor, text(data, "emailId")));
+}
+
+/**
+ * A person uploads a PDF on a file. The bytes stay in this request: they are read into memory,
+ * checked and read, and never written anywhere (docs/decisions/0008-uploaded-documents.md).
+ */
+export async function uploadPdfAction(_: FormState, data: FormData): Promise<FormState> {
+  const file = data.get("file");
+  const chosen = file instanceof File ? file : null;
+  const bytes = chosen === null ? new Uint8Array(0) : new Uint8Array(await chosen.arrayBuffer());
+  return run((rt, actor) =>
+    uploadPdf(rt, actor, {
+      fileId: text(data, "fileId"),
+      kind: text(data, "kind"),
+      fileName: chosen?.name ?? "",
+      bytes,
+    }),
+  );
 }
 
 export async function verifyAuditAction(): Promise<FormState> {

@@ -38,6 +38,11 @@ export function documentName(doc: Document): string {
   return first.length > 60 ? `${first.slice(0, 57)}...` : first;
 }
 
+/** What a document is called on screen: an uploaded PDF keeps the name it came with. */
+export function documentTitle(ctx: WorkflowContext, doc: Document): string {
+  return ctx.ledger.docMeta[doc.id]?.upload?.fileName ?? documentName(doc);
+}
+
 export const flagQueueItemId = (flag: ReviewFlag): string => `queue:${flag.id}`;
 
 /** Review flags on a document, open ones first. */
@@ -56,6 +61,9 @@ export function documentsOf(ctx: WorkflowContext, fileId: string): Document[] {
 }
 
 function statusOf(ctx: WorkflowContext, doc: Document): DocumentRow["status"] {
+  if (ctx.ledger.docMeta[doc.id]?.needsPerson !== undefined) {
+    return { tone: "review", label: "Needs a person" };
+  }
   const reading = ctx.ledger.readings[doc.id];
   if (reading !== undefined) {
     const open = flagsOn(ctx, doc.id).filter((entry) => entry.open).length;
@@ -75,14 +83,16 @@ export function documentRow(ctx: WorkflowContext, doc: Document): DocumentRow {
   const meta = ctx.ledger.docMeta[doc.id];
   const email = meta?.emailId == null ? undefined : ctx.ledger.inbox[meta.emailId];
   const opened = ctx.store.files.get(ctx.tenantId, doc.fileId)?.stageHistory[0]?.at ?? "";
+  const needsPerson = meta?.needsPerson ?? null;
   return {
     id: doc.id,
-    name: documentName(doc),
+    name: documentTitle(ctx, doc),
     from: email?.fromAddress ?? (meta === undefined ? "From the order" : "Added by staff"),
     pages: doc.pages.length,
     receivedOn: (meta?.receivedAt ?? opened).slice(0, 10),
     status: statusOf(ctx, doc),
-    readable: isReadable(doc),
+    readable: isReadable(doc) && needsPerson === null,
+    note: needsPerson,
     read: ctx.ledger.readings[doc.id] !== undefined,
   };
 }

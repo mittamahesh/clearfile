@@ -26,6 +26,8 @@ export type DocumentRow = {
   status: Labelled;
   /** The assistant can read this kind of document. */
   readable: boolean;
+  /** A short line under the name, such as why a person must handle it. Null when there is none. */
+  note: string | null;
   /** It has been read three times already. */
   read: boolean;
 };
@@ -76,7 +78,15 @@ export type FileDetail = FileCard & {
 };
 
 export type QueueReason =
-  "held" | "mismatch" | "over-limit" | "approve" | "choose" | "unmatched" | "new-file" | "overdue";
+  | "held"
+  | "mismatch"
+  | "over-limit"
+  | "approve"
+  | "choose"
+  | "unreadable"
+  | "unmatched"
+  | "new-file"
+  | "overdue";
 
 export type QueueItem = {
   id: string;

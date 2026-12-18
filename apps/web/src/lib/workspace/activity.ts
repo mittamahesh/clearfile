@@ -59,7 +59,10 @@ function fieldText(ctx: WorkflowContext, event: AuditEvent): string {
 function readText(ctx: WorkflowContext, event: AuditEvent): string {
   const doc = ctx.store.documents.get(ctx.tenantId, event.subject.id);
   const reading = ctx.ledger.readings[event.subject.id];
-  const name = doc === undefined ? "a document" : documentName(doc).toLowerCase();
+  const upload = ctx.ledger.docMeta[event.subject.id]?.upload;
+  let name = "a document";
+  if (upload !== undefined) name = upload.fileName;
+  else if (doc !== undefined) name = documentName(doc).toLowerCase();
   if (reading === undefined) return `Read the ${name}.`;
   const fields = Object.values(reading.fields);
   // A value a person entered later was not accepted by the reads, so it is not counted here.
@@ -80,8 +83,11 @@ export function describeEvent(ctx: WorkflowContext, event: AuditEvent): string {
       return `Moved the file from ${stageName(event.before)} to ${stageName(event.after)}.`;
     case "checklist.built":
       return `Built the checklist: ${after}.`;
-    case "document.uploaded":
+    case "document.uploaded": {
+      const upload = ctx.ledger.docMeta[event.subject.id]?.upload;
+      if (upload !== undefined) return `Uploaded ${upload.fileName}.`;
       return `Added a document to the file (${after.split(" added")[0]}).`;
+    }
     case "document.read":
       return readText(ctx, event);
     case "document.field-resolved":

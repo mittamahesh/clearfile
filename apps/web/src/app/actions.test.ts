@@ -24,6 +24,7 @@ vi.mock("next/navigation", () => ({ redirect: redirectTo }));
 
 import { ACTOR_COOKIE } from "../lib/acting-user";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
+import { makePdf, ScriptedTransport, TAX_BILL_LINES } from "../lib/workspace/test-pdf";
 import {
   approveFollowUpAction,
   closeItemAction,
@@ -36,6 +37,7 @@ import {
   setActAs,
   simulateInboundAction,
   startFileAction,
+  uploadPdfAction,
   verifyAuditAction,
 } from "./actions";
 
@@ -161,5 +163,66 @@ describe("resetDemoAction", () => {
     expect(again).not.toBe(rt);
     expect(again.ctx.ledger.inbox["email-elm-payoff"]).toBeUndefined();
     expect(again.ctx.ledger.inbox["email-maple-payoff"]).toBeDefined();
+  });
+});
+
+describe("uploadPdfAction", () => {
+  const upload = async (file: File | string, kind = "tax-bill") => {
+    const data = form({ fileId: "file-123-maple", kind });
+    data.set("file", file);
+    return (await uploadPdfAction(null, data)) ?? { ok: false, message: "No answer." };
+  };
+  const pdfFile = async (lines: (string[] | null)[], name = "bill.pdf") =>
+    new File([await makePdf(lines)], name, { type: "application/pdf" });
+
+  it("says live AI is off in the recorded demo, and stores nothing", async () => {
+    const rt = await getWorkspace();
+    const result = await upload(await pdfFile([TAX_BILL_LINES]));
+    expect(result).toEqual({
+      ok: false,
+      message: "Live AI is off, so this demo can only read its sample documents.",
+    });
+    expect(
+      rt.ctx.store.documents.list(rt.ctx.tenantId).some((d) => d.id.startsWith("doc-upload-")),
+    ).toBe(false);
+    expect(revalidate).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("asks for a file when none was chosen", async () => {
+    expect(await upload("not a file")).toEqual({ ok: false, message: "Choose a PDF to upload." });
+    expect(
+      await uploadPdfAction(null, form({ fileId: "file-123-maple", kind: "tax-bill" })),
+    ).toEqual({
+      ok: false,
+      message: "Choose a PDF to upload.",
+    });
+  });
+
+  it("reads an uploaded PDF in live mode as the person acting, and the screens refresh", async () => {
+    const rt = await getWorkspace();
+    const transport = new ScriptedTransport();
+    Object.assign(rt, { mode: "live", transport });
+    jar.set(ACTOR_COOKIE, "manager");
+    const result = await upload(await pdfFile([TAX_BILL_LINES]));
+    expect(result).toEqual({
+      ok: true,
+      message: "Read three times. 3 of 3 values accepted, the rest wait for you.",
+    });
+    expect(transport.calls).toBe(3);
+    const uploaded = rt.ctx.audit
+      .list(rt.ctx.tenantId)
+      .find((e) => e.action === "document.uploaded" && e.subject.id.startsWith("doc-upload-"));
+    expect(uploaded?.actorId).toBe("user-max");
+  });
+
+  it("never calls the model for a scan", async () => {
+    const rt = await getWorkspace();
+    const transport = new ScriptedTransport();
+    Object.assign(rt, { mode: "live", transport });
+    const result = await upload(await pdfFile([null]));
+    expect(result.ok && result.message).toMatch(
+      /^This PDF has pages with no readable text \(a scan\)/,
+    );
+    expect(transport.calls).toBe(0);
   });
 });

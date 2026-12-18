@@ -10,13 +10,14 @@ import {
 } from "@clearfile/workflows";
 import { prettyDates } from "../format";
 import { TODAY } from "./basics";
-import { documentName } from "./documents";
+import { documentTitle } from "./documents";
 import { staff } from "./team";
 import type { QueueItem, QueueReason } from "./types";
 
 const INBOX = "queue:inbox:";
 const CONFLICT = "queue:conflict:";
 const CHANGED = "queue:instructions-changed:";
+const UNREADABLE = "queue:unreadable:";
 
 /** The words on the button, by what the item is. */
 const ACTIONS: Record<QueueReason, string> = {
@@ -25,6 +26,7 @@ const ACTIONS: Record<QueueReason, string> = {
   "over-limit": "Review",
   approve: "Approve",
   choose: "Choose",
+  unreadable: "Open the file",
   unmatched: "Review",
   "new-file": "Confirm",
   overdue: "Follow up",
@@ -38,6 +40,7 @@ function reasonOf(ctx: WorkflowContext, entry: QueueEntry): QueueReason {
   }
   if (entry.id.startsWith(CHANGED)) return "held";
   if (entry.id.startsWith("queue:flag:")) return "mismatch";
+  if (entry.id.startsWith(UNREADABLE)) return "unreadable";
   return entry.id.startsWith(CONFLICT) ? "choose" : "overdue";
 }
 
@@ -50,7 +53,11 @@ function conflictField(ctx: WorkflowContext, entry: QueueEntry) {
   );
   const label = FIELDS_BY_KIND[kind as keyof typeof FIELDS_BY_KIND]?.find((d) => d.key === key);
   const doc = reading ? ctx.store.documents.get(ctx.tenantId, reading.documentId) : undefined;
-  return { reading, label: label?.label ?? key, docName: doc ? documentName(doc) : "document" };
+  return {
+    reading,
+    label: label?.label ?? key,
+    docName: doc ? documentTitle(ctx, doc) : "document",
+  };
 }
 
 function summaryOf(ctx: WorkflowContext, entry: QueueEntry, reason: QueueReason): string {
@@ -65,6 +72,7 @@ function hrefOf(ctx: WorkflowContext, entry: QueueEntry, reason: QueueReason): s
     return reason === "held" && entry.fileId !== UNFILED ? "/money" : `/inbox?email=${email}`;
   }
   if (reason === "held") return "/money";
+  if (reason === "unreadable") return `/files/${entry.fileId}#docs`;
   const flag = ctx.ledger.flags[entry.id.slice("queue:".length)];
   if (flag !== undefined) return `/files/${entry.fileId}?doc=${flag.documentId}#review`;
   if (reason === "choose") {

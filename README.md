@@ -27,15 +27,15 @@ Open http://localhost:3000. The demo runs on recorded AI answers, so it needs no
 
 ## How it works
 
-| Piece | What it does |
-| --- | --- |
-| `packages/rules` | Pure money and date rules in whole cents: three-day Closing Disclosure clock, fee tolerance buckets, prorations, payoff per diem, trust three-way reconciliation, routing-number check digit. 100% test coverage. |
-| `packages/core` | File model, eight guarded stages, tamper-evident audit log, roles with tenant isolation, requirements engine, dual approvals, and the money gate (seven checks; release only when all pass). |
-| `packages/ai` | Three-read document pipeline (a value is accepted only if all reads agree and the quote is on the cited page), inbox classifier that cannot send, draft writer. An evaluation set fails the build if any wrong value is accepted. |
-| `packages/workflows` | Wires the pieces together and holds the end-to-end demo story test. |
-| `packages/fixtures` | Synthetic files, documents and emails. |
-| `packages/ui` | Indigo design system, with text contrast checked in tests. |
-| `apps/web` | The Next.js app. |
+| Piece                | What it does                                                                                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/rules`     | Pure money and date rules in whole cents: three-day Closing Disclosure clock, fee tolerance buckets, prorations, payoff per diem, trust three-way reconciliation, routing-number check digit. 100% test coverage.                 |
+| `packages/core`      | File model, eight guarded stages, tamper-evident audit log, roles with tenant isolation, requirements engine, dual approvals, and the money gate (seven checks; release only when all pass).                                      |
+| `packages/ai`        | Three-read document pipeline (a value is accepted only if all reads agree and the quote is on the cited page), inbox classifier that cannot send, draft writer. An evaluation set fails the build if any wrong value is accepted. |
+| `packages/workflows` | Wires the pieces together and holds the end-to-end demo story test.                                                                                                                                                               |
+| `packages/fixtures`  | Synthetic files, documents and emails.                                                                                                                                                                                            |
+| `packages/ui`        | Indigo design system, with text contrast checked in tests.                                                                                                                                                                        |
+| `apps/web`           | The Next.js app.                                                                                                                                                                                                                  |
 
 Principles: unknown is never zero; every AI-read value carries its quote and page; every outside effect is a draft until a person approves it; nothing here moves money. See `AGENTS.md` and `docs/decisions/`.
 

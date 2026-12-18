@@ -24,6 +24,7 @@ describe("inboxRows", () => {
       chip: OUTCOME_CHIPS.attached,
       fileId: "file-123-maple",
       address: "123 Maple St",
+      fileLabel: "123 Maple St",
       warnings: [],
     });
     expect(payoff?.reason).toBe('Address "123 Maple St" appears in the email.');
@@ -32,6 +33,7 @@ describe("inboxRows", () => {
       outcome: "needs-person",
       fileId: null,
       address: null,
+      fileLabel: "Unmatched mail",
       reason: "The email does not clearly belong to one file, so a person decides.",
     });
   });

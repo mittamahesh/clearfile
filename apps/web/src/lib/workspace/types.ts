@@ -103,3 +103,6 @@ export type OvernightEvent = {
 };
 
 export const UNFILED_ID = "unfiled";
+
+/** What a queue item or inbox row shows for mail that belongs to no file (never a best guess). */
+export const UNMATCHED_MAIL = "Unmatched mail";

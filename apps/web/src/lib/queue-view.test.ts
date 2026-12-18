@@ -93,8 +93,20 @@ describe("buildQueueRows", () => {
 
   it("says plainly when mail belongs to no file", () => {
     const [row] = buildQueueRows([item("a", "unmatched", { fileId: "unfiled" })], lookup, now);
-    expect(row?.address).toBe("No file yet");
+    expect(row?.address).toBe("Unmatched mail");
     expect(row?.closes).toBe("");
+  });
+
+  it("never shows a file address for unfiled mail, even if the lookup would know one", () => {
+    const guessing = { ...lookup, address: () => "123 Maple St" };
+    const [row] = buildQueueRows([item("a", "unmatched", { fileId: "unfiled" })], guessing, now);
+    expect(row?.address).toBe("Unmatched mail");
+  });
+
+  it("says 'No file yet' for a file id that is not in the workspace", () => {
+    const missing = { ...lookup, address: () => null };
+    const [row] = buildQueueRows([item("a", "mismatch", { fileId: "file-gone" })], missing, now);
+    expect(row?.address).toBe("No file yet");
   });
 });
 

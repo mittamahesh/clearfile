@@ -120,18 +120,18 @@ export async function processInbound(
   const attached = documentIds.length > 0;
   const outcome: InboxOutcome = cls.hold ? "held" : attached ? "attached" : "needs-person";
   const needsItem = cls.hold || !attached;
-  const topFile = matched ?? ctx.store.files.get(ctx.tenantId, cls.candidates[0]?.fileId ?? "");
   let queueItemId: string | null = null;
   if (needsItem) {
     const plan = planFor(
       mail,
-      topFile,
+      matched,
       cls,
       (id) => ctx.store.files.get(ctx.tenantId, id)?.address ?? id,
     );
     queueItemId = raiseItem(ctx, {
       id: `queue:inbox:${mail.id}`,
-      fileId: topFile?.id ?? UNFILED,
+      // Mail with no clear file never borrows a best guess: it is unfiled until a person chooses.
+      fileId: matched?.id ?? UNFILED,
       reason: plan.reason,
       severity: plan.severity,
       owner: plan.owner,

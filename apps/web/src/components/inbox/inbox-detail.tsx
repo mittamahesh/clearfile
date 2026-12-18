@@ -31,7 +31,7 @@ export function InboxDetailPane({ detail }: { detail: InboxDetail }) {
       <div className="flex flex-col gap-5 px-5 pb-5">
         <p className="m-0 -mt-2 text-[13px] text-muted">
           From {detail.fromName ? `${detail.fromName} <${detail.from}>` : detail.from} ·{" "}
-          {activityStamp(detail.receivedAt, NOW)}
+          {activityStamp(detail.receivedAt, NOW)} · {detail.fileLabel}
         </p>
 
         {detail.warnings.map((warning) => (

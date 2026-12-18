@@ -24,6 +24,35 @@ describe("document kinds", () => {
     expect(toCoreKind("payoff-letter")).toBe("payoff-letter");
   });
 
+  it("keeps the lien search, city or county reply and assessor kinds as themselves", () => {
+    for (const kind of [
+      "lien-search-report",
+      "municipal-search-response",
+      "assessor-record",
+    ] as const) {
+      expect(toCoreKind(kind)).toBe(kind);
+      expect(aiKindOf(doc(kind))).toBe(kind);
+    }
+  });
+
+  it("marks the pages a model transcribed from a picture, and no others", () => {
+    const stored = {
+      id: "d",
+      tenantId: "t",
+      fileId: "f",
+      kind: "other" as const,
+      pages: [["a"], ["b"]],
+    };
+    expect(toDocumentInput(stored, "tax-bill").pages).toEqual([
+      { page: 1, lines: ["a"] },
+      { page: 2, lines: ["b"] },
+    ]);
+    expect(toDocumentInput(stored, "tax-bill", [2]).pages).toEqual([
+      { page: 1, lines: ["a"] },
+      { page: 2, lines: ["b"], source: "scan" },
+    ]);
+  });
+
   it("finds the AI kind for what is stored, telling 'other' apart by its printed label", () => {
     expect(aiKindOf(doc("hoa-letter"))).toBe("hoa-statement");
     expect(aiKindOf(doc("commitment"))).toBe("commitment");

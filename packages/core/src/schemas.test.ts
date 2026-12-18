@@ -21,6 +21,13 @@ describe("schemas", () => {
     expect(TenantSchema.safeParse({ id: "t", name: "Acme Title" }).success).toBe(true);
   });
 
+  it("knows the lien search, city or county reply and assessor kinds, and still rejects others", () => {
+    for (const kind of ["lien-search-report", "municipal-search-response", "assessor-record"]) {
+      expect(DocumentSchema.safeParse({ ...makeDocument(), kind }).success).toBe(true);
+    }
+    expect(DocumentSchema.safeParse({ ...makeDocument(), kind: "tax-bill" }).success).toBe(false);
+  });
+
   it("rejects a file with a bad date, stage or state", () => {
     expect(TitleFileSchema.safeParse(makeFile({ closingDate: "2026-02-30" })).success).toBe(false);
     expect(TitleFileSchema.safeParse({ ...makeFile(), stage: "done" }).success).toBe(false);

@@ -32,3 +32,5 @@ export type * from "./settlement-types";
 export { isSettlementSignedOff, signOffSettlement } from "./signoff";
 export type * from "./state";
 export { SYSTEM_ACTOR, UNFILED } from "./state";
+export type { UploadedPdf } from "./uploads";
+export { addUploadedPdf, SCAN_MESSAGE, unreadableQueueId } from "./uploads";

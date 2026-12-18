@@ -4,7 +4,7 @@ import { parseMoney } from "@clearfile/rules";
 import { buildSettlement, type FieldReading, type WorkflowContext } from "@clearfile/workflows";
 import { formatCents, formatFullDate, plural } from "../format";
 import { datesInText } from "../highlight";
-import { documentName, flagQueueItemId, flagsOn } from "./documents";
+import { documentTitle, flagQueueItemId, flagsOn } from "./documents";
 import { actorName } from "./team";
 import type { Labelled } from "./types";
 
@@ -250,7 +250,7 @@ export function buildReviewModel(ctx: WorkflowContext, documentId: string): Revi
   return {
     documentId,
     fileId: doc.fileId,
-    title: documentName(doc),
+    title: documentTitle(ctx, doc),
     pages: doc.pages.map((lines, index) => ({ page: index + 1, lines })),
     read: reading !== undefined,
     fields,

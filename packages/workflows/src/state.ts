@@ -1,4 +1,9 @@
-import type { ExtractedValue as AiValue, InboundClassification, ReadOutcome } from "@clearfile/ai";
+import type {
+  DocumentKind as AiKind,
+  ExtractedValue as AiValue,
+  InboundClassification,
+  ReadOutcome,
+} from "@clearfile/ai";
 import type {
   CallBackRecord,
   Context,
@@ -48,6 +53,10 @@ export interface DocumentReading {
 export interface DocumentMeta {
   receivedAt: string;
   emailId: string | null;
+  /** Set on a PDF a person uploaded: its file name, and the AI kind they chose for it. */
+  upload?: { fileName: string; aiKind: AiKind };
+  /** Why a person must handle this document instead of the reader (a scan with no text). */
+  needsPerson?: string;
 }
 
 export type InboxOutcome = "attached" | "held" | "needs-person";

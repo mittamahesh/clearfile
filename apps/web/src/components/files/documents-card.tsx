@@ -4,15 +4,19 @@ import { readDocumentAction } from "../../app/actions";
 import { documentMeta } from "../../lib/file-view";
 import type { DocumentRow } from "../../lib/workspace/types";
 import { ActionForm, SubmitButton } from "../action-form";
+import { UploadForm } from "./upload-form";
 
 export function DocumentsCard({
   fileId,
   documents,
   selectedId,
+  upload,
 }: {
   fileId: string;
   documents: DocumentRow[];
   selectedId: string | null;
+  /** Present when this person may upload. `liveAi` says whether the text would leave the server. */
+  upload: { liveAi: boolean } | null;
 }) {
   return (
     <Card as="section" aria-labelledby="docs" padding="none">
@@ -39,6 +43,7 @@ export function DocumentsCard({
                 <p className="m-0 text-xs text-muted">
                   {documentMeta(doc.pages, doc.from, doc.receivedOn)}
                 </p>
+                {doc.note === null ? null : <p className="m-0 mt-1 text-xs">{doc.note}</p>}
               </div>
               <Chip tone={doc.status.tone}>{doc.status.label}</Chip>
               {doc.read ? (
@@ -60,6 +65,7 @@ export function DocumentsCard({
           ))}
         </ul>
       )}
+      {upload === null ? null : <UploadForm fileId={fileId} liveAi={upload.liveAi} />}
     </Card>
   );
 }

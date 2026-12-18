@@ -20,10 +20,11 @@ export const REASONS: Record<QueueReason, ReasonChip> = {
   mismatch: { label: "Mismatch", tone: "review", rank: 1, group: "risk" },
   "over-limit": { label: "Over limit", tone: "review", rank: 2, group: "risk" },
   choose: { label: "Your choice", tone: "review", rank: 3, group: "approval" },
-  unmatched: { label: "Unmatched", tone: "review", rank: 4, group: "approval" },
-  approve: { label: "Approve", tone: "info", rank: 5, group: "approval" },
-  overdue: { label: "Late", tone: "waiting", rank: 6, group: "risk" },
-  "new-file": { label: "New file", tone: "waiting", rank: 7, group: "approval" },
+  unreadable: { label: "Needs a person", tone: "review", rank: 4, group: "risk" },
+  unmatched: { label: "Unmatched", tone: "review", rank: 5, group: "approval" },
+  approve: { label: "Approve", tone: "info", rank: 6, group: "approval" },
+  overdue: { label: "Late", tone: "waiting", rank: 7, group: "risk" },
+  "new-file": { label: "New file", tone: "waiting", rank: 8, group: "approval" },
 };
 
 export type QueueFilter = "all" | "approvals" | "risks";

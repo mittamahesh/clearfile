@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { type ImageLimits, imageProblem } from "./image-limits";
 import { ModelTransportError } from "./live-transport";
+import { contentParts } from "./message-content";
 import type { ModelRequest, ModelResponse, ModelTier, ModelTransport } from "./types";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
@@ -11,6 +13,8 @@ export type GeminiTransportOptions = {
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Most images per request and most bytes per image. Over either, the request is refused. */
+  imageLimits?: ImageLimits;
 };
 
 const responseSchema = z.object({
@@ -50,6 +54,8 @@ export function createGeminiTransport(options: GeminiTransportOptions = {}): Mod
       const env = options.env ?? process.env;
       const key = env.GEMINI_API_KEY;
       if (!key) throw new ModelTransportError("GEMINI_API_KEY is not set.");
+      const refusal = imageProblem(request, options.imageLimits);
+      if (refusal) throw new ModelTransportError(refusal);
       const base = (env.GEMINI_BASE_URL || DEFAULT_GEMINI_BASE_URL).replace(/\/+$/, "");
       const url = `${base}/v1beta/models/${encodeURIComponent(modelFor(request.tier, env))}:generateContent`;
       const generationConfig: Record<string, unknown> = {
@@ -68,7 +74,11 @@ export function createGeminiTransport(options: GeminiTransportOptions = {}): Mod
             systemInstruction: { parts: [{ text: request.system }] },
             contents: request.messages.map((message) => ({
               role: message.role === "assistant" ? "model" : "user",
-              parts: [{ text: message.content }],
+              parts: contentParts(message.content).map((part) =>
+                part.type === "text"
+                  ? { text: part.text }
+                  : { inlineData: { mimeType: part.mediaType, data: part.data } },
+              ),
             })),
             generationConfig,
           }),

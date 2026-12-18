@@ -15,6 +15,8 @@ export {
   DEFAULT_GEMINI_HARD_MODEL,
   DEFAULT_GEMINI_MODEL,
 } from "./gemini-transport";
+export type { ImageLimits } from "./image-limits";
+export { DEFAULT_MAX_IMAGE_BYTES, DEFAULT_MAX_IMAGES_PER_REQUEST } from "./image-limits";
 export type {
   FileSummary,
   InboundCategory,
@@ -38,18 +40,21 @@ export { RecordedResponseMissingError, RecordedTransport } from "./recorded-tran
 export { hashRequest } from "./request-hash";
 export type {
   Candidate,
+  ContentPart,
   DocumentInput,
   DocumentKind,
   DocumentPage,
   DocumentReadResult,
   DocumentTypeMismatch,
   ExtractedValue,
+  ImageMediaType,
   ModelMessage,
   ModelRequest,
   ModelResponse,
   ModelTier,
   ModelTransport,
   ModelUsage,
+  PageSource,
   ReadOutcome,
   ValueStatus,
 } from "./types";

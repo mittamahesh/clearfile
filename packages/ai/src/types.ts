@@ -3,7 +3,14 @@
 
 export type ModelTier = "standard" | "hard";
 
-export type ModelMessage = { role: "user" | "assistant"; content: string };
+export type ImageMediaType = "image/png" | "image/jpeg";
+
+/** One piece of a message. An image is base64 text with its media type. */
+export type ContentPart =
+  { type: "text"; text: string } | { type: "image"; mediaType: ImageMediaType; data: string };
+
+/** A plain string is the same as one text part. Images are only allowed in user messages. */
+export type ModelMessage = { role: "user" | "assistant"; content: string | ContentPart[] };
 
 export type ModelRequest = {
   system: string;
@@ -33,7 +40,13 @@ export type DocumentKind =
   | "recording-fees"
   | "purchase-contract";
 
-export type DocumentPage = { page: number; lines: readonly string[] };
+/**
+ * "text" (the default) means the lines came from the PDF's own text layer. "scan" means they were
+ * transcribed by a model from a picture of the page, so a person must confirm any value taken from them.
+ */
+export type PageSource = "text" | "scan";
+
+export type DocumentPage = { page: number; lines: readonly string[]; source?: PageSource };
 
 /** A document as pages of text lines. Real PDFs are turned into this by the docs package. */
 export type DocumentInput = {

@@ -1,9 +1,14 @@
+import { LIEN_KIND_FIELDS } from "./fields-liens";
 import type { DocumentKind } from "./types";
 
 export type FieldType = "money" | "date" | "text" | "routing" | "last4" | "choice";
 
-/** One allowed answer of a "choice" field and the ways a document writes it. */
-export type FieldChoice = { value: string; pattern: RegExp };
+/**
+ * One allowed answer of a "choice" field and the ways a document writes it. `blockedBy` is for
+ * answers that claim nothing is wrong: if any of these matches the cited page, the answer is
+ * not supported, whatever the quote says.
+ */
+export type FieldChoice = { value: string; pattern: RegExp; blockedBy?: readonly RegExp[] };
 
 export type FieldDef = {
   key: string;
@@ -22,6 +27,17 @@ export type FieldDef = {
   headingCues?: readonly RegExp[];
   /** The allowed answers of a "choice" field. */
   choices?: readonly FieldChoice[];
+  /**
+   * The quote must be one or more complete, consecutive lines of the cited page. A line cut short
+   * ("permits: NONE" from "Expired permits: NONE") or lines taken from different places proves
+   * nothing. For status claims.
+   */
+  wholeLines?: boolean;
+  /**
+   * For a money value read from a table: the heading of its column. The quote must be the line
+   * with the column headings and the one row, and the value must sit under that heading.
+   */
+  column?: RegExp;
   /**
    * Hold the value when the cited page shows more than one distinct date next to the cue lines
    * (a bill that lists a different pay-by date for each way of paying).
@@ -57,6 +73,15 @@ export function choicesIn(choices: readonly FieldChoice[], text: string): string
   return choices.filter((choice) => choice.pattern.test(text)).map((choice) => choice.value);
 }
 
+/** The choice whose own name is the whole answer ("no-open-permits", "No open permits"). */
+function exactChoice(choices: readonly FieldChoice[], text: string): string | null {
+  const wanted = text
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-");
+  return choices.find((choice) => choice.value === wanted)?.value ?? null;
+}
+
 const ROUTING = f(
   "routing_number",
   "Routing number",
@@ -73,6 +98,7 @@ const ACCOUNT = f(
 );
 
 export const FIELDS_BY_KIND: Record<DocumentKind, readonly FieldDef[]> = {
+  ...LIEN_KIND_FIELDS,
   "payoff-letter": [
     f(
       "payoff_amount",
@@ -277,6 +303,8 @@ export function normaliseValue(
       return { ok: true, value: digits };
     }
     case "choice": {
+      const exact = exactChoice(choices ?? [], text);
+      if (exact !== null) return { ok: true, value: exact };
       const found = choicesIn(choices ?? [], text);
       const only = found.length === 1 ? found[0] : undefined;
       return only === undefined ? bad("not one of the allowed answers") : { ok: true, value: only };

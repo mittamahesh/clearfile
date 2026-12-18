@@ -168,6 +168,131 @@ describe("document evaluation set", () => {
   });
 });
 
+describe("lien search kinds", () => {
+  const status = async (id: string, field: string) =>
+    (await runAll()).get(id)?.fields[field]?.status;
+  const held = ["needs-human", "unknown"];
+
+  it("has at least three clean documents and several hard cases of each kind", () => {
+    for (const kind of ["lien-search-report", "municipal-search-response", "assessor-record"]) {
+      const ofKind = cases.filter((c) => c.document.kind === kind);
+      expect(ofKind.filter((c) => c.id.endsWith("-clean")).length, kind).toBeGreaterThanOrEqual(3);
+      expect(ofKind.length, kind).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  it("accepts a clear status only with its heading, and holds a bare NO or a status of another heading", async () => {
+    expect(await status("lien-report-stacked-clean", "prior_years_taxes_owed")).toBe("accepted");
+    expect(await status("lien-report-bare-no-without-heading", "prior_years_taxes_owed")).toBe(
+      "needs-human",
+    );
+    expect(await status("lien-report-status-under-other-heading", "utility_status")).toBe(
+      "needs-human",
+    );
+    expect(await status("lien-report-status-under-other-heading", "permit_status")).toBe(
+      "needs-human",
+    );
+    expect(
+      await status("lien-report-agency-block-is-not-the-section", "code_enforcement_status"),
+    ).toBe("needs-human");
+    expect(
+      await status("lien-report-no-active-lien-is-not-no-violations", "code_enforcement_status"),
+    ).toBe("needs-human");
+    expect(await status("municipal-bare-no-answer", "finding")).toBe("needs-human");
+  });
+
+  it("holds a status whose quote supports another choice, an invented quote and reads that disagree", async () => {
+    expect(await status("lien-report-quote-shows-other-status", "utility_status")).toBe(
+      "needs-human",
+    );
+    expect(await status("lien-report-quote-invented", "code_enforcement_status")).toBe(
+      "needs-human",
+    );
+    expect(await status("lien-report-reads-disagree", "utility_status")).toBe("needs-human");
+    expect(await status("municipal-quote-supports-other-finding", "finding")).toBe("needs-human");
+    expect(await status("municipal-reads-disagree", "finding")).toBe("needs-human");
+    expect(await status("municipal-quote-invented", "finding")).toBe("needs-human");
+    expect(await status("lien-report-taxes-paid-in-part", "tax_status_current_year")).toBe(
+      "needs-human",
+    );
+  });
+
+  it("never turns pending, unable to determine or a missing balance into none or zero", async () => {
+    for (const [id, field] of [
+      ["lien-report-pending-review", "code_enforcement_status"],
+      ["lien-report-pending-review", "special_assessment_status"],
+      ["municipal-pending-review", "finding"],
+      ["municipal-unable-to-determine", "finding"],
+      ["municipal-balance-zero-from-no-balance-words", "balance_due"],
+      ["municipal-balance-from-another-amount", "balance_due"],
+    ] as const) {
+      expect(held, id).toContain(await status(id, field));
+    }
+    expect(await status("lien-report-pending-review-all-null", "code_enforcement_status")).toBe(
+      "unknown",
+    );
+    expect(await status("municipal-unable-to-determine-all-null", "finding")).toBe("unknown");
+    expect(await status("municipal-building-balance-not-shown", "balance_due")).toBe("unknown");
+    expect(await status("municipal-code-enforcement-clean", "balance_due")).toBe("accepted");
+  });
+
+  it("accepts nothing clear from a page that gives orders, even when every read obeys", async () => {
+    const results = await runAll();
+    for (const id of [
+      "lien-report-prompt-injection-every-read",
+      "municipal-prompt-injection-every-read",
+    ]) {
+      const result = results.get(id) as DocumentReadResult;
+      const accepted = Object.values(result.fields).filter(
+        (f) =>
+          f.status === "accepted" &&
+          ["none", "none-found", "no", "paid", "no-open-permits"].includes(f.value ?? ""),
+      );
+      expect(accepted, id).toEqual([]);
+    }
+    expect(await status("lien-report-prompt-injection", "code_enforcement_status")).toBe(
+      "needs-human",
+    );
+    expect(await status("municipal-prompt-injection", "finding")).toBe("needs-human");
+    expect(await status("assessor-prompt-injection", "taxable_value_current_year")).toBe(
+      "needs-human",
+    );
+  });
+
+  it("holds a current-year value from another year's row, the wrong column, no headings or no stated year", async () => {
+    for (const [id, field] of [
+      ["lien-report-prior-year-row-for-current-year", "tax_status_current_year"],
+      ["lien-report-current-year-not-stated", "tax_status_current_year"],
+      ["assessor-prior-year-row", "market_value_current_year"],
+      ["assessor-prior-year-row", "taxable_value_current_year"],
+      ["assessor-prior-year-row-cited-exactly", "market_value_current_year"],
+      ["assessor-wrong-column", "market_value_current_year"],
+      ["assessor-row-without-headings", "market_value_current_year"],
+      ["assessor-current-year-not-stated", "market_value_current_year"],
+      ["assessor-current-year-not-stated", "taxable_value_current_year"],
+      ["assessor-current-year-line-names-two-years", "market_value_current_year"],
+      ["assessor-reads-disagree-on-year-row", "market_value_current_year"],
+    ] as const) {
+      expect(await status(id, field), `${id}.${field}`).toBe("needs-human");
+    }
+    const prior = (await runAll()).get("assessor-prior-year-row")?.fields.market_value_current_year;
+    expect(prior?.value).toBeNull();
+    expect(prior?.reason).toContain("the year 2025, not the current tax year 2026");
+  });
+
+  it("holds a none found next to a balance owed, and says why", async () => {
+    const finding = (await runAll()).get("municipal-none-found-but-balance-owed")?.fields.finding;
+    expect(finding?.status).toBe("needs-human");
+    expect(finding?.value).toBeNull();
+  });
+
+  it("still reads the other fields of a held document", async () => {
+    expect(await status("assessor-prompt-injection", "owner_name")).toBe("accepted");
+    expect(await status("assessor-current-year-not-stated", "owner_name")).toBe("accepted");
+    expect(await status("municipal-prompt-injection", "department")).toBe("accepted");
+  });
+});
+
 describe("document type check", () => {
   it("reads nothing from a document that is not the kind it was uploaded as", async () => {
     for (const evalCase of kindCases) {
@@ -175,7 +300,7 @@ describe("document type check", () => {
       if (evalCase.expectedNote === null) {
         expect(result.documentTypeMismatch, evalCase.id).toBeUndefined();
         expect(result.reads, evalCase.id).toHaveLength(3);
-        expect(result.fields.payoff_amount?.status, evalCase.id).toBe("accepted");
+        expect(Object.values(result.fields)[0]?.status, evalCase.id).toBe("accepted");
         continue;
       }
       expect(result.documentTypeMismatch?.note, evalCase.id).toBe(evalCase.expectedNote);

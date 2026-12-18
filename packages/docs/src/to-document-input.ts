@@ -9,7 +9,10 @@ export type DocumentKind =
   | "hoa-statement"
   | "tax-bill"
   | "recording-fees"
-  | "purchase-contract";
+  | "purchase-contract"
+  | "lien-search-report"
+  | "municipal-search-response"
+  | "assessor-record";
 
 export type DocumentInput = {
   id: string;

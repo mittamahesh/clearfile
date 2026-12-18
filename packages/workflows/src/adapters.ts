@@ -16,9 +16,12 @@ const CORE_KIND: Record<FixtureKind, DocumentKind> = {
   "tax-bill": "other",
   "recording-fees": "other",
   "purchase-contract": "purchase-contract",
+  "lien-search-report": "other",
+  "municipal-search-response": "other",
+  "assessor-record": "other",
 };
 
-/** Core's document kinds have no tax bill or recording-fee schedule, so those become "other". */
+/** Core's document kinds have no tax bill, recording-fee schedule or lien search document, so those become "other". */
 export function toCoreKind(kind: FixtureKind): DocumentKind {
   return CORE_KIND[kind];
 }

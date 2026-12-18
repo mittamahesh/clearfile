@@ -35,6 +35,9 @@ const SYSTEM_PROMPT = [
   "Write every value as a string. Money is a plain decimal like 212400.18. Dates are YYYY-MM-DD.",
   "A field that lists choices takes exactly one of the listed choices, or null if the document does not say. Never assume a choice.",
   "Copy an amount as printed. Never turn an annual or quarterly amount into a monthly one.",
+  "For a status or a nothing-found answer (paid, none, no liens, no open permits), quote the heading line and the status line under it, as whole lines. A bare YES or NO, or a status that sits under a different heading, is not proof. If the page says pending, under review or unable to determine, return null.",
+  "A balance is only an amount the page prints. Never turn a missing balance, or the words no balance, into 0.00.",
+  "For a value from a table with a row for each year, quote the line with the column headings and the one row of the current tax year, as whole lines. Never use another year's row.",
 ].join("\n");
 
 export function renderDocument(document: DocumentInput): string {

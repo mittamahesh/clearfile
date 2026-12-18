@@ -38,7 +38,10 @@ export type DocumentKind =
   | "hoa-statement"
   | "tax-bill"
   | "recording-fees"
-  | "purchase-contract";
+  | "purchase-contract"
+  | "lien-search-report"
+  | "municipal-search-response"
+  | "assessor-record";
 
 /**
  * "text" (the default) means the lines came from the PDF's own text layer. "scan" means they were

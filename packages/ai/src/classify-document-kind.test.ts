@@ -40,7 +40,35 @@ describe("buildKindRequest", () => {
   });
 });
 
+describe("buildKindRequest for the lien search kinds", () => {
+  const request = buildKindRequest(doc);
+
+  it("names each new kind and lists them in the answer shape", () => {
+    for (const kind of ["lien-search-report", "municipal-search-response", "assessor-record"]) {
+      expect(request.system).toContain(`- ${kind}:`);
+      expect(request.system).toContain(kind);
+    }
+    expect(request.system).toContain(
+      "purchase-contract|lien-search-report|municipal-search-response|assessor-record|other",
+    );
+  });
+
+  it("tells the model a search order or a search request is not the search itself", () => {
+    expect(request.system).toContain("a lien search, a search reply");
+    expect(request.system).toContain("is not that document. Answer other for it.");
+  });
+});
+
 describe("classifyDocumentKind", () => {
+  it("accepts each new kind from the model", async () => {
+    for (const kind of ["lien-search-report", "municipal-search-response", "assessor-record"]) {
+      expect(await classifyDocumentKind(doc, answering(JSON.stringify({ kind })))).toMatchObject({
+        ok: true,
+        kind,
+      });
+    }
+  });
+
   it("returns the kind and a cleaned short description", async () => {
     const check = await classifyDocumentKind(
       doc,
@@ -112,6 +140,25 @@ describe("documentTypeMismatch", () => {
     expect(documentTypeMismatch("tax-bill", found("hoa-statement"))?.note).toBe(
       "This looks like an HOA statement, not a tax bill",
     );
+  });
+
+  it("names the new kinds in plain words", () => {
+    expect(
+      documentTypeMismatch("lien-search-report", found("municipal-search-response"))?.note,
+    ).toBe("This looks like a municipal search response, not a lien search report");
+    expect(documentTypeMismatch("municipal-search-response", found("assessor-record"))?.note).toBe(
+      "This looks like a property assessor record, not a municipal search response",
+    );
+    expect(documentTypeMismatch("assessor-record", found("lien-search-report"))?.note).toBe(
+      "This looks like a lien search report, not a property assessor record",
+    );
+    expect(documentTypeMismatch("tax-bill", found("assessor-record"))?.note).toBe(
+      "This looks like a property assessor record, not a tax bill",
+    );
+    expect(
+      documentTypeMismatch("assessor-record", found("other", "lien search order form"))?.note,
+    ).toBe("This looks like a lien search order form, not a property assessor record");
+    expect(documentTypeMismatch("lien-search-report", found("lien-search-report"))).toBeNull();
   });
 
   it("uses the model's words for another document, with the right article", () => {

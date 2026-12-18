@@ -5,6 +5,7 @@ import { FIELDS_BY_KIND, type FieldDef, normaliseValue } from "./fields";
 import { addUsage, parseModelJson } from "./json";
 import { datesNearCues, normaliseText, quoteOnPage, quoteSupports } from "./quote";
 import { buildReadRequest, DEFAULT_READ_VARIANTS, type ReadVariant } from "./read-prompts";
+import { quoteOnUnsureLine, readFromScan, SCAN_REASON, UNSURE_LINE_PROBLEM } from "./scan-rule";
 import type {
   Candidate,
   DocumentInput,
@@ -114,6 +115,7 @@ function toCandidate(
   else if (answer.quote === null || answer.page === null) problem = "no quote or page was given";
   else if (!quoteOnPage(answer.quote, document, answer.page))
     problem = "the quote is not on the cited page";
+  else if (quoteOnUnsureLine(answer.quote, document, answer.page)) problem = UNSURE_LINE_PROBLEM;
   else if (
     def.holdWhenSeveralDates &&
     datesNearCues(def, answer.quote, { document, page: answer.page }).length > 1
@@ -162,6 +164,11 @@ function decide(
   const allAgree = candidates.every((candidate) => sameValue(def, candidate.value, first.value));
 
   if (complete && allVerified && allAgree) {
+    // A transcript of a picture can be wrong the same way in every read, so agreement is not
+    // enough. The candidates keep the value, quote and page for a person to confirm.
+    if (candidates.some((candidate) => readFromScan(candidate, document))) {
+      return { ...base, status: "needs-human", reason: SCAN_REASON };
+    }
     return {
       ...base,
       value: first.value,
@@ -212,6 +219,7 @@ function unknownResult(
  * Reads a document three independent times and votes per field.
  * A value is accepted only if all three reads agree and each quote is on its cited page and
  * proves the value. Anything else goes to a person with the competing candidates kept.
+ * A value quoted from a scanned page (`source: "scan"`) is never accepted: a person confirms it.
  * Transport errors and malformed model output make a read fail; they never throw.
  * With checkKind, a document that is not the expected kind is not read at all.
  */

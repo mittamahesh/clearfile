@@ -39,6 +39,18 @@ export { buildReadRequest, DEFAULT_READ_VARIANTS } from "./read-prompts";
 export { RecordedResponseMissingError, RecordedTransport } from "./recorded-transport";
 export { hashRequest } from "./request-hash";
 export type {
+  ScanFailure,
+  ScanPageImage,
+  TranscribeScanOptions,
+  TranscribeScanResult,
+} from "./transcribe-scan";
+export {
+  compareTranscriptions,
+  transcribeScan,
+  UNREADABLE_CHARACTER,
+  UNSURE_MARKER,
+} from "./transcribe-scan";
+export type {
   Candidate,
   ContentPart,
   DocumentInput,

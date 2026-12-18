@@ -19,6 +19,7 @@ import {
   type VerifiedInstructions,
 } from "@clearfile/core";
 import { isFederalHoliday } from "@clearfile/rules";
+import { openQueue, resolveItem } from "./queue-sync";
 import { trustSection } from "./settlement-checks";
 import { instructionsFor, type WorkflowContext } from "./state";
 
@@ -148,6 +149,11 @@ export function recordCallBack(
  * way a changed account becomes trusted, and it refuses without a call to a number on file made
  * after the change.
  */
+/** Queue items raised when the reader sees changed payment instructions (see process-document). */
+const CHANGED_ITEM_PREFIX = "queue:instructions-changed:";
+/** Queue items raised when the inbox holds an email (see process-inbound). */
+const INBOX_ITEM_PREFIX = "queue:inbox:";
+
 export function verifyNewInstructions(
   ctx: WorkflowContext,
   user: User,
@@ -163,6 +169,17 @@ export function verifyNewInstructions(
   const verified: VerifiedInstructions = { ...state.requested, verifiedAt: ctx.deps.now() };
   state.verified = verified;
   state.changePending = false;
+  // The held-wire item on Today has done its job once a person has verified the change.
+  for (const item of openQueue(ctx)) {
+    if (item.fileId !== fileId) continue;
+    const emailId = item.id.startsWith(INBOX_ITEM_PREFIX)
+      ? item.id.slice(INBOX_ITEM_PREFIX.length)
+      : "";
+    const heldWireEmail = ctx.ledger.inbox[emailId]?.classification.wireChange === true;
+    if (item.id.startsWith(CHANGED_ITEM_PREFIX) || heldWireEmail) {
+      resolveItem(ctx, item.id, user.id, "Verified by phone");
+    }
+  }
   ctx.audit.record({
     tenantId: ctx.tenantId,
     actorId: user.id,

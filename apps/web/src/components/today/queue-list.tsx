@@ -33,7 +33,7 @@ export function QueueList({ rows, counts }: QueueListProps) {
     <section aria-labelledby="needs" className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 md:rounded-t-card md:border md:border-b-0 md:border-line md:bg-surface md:px-5 md:py-4">
         <h2 id="needs" className="m-0 text-base font-medium">
-          Needs you
+          Open for the team
         </h2>
         <p className="m-0 hidden text-xs text-muted lg:block">
           <kbd className="rounded-sm border border-line px-1">j</kbd>{" "}

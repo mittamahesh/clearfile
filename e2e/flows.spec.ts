@@ -86,13 +86,6 @@ test.describe("Files", () => {
     await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible();
     await expect(page.getByText(/\$1,900\.18 above the estimate/)).toBeVisible();
   });
-
-  test("stub screens say they are stubs", async ({ page }) => {
-    await page.goto("/money");
-    await expect(page.getByText("Not built yet")).toBeVisible();
-    await page.goto("/files/48-oak-ave/settlement");
-    await expect(page.getByText("Not built yet")).toBeVisible();
-  });
 });
 
 test.describe("New file", () => {

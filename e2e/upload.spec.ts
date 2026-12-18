@@ -39,10 +39,12 @@ async function choose(page: Page, file: Choice) {
   await page.getByLabel("What kind of document is it?").selectOption("tax-bill");
 }
 
-test("the upload control is labelled and offers the seven document kinds", async ({ page }) => {
+test("the upload control is labelled and offers every document kind", async ({ page }) => {
   await page.goto(FILE);
   await expect(page.getByRole("heading", { name: "Upload a PDF" })).toBeVisible();
-  await expect(page.getByText("PDF files only, up to 25 MB and 60 pages.")).toBeVisible();
+  await expect(
+    page.getByText("PDF files only, up to 25 MB and 60 pages. Up to 10 pages may be scans."),
+  ).toBeVisible();
   const kinds = await page
     .getByLabel("What kind of document is it?")
     .locator("option:not([disabled])")
@@ -55,6 +57,9 @@ test("the upload control is labelled and offers the seven document kinds", async
     "Tax bill",
     "Recording fees",
     "Purchase contract",
+    "Lien search report",
+    "City or county reply (permits, code, utilities)",
+    "Assessor record",
   ]);
   // The privacy notice is for live mode only.
   await expect(page.getByText(/sent to an outside AI service/)).toHaveCount(0);
@@ -113,25 +118,36 @@ test("a file over 25 MB is stopped in the browser with a plain alert", async ({ 
   await expect(page.getByRole("button", { name: "Upload and read" })).toBeDisabled();
 });
 
-// The same screen on a server with live AI switched on. Only scans are uploaded here, so no model
-// is ever called. This also proves the PDF reader runs inside `next start`.
+// The same screen on a server with live AI switched on, and a made-up key. The model address
+// points at a port nothing listens on, so no call ever leaves the machine: a scan is really drawn
+// as a picture inside `next start` (which proves the PDF reader and the picture drawing load), the
+// call for its transcript is refused, and the file stays with a person.
 test.describe("live mode", () => {
   const LIVE = "http://localhost:3101";
-  const SCAN =
-    "This PDF has pages with no readable text (a scan). It cannot be read automatically yet.";
+  const TRANSCRIBE_FAILED =
+    "The AI service could not read a scanned page, so nothing was read. A person must read this document.";
+  const UNCHECKED =
+    "We could not check what kind of document this is, so nothing was read. Try uploading it again.";
 
-  test("shows the privacy notice and hands a scan to a person without calling a model", async ({
+  test("shows the privacy notice, with the picture of a scanned page, in live mode only", async ({
+    page,
+  }) => {
+    await page.goto(`${LIVE}${FILE}`);
+    await page.waitForLoadState("networkidle");
+    await expect(
+      page.getByText(
+        "In live mode the text of this file is sent to an outside AI service to be read. For scanned pages, a picture of the page is sent too.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("keeps a scan with a person, with a plain message, when the AI service does not answer", async ({
     page,
   }, testInfo) => {
     // Each run adds a document to that server's memory, so every run gives its own file name.
     const name = `scan-${testInfo.project.name}-${Date.now()}.pdf`;
     await page.goto(`${LIVE}${FILE}`);
     await page.waitForLoadState("networkidle");
-    await expect(
-      page.getByText(
-        "In live mode the text of this file is sent to an outside AI service to be read.",
-      ),
-    ).toBeVisible();
     await page.getByLabel("PDF file").setInputFiles({
       name,
       mimeType: "application/pdf",
@@ -141,14 +157,31 @@ test.describe("live mode", () => {
     await page.getByRole("button", { name: "Upload and read" }).click();
     const row = page.locator('section[aria-labelledby="docs"] li').filter({ hasText: name });
     await expect(row).toContainText("Needs a person");
-    await expect(row).toContainText(SCAN);
-    await expect(page.getByRole("status")).toContainText(SCAN);
+    await expect(row).toContainText(TRANSCRIBE_FAILED);
+    await expect(page.getByRole("status")).toContainText(TRANSCRIBE_FAILED);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(results.violations.map((v) => v.id)).toEqual([]);
     // It is also waiting in the open items for this file.
-    await expect(page.getByText(`${name}: ${SCAN}`).first()).toBeVisible();
+    await expect(page.getByText(`${name}: ${TRANSCRIBE_FAILED}`).first()).toBeVisible();
+  });
+
+  test("does not read a document whose kind could not be checked", async ({ page }, testInfo) => {
+    const name = `bill-${testInfo.project.name}-${Date.now()}.pdf`;
+    await page.goto(`${LIVE}${FILE}`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("PDF file").setInputFiles({
+      name,
+      mimeType: "application/pdf",
+      buffer: await syntheticPdf(),
+    });
+    await page.getByLabel("What kind of document is it?").selectOption("tax-bill");
+    await page.getByRole("button", { name: "Upload and read" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: UNCHECKED })).toBeVisible();
+    const row = page.locator('section[aria-labelledby="docs"] li').filter({ hasText: name });
+    await expect(row).toContainText("Needs a person");
+    await expect(row).toContainText(UNCHECKED);
   });
 
   test("a damaged PDF gets a plain refusal, not an error page", async ({ page }) => {

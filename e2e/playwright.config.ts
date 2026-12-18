@@ -38,13 +38,19 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      // Live mode only changes what happens to a PDF. The key is a placeholder that is never used:
-      // the checks on this server upload scans, and a scan never reaches a model.
+      // Live mode only changes what happens to a PDF. The key is a placeholder, and the model
+      // address is a port nothing listens on, so no request ever leaves the machine: every model
+      // call here fails at once, and the checks prove that each failure keeps the file with a person.
       command: `pnpm --filter @clearfile/web exec next start -p ${LIVE_PORT}`,
       url: `http://localhost:${LIVE_PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
-      env: { AI_MODE: "live", AI_PROVIDER: "gemini", GEMINI_API_KEY: "placeholder-not-a-real-key" },
+      env: {
+        AI_MODE: "live",
+        AI_PROVIDER: "gemini",
+        GEMINI_API_KEY: "placeholder-not-a-real-key",
+        GEMINI_BASE_URL: "http://127.0.0.1:9",
+      },
     },
   ],
 });

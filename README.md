@@ -45,15 +45,21 @@ By default the demo replays recorded answers. To call a model, set these in the 
 
 ```bash
 AI_MODE=live
-MODELGATE_API_KEY=...        # your gateway key
-AI_BASE_URL=...              # the gateway address, if it is not the default
+MODELGATE_API_KEY=...                  # your ModelGate gateway key
+AI_BASE_URL=https://your-gateway.example   # the gateway address (a placeholder: use your own)
+AI_MODEL=claude-sonnet-5.5             # model names on the gateway use DOTS
+AI_MODEL_HARD=claude-fable-5.1
 # or, to call Google's Gemini directly instead of the gateway:
 AI_PROVIDER=gemini
-GEMINI_API_KEY=...           # your Gemini key
-CLEARFILE_LINK_SECRET=...    # signs client status links; a random one is used if unset
+GEMINI_API_KEY=...                     # your Gemini key
+CLEARFILE_LINK_SECRET=...              # signs client status links; a random one is used if unset
 ```
 
-See `.env.example` and `docs/decisions/0004-ai-gateway.md` and `docs/decisions/0006-gemini-transport.md`.
+The built-in model names, `claude-sonnet-5-5` and `claude-fable-5-2` (dashes), are the names on the direct Anthropic API, which is what is called when `AI_BASE_URL` is empty. On the ModelGate gateway the same models are `claude-sonnet-5.5` and `claude-fable-5.1` (dots), so set `AI_MODEL` and `AI_MODEL_HARD` when you use it.
+
+In live mode a person can upload a PDF on a file. The text of the PDF goes to the outside AI service, and for a scanned page (a page with no text) a picture of the page goes too. Use synthetic documents only until the plan terms in `docs/decisions/0006-gemini-transport.md` are checked.
+
+See `.env.example`, `docs/decisions/0004-ai-gateway.md`, `docs/decisions/0006-gemini-transport.md` and `docs/decisions/0009-scans-in-the-web-upload.md`.
 
 ## Run the checks
 

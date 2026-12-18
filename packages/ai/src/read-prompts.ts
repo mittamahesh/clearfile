@@ -33,16 +33,25 @@ const SYSTEM_PROMPT = [
   "For every value give a quote: the shortest verbatim text from the page that holds the value, including its label, and the page number.",
   'Answer with one JSON object and nothing else: {"fields": {"<key>": {"value": string|null, "quote": string|null, "page": number|null}}}.',
   "Write every value as a string. Money is a plain decimal like 212400.18. Dates are YYYY-MM-DD.",
+  "A field that lists choices takes exactly one of the listed choices, or null if the document does not say. Never assume a choice.",
+  "Copy an amount as printed. Never turn an annual or quarterly amount into a monthly one.",
 ].join("\n");
 
-function renderDocument(document: DocumentInput): string {
+export function renderDocument(document: DocumentInput): string {
   return document.pages
     .map((page) => [`=== Page ${page.page} ===`, ...page.lines].join("\n"))
     .join("\n\n");
 }
 
 function renderFields(fields: readonly FieldDef[]): string {
-  return fields.map((field) => `- ${field.key} (${field.label}): ${field.hint}`).join("\n");
+  return fields
+    .map((field) => {
+      const choices = field.choices
+        ? ` (choices: ${field.choices.map((c) => c.value).join(", ")})`
+        : "";
+      return `- ${field.key} (${field.label}): ${field.hint}${choices}`;
+    })
+    .join("\n");
 }
 
 export function buildReadRequest(

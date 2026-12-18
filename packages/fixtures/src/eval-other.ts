@@ -52,7 +52,12 @@ const hoa = hoaStatement({
   monthly: "54.19",
   payee: "Oak Ridge",
 });
-const hoaExpected = { monthly_dues: "54.19", balance_due: "108.38", payee_name: "Oak Ridge" };
+const hoaExpected = {
+  monthly_dues: "54.19",
+  assessment_frequency: "monthly",
+  balance_due: "108.38",
+  payee_name: "Oak Ridge",
+};
 
 const tax = taxBill({
   id: "eval-tax-a",

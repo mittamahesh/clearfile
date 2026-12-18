@@ -1,7 +1,13 @@
+export type { DocumentKindCheck } from "./classify-document-kind";
+export {
+  buildKindRequest,
+  classifyDocumentKind,
+  documentTypeMismatch,
+} from "./classify-document-kind";
 export { buildInboundRequest, classifyInbound } from "./classify-inbound";
 export type { DraftContext, DraftMessage, DraftPurpose } from "./draft-message";
 export { buildDraftRequest, draftMessage } from "./draft-message";
-export type { FieldDef, FieldType } from "./fields";
+export type { FieldChoice, FieldDef, FieldType } from "./fields";
 export { FIELDS_BY_KIND } from "./fields";
 export type { GeminiTransportOptions } from "./gemini-transport";
 export {
@@ -36,6 +42,7 @@ export type {
   DocumentKind,
   DocumentPage,
   DocumentReadResult,
+  DocumentTypeMismatch,
   ExtractedValue,
   ModelMessage,
   ModelRequest,

@@ -11,3 +11,9 @@ export function unwrap<T>(result: Result<T>): T {
   if (!result.ok) throw new Error(result.reason);
   return result.value;
 }
+
+/** The model of a gate result that cannot have been refused (the file is known to exist). */
+export function modelOf<M>(result: { ok: true; model: M } | { ok: false; reason: string }): M {
+  if (!result.ok) throw new Error(result.reason);
+  return result.model;
+}

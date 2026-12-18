@@ -1,7 +1,9 @@
 import { getDocument } from "@clearfile/fixtures";
 import { describe, expect, it } from "vitest";
 import { attachmentFromFixture } from "./adapters";
-import { startFile, uploadDocument } from "./intake";
+import { startFile, unsettledContractFields, uploadDocument } from "./intake";
+import { processDocument } from "./process-document";
+import { resolveField } from "./review";
 import { createDemoRuntime } from "./runtime";
 
 describe("startFile", () => {
@@ -26,6 +28,65 @@ describe("startFile", () => {
       reason: "The checklist is already built",
     });
     expect(startFile(rt.ctx, rt.users.client, "file-310-birch").ok).toBe(false);
+  });
+});
+
+describe("startFile with a contract that is not settled", () => {
+  async function birchWithContract() {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const contract = attachmentFromFixture(getDocument("doc-contract-birch"));
+    uploadDocument(rt.ctx, pat, "file-310-birch", contract);
+    await processDocument(rt.ctx, "doc-contract-birch", rt.transport);
+    return { rt, pat };
+  }
+
+  it("refuses while the closing date is still unknown, and changes nothing", async () => {
+    const { rt, pat } = await birchWithContract();
+    expect(unsettledContractFields(rt.ctx, "file-310-birch")).toEqual(["Closing date"]);
+    const refused = startFile(rt.ctx, pat, "file-310-birch");
+    expect(refused).toEqual({
+      ok: false,
+      reason: "Settle these contract fields first: Closing date",
+    });
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, "file-310-birch");
+    expect(file?.stage).toBe("intake");
+    expect(rt.ctx.store.requirements.list(rt.ctx.tenantId)).not.toContainEqual(
+      expect.objectContaining({ fileId: "file-310-birch" }),
+    );
+  });
+
+  it("starts once a person has chosen the closing date", async () => {
+    const { rt, pat } = await birchWithContract();
+    resolveField(rt.ctx, pat, "doc-contract-birch", "closing_date", "2027-01-08");
+    expect(unsettledContractFields(rt.ctx, "file-310-birch")).toEqual([]);
+    expect(startFile(rt.ctx, pat, "file-310-birch").ok).toBe(true);
+  });
+
+  it("names a field by its key when the document kind does not list it", () => {
+    const rt = createDemoRuntime({ env: {} });
+    rt.ctx.ledger.readings.odd = {
+      documentId: "odd",
+      fileId: "file-310-birch",
+      aiKind: "purchase-contract",
+      readAt: "2026-01-01T00:00:00.000Z",
+      reads: [],
+      fields: {
+        mystery: {
+          ai: {
+            field: "mystery",
+            value: null,
+            quote: null,
+            page: null,
+            status: "unknown",
+            candidates: [],
+            reason: "not read",
+          },
+          value: { value: null, quote: "", page: 1, status: "unknown" },
+        },
+      },
+    };
+    expect(unsettledContractFields(rt.ctx, "file-310-birch")).toEqual(["mystery"]);
   });
 });
 

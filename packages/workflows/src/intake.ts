@@ -1,3 +1,4 @@
+import { FIELDS_BY_KIND } from "@clearfile/ai";
 import {
   buildChecklist,
   can,
@@ -13,6 +14,16 @@ import { syncQueue } from "./queue-sync";
 import { refreshRequirement } from "./requirements";
 import type { WorkflowContext } from "./state";
 
+/** Labels of the contract fields on a file that no one has settled yet (unknown or needs-human). */
+export function unsettledContractFields(ctx: WorkflowContext, fileId: string): string[] {
+  const labels = new Map(FIELDS_BY_KIND["purchase-contract"].map((d) => [d.key, d.label]));
+  return Object.values(ctx.ledger.readings)
+    .filter((r) => r.fileId === fileId && r.aiKind === "purchase-contract")
+    .flatMap((r) => Object.entries(r.fields))
+    .filter(([, f]) => f.value.status !== "accepted")
+    .map(([key]) => labels.get(key) ?? key);
+}
+
 /**
  * The checklist builds itself: requirements for the file type and practice model, any document
  * already read is checked against them, and the file moves from intake to requirements.
@@ -26,6 +37,10 @@ export function startFile(
   if (file === undefined) return refuse("File not found");
   if (ctx.store.requirements.list(ctx.tenantId).some((r) => r.fileId === fileId)) {
     return refuse("The checklist is already built");
+  }
+  const unsettled = unsettledContractFields(ctx, fileId);
+  if (unsettled.length > 0) {
+    return refuse(`Settle these contract fields first: ${unsettled.join(", ")}`);
   }
   const requirements = buildChecklist(file);
   for (const req of requirements) ctx.store.requirements.put(ctx.tenantId, req);

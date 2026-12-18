@@ -10,6 +10,7 @@ import {
 } from "@clearfile/workflows";
 import type { ActingRole } from "../../lib/acting-user";
 import { AUTHORISED_COPY } from "./gate-copy";
+import { present, unwrap } from "./guards";
 import { type ActionResult, done, noted, refused } from "./types";
 
 type Runtime = Pick<DemoRuntime, "ctx" | "actAs">;
@@ -60,12 +61,14 @@ export function recordCall(
       after: words,
     });
   }
-  const check = gateOf(rt, fileId)?.decision.checks.find((c) => c.name === "call-back-verified");
-  return check?.status === "pass"
+  const checks = unwrap(evaluateFileRelease(rt.ctx, fileId)).decision.checks;
+  const check = present(
+    checks.find((c) => c.name === "call-back-verified"),
+    "The call-back check",
+  );
+  return check.status === "pass"
     ? done("Call recorded. It went to a number kept on the file, after the change arrived.")
-    : noted(
-        `Call recorded, but it does not count yet. ${check?.detail ?? "The gate could not check it."}`,
-      );
+    : noted(`Call recorded, but it does not count yet. ${check.detail}`);
 }
 
 /** After a good call, the new instructions become the verified ones. */

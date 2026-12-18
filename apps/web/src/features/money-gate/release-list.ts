@@ -2,6 +2,7 @@ import { buildSettlement, type DemoRuntime } from "@clearfile/workflows";
 import type { ActingRole } from "../../lib/acting-user";
 import { fileSlug } from "../../lib/file-resolve";
 import { buildGateModel, type GateModel } from "./gate-model";
+import { modelOf } from "./guards";
 
 export type ReleaseRow = {
   fileId: string;
@@ -32,19 +33,18 @@ export function buildReleaseList(
   const rows: ReleaseRow[] = [];
   for (const file of ctx.store.files.list(ctx.tenantId)) {
     if (!file.parties.some((p) => p.role === "payoffLender")) continue;
-    const gate = buildGateModel(rt, file.id, role);
-    if (!gate.ok) continue;
+    const model = modelOf(buildGateModel(rt, file.id, role));
     const total = buildSettlement(ctx, file.id);
     rows.push({
       fileId: file.id,
       slug: fileSlug(file.address),
       address: file.address,
-      payee: gate.model.payment.payee,
+      payee: model.payment.payee,
       amount:
         total.ok && total.value.payoff.totalCents !== null
           ? total.value.payoff.display.total
           : "Not confirmed",
-      status: gate.model.status,
+      status: model.status,
       closing: file.closingDate,
     });
   }

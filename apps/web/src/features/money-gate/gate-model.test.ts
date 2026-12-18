@@ -277,13 +277,14 @@ describe("files with no instructions, and ones the gate cannot read", () => {
     expect(model(MAPLE).approvals.approvers).toEqual(["Someone"]);
   });
 
-  it("refuses to build a model for a file that does not exist or whose clock cannot be read", () => {
+  it("refuses to build a model for a file that does not exist", () => {
     expect(buildGateModel(rt, "nope", "closer")).toMatchObject({ ok: false });
+  });
+
+  it("shows a failing clock check, not an error, when the clock cannot be computed", () => {
     const facts = rt.ctx.ledger.facts[MAPLE];
     if (facts) facts.cdReceivedOn = "2101-01-01";
-    expect(buildGateModel(rt, MAPLE, "closer")).toMatchObject({
-      ok: false,
-      reason: expect.stringContaining("closing clock"),
-    });
+    const built = buildGateModel(rt, MAPLE, "closer");
+    expect(built.ok && built.model.checks.find((c) => c.id === "cd-clock")?.status).toBe("fail");
   });
 });

@@ -34,7 +34,14 @@ export function checkCdClock(
   if (!isIsoDate(cdReceivedOn) || !isIsoDate(consummationOn)) {
     return { name, status: "fail", detail: "The CD receipt or closing date is not a real date" };
   }
-  const earliest = earliestConsummation(cdReceivedOn, isHoliday);
+  let earliest: string;
+  try {
+    earliest = earliestConsummation(cdReceivedOn, isHoliday);
+  } catch {
+    // A date the rules cannot compute (for example past the supported holiday years) must
+    // fail the check, never throw out of the gate.
+    return { name, status: "fail", detail: "The 3-day clock cannot be computed for these dates" };
+  }
   if (consummationOn < earliest) {
     return {
       name,

@@ -1,3 +1,5 @@
+import { canonicalMoney } from "./fields";
+import { yearColumns } from "./quote-tables";
 import type { DocumentKind, ExtractedValue } from "./types";
 
 type Fields = Record<string, ExtractedValue>;
@@ -56,7 +58,8 @@ function currentYear(fields: Fields): { year: string } | { reason: string } {
 
 /**
  * A value of "the current year" is only trusted when the quote is about that year and no other:
- * the status row or the value-table row of the current tax year, never a prior year's.
+ * the status row or the value-table row of the current tax year, never a prior year's. When the
+ * years are the column headings of the quote, the value must be the one under the current year.
  */
 function onlyCurrentYear(fields: Fields, keys: readonly string[]): Fields {
   const current = currentYear(fields);
@@ -69,6 +72,17 @@ function onlyCurrentYear(fields: Fields, keys: readonly string[]): Fields {
     if (value?.status !== "accepted") continue;
     if ("reason" in current) {
       out[key] = hold(value, current.reason);
+      continue;
+    }
+    const table = yearColumns(value.quote ?? "");
+    if (table) {
+      // The years are the column headings: the value must sit under the current year's.
+      const cell = table.cells[table.years.indexOf(current.year)];
+      if (cell !== undefined && canonicalMoney(cell) === value.value) continue;
+      out[key] = hold(
+        value,
+        `The value is not the one under the column of the current tax year ${current.year}. A person must check the column of the current year.`,
+      );
       continue;
     }
     const shown = yearsIn(value.quote ?? "");

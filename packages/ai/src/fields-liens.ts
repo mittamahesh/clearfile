@@ -10,6 +10,7 @@ import {
   under,
   withConflicts,
 } from "./choice-cues";
+import { either, inRow, underRow } from "./choice-rows";
 import type { FieldDef } from "./fields";
 import { ASSESSOR, MUNICIPAL_RESPONSE } from "./fields-offices";
 
@@ -17,13 +18,36 @@ import { ASSESSOR, MUNICIPAL_RESPONSE } from "./fields-offices";
 // other kinds, a city or county office reply and an assessor record, are in fields-offices.ts.
 
 const UTILITIES = String.raw`(?:utilit(?:y|ies)|water(?:[ \t]*[/&][ \t]*|[ \t]+and[ \t]+)sewer)(?:[ \t]+(?:accounts?|bills?|charges?))?(?:[ \t]*\([^)\n]{1,30}\))?`;
-const PERMITS = String.raw`(?:building[ \t]+)?permits?`;
+const PERMITS = String.raw`(?:building[ \t]+)?permit(?:s|ting)?`;
+/** "open / expired", "open or expired", "open and/or expired" */
+const OR = String.raw`(?:[ \t]*/[ \t]*|[ \t]+(?:or|and|and/or)[ \t]+)`;
+const NO_PERMITS = String.raw`none(?:[ \t]+(?:found|on[ \t]+record|open))?|no[ \t]+(?:open|active|expired|unfinaled)(?:${OR}(?:open|active|expired|unfinaled))*[ \t]+permits?(?:[ \t]+(?:found|on[ \t]+record))?`;
+const SOME_PERMITS = String.raw`(?:open|expired|active|unfinaled)(?:${OR}(?:open|expired|active|unfinaled))*(?:[ \t]+permits?)?(?:[ \t]+(?:found|on[ \t]+record|exist(?:s)?))?|yes|[1-9]\d*`;
 const CODE = String.raw`code[ \t]+(?:enforcement|compliance)`;
 const SPECIAL = String.raw`special[ \t]+assessments?(?:[ \t]+(?:districts?|liens?))?`;
-const PRIOR = String.raw`(?:prior[ \t]+years?['’]?[ \t]+(?:property[ \t]+)?(?:taxes|tax)(?:[ \t]+(?:owed|due|delinquent|outstanding))?(?![ \t]+(?:owed|due|delinquent|outstanding))|prior[ \t]+years?[ \t]+delinquen(?:t|cy)(?:[ \t]+taxes)?|(?:taxes|tax)[ \t]+owed[ \t]+(?:for|from)[ \t]+prior[ \t]+years?)`;
+const PRIOR = String.raw`(?:(?:taxes|tax)[ \t]+(?:owed|owned)[ \t]+prior(?:[ \t]+years?)?|prior[ \t]+years?['’]?[ \t]+(?:property[ \t]+)?(?:taxes|tax)(?:[ \t]+(?:owed|due|delinquent|outstanding))?(?![ \t]+(?:owed|due|delinquent|outstanding))|prior[ \t]+years?[ \t]+delinquen(?:t|cy)(?:[ \t]+taxes)?|(?:taxes|tax)[ \t]+owed[ \t]+(?:for|from)[ \t]+prior[ \t]+years?)`;
 
 const SOME_MONEY = String.raw`\$[ \t]*[1-9][\d,]*(?:\.\d\d)?`;
 const NO_MONEY = String.raw`\$[ \t]*0(?:\.00)?`;
+
+const AS_OF_HINT =
+  "The date the search is current as of. It may be labelled Report Date, Search Date, Date Prepared, Effective Date, As Of, Good Through or Dated. Copy a date only if it is printed; return null if the page has none.";
+const AS_OF_CUES = [
+  /as of|report date|search date|date prepared|prepared|effective|good through|through|dated?/i,
+];
+
+/** The status under its heading: on its line, or in the row under a heading that ends in a colon. */
+const statusOf = (heading: string, rowLabel: string, label: string, status: string): RegExp =>
+  either(under(heading, label, status), underRow(heading, rowLabel, status));
+
+const CODE_NONE = String.raw`none(?:[ \t]+(?:found|on[ \t]+record))?|no[ \t]+(?:open[ \t]+|active[ \t]+)?violations?(?:[ \t]+(?:or|and)[ \t]+(?:active[ \t]+)?liens?)?(?:[ \t]+(?:found|on[ \t]+record))?|no[ \t]+code[ \t]+(?:enforcement|compliance)[ \t]+(?:issues?|violations?|cases?)(?:${OR}(?:issues?|violations?|liens?|cases?))*(?:[ \t]+(?:discovered|found|identified|on[ \t]+record))*`;
+const CODE_FOUND = String.raw`violation|(?:open[ \t]+)?violations?[ \t]+(?:found|exist(?:s)?|on[ \t]+record|open|cited)|open[ \t]+violations?[ \t]+(?:found|exist(?:s)?|on[ \t]+record|cited)|(?:code[ \t]+(?:enforcement|compliance)[ \t]+)?(?:issues?|violations?)[ \t]+(?:found|discovered|identified|noted|exist(?:s)?)|(?:active[ \t]+)?liens?[ \t]+(?:found|recorded|on[ \t]+record|exists?)|open[ \t]+cases?|notice[ \t]+of[ \t]+violation|yes|[1-9]\d*`;
+const SPECIAL_NONE = String.raw`none(?:[ \t]+(?:found|on[ \t]+record))?|no[ \t]+(?:special[ \t]+)?assessments?(?:[ \t]+(?:found|on[ \t]+record|discovered|identified|at[ \t]+this[ \t]+time))*|${NO_MONEY}`;
+const SPECIAL_SOME = String.raw`present|yes|active|assessments?[ \t]+(?:found|exist(?:s)?|on[ \t]+record)|${SOME_MONEY}`;
+
+/** Under its own heading, or as a cell of a longer line ("Taxes Owned Prior: NO"). */
+const priorRow = (status: string): RegExp =>
+  either(under(PRIOR, "owed|due|status", status), inRow(PRIOR, "owed|due|status", status));
 
 const LIEN_REPORT: readonly FieldDef[] = [
   field("property_address", "Property address", "text", "The property address as printed.", [
@@ -32,9 +56,7 @@ const LIEN_REPORT: readonly FieldDef[] = [
   field("parcel_id", "Parcel ID", "text", "The parcel id as printed.", [
     /parcel|folio|\bapn\b|\bpin\b/i,
   ]),
-  field("as_of_date", "Report date", "date", "The date the search is current as of.", [
-    /as of|report date|search date|effective|dated?|through/i,
-  ]),
+  field("as_of_date", "Report date", "date", AS_OF_HINT, AS_OF_CUES),
   CURRENT_YEAR,
   field(
     "tax_status_current_year",
@@ -55,14 +77,15 @@ const LIEN_REPORT: readonly FieldDef[] = [
     "prior_years_taxes_owed",
     "Taxes owed for prior years",
     "choice",
-    `Whether any taxes are owed for years before the current one. Answer exactly one of: yes, no. ${STATUS_HINT}`,
+    `Whether any taxes are owed for years before the current one. Answer exactly one of: yes, no. ${STATUS_HINT} The label may read Prior Year Taxes Owed, Taxes Owed Prior or Taxes Owned Prior, and may be one cell of a longer row that also shows the current year: quote that whole line, or only the cell that starts with the label. Read the answer only from the text after that label.`,
     [/prior|previous|delinquen/i],
     {
       wholeLines: true,
+      cellQuote: true,
       choices: withConflicts(
         [
-          choice("yes", under(PRIOR, "owed|due|status", `yes|owed|delinquent|${SOME_MONEY}`)),
-          safe("no", under(PRIOR, "owed|due|status", `no|none|nil|${NO_MONEY}`)),
+          choice("yes", priorRow(`yes|owed|delinquent|${SOME_MONEY}`)),
+          safe("no", priorRow(`no|none|nil|${NO_MONEY}`)),
         ],
         ["no"],
       ),
@@ -107,7 +130,7 @@ const LIEN_REPORT: readonly FieldDef[] = [
     "permit_status",
     "Permits",
     "choice",
-    `Whether the property has open or expired permits. Answer exactly one of: no-open-permits, open-or-expired-permits. ${STATUS_HINT}`,
+    `Whether the property has open or expired permits. Answer exactly one of: no-open-permits, open-or-expired-permits. ${STATUS_HINT} If the heading ends in a colon and the status is a row on the next line, quote both lines.`,
     [/permit/i],
     {
       wholeLines: true,
@@ -115,19 +138,11 @@ const LIEN_REPORT: readonly FieldDef[] = [
         [
           safe(
             "no-open-permits",
-            under(
-              PERMITS,
-              "status|open[ \\t]+permits?",
-              String.raw`none(?:[ \t]+(?:found|on[ \t]+record|open))?|no[ \t]+(?:open|active|expired|unfinaled)(?:[ \t]+(?:or|and)[ \t]+(?:open|active|expired|unfinaled))*[ \t]+permits?(?:[ \t]+(?:found|on[ \t]+record))?`,
-            ),
+            statusOf(PERMITS, "permits?", "status|open[ \\t]+permits?", NO_PERMITS),
           ),
           choice(
             "open-or-expired-permits",
-            under(
-              PERMITS,
-              "status|open[ \\t]+permits?",
-              String.raw`(?:open|expired|active|unfinaled)(?:[ \t]+(?:or|and)[ \t]+(?:open|expired|active|unfinaled))*(?:[ \t]+permits?)?(?:[ \t]+(?:found|on[ \t]+record|exist(?:s)?))?|yes|[1-9]\d*`,
-            ),
+            statusOf(PERMITS, "permits?", "status|open[ \\t]+permits?", SOME_PERMITS),
           ),
         ],
         ["no-open-permits"],
@@ -139,25 +154,23 @@ const LIEN_REPORT: readonly FieldDef[] = [
     "code_enforcement_status",
     "Code enforcement",
     "choice",
-    `Whether code enforcement shows a violation or lien. Answer exactly one of: none, violation-or-lien. A line that only says there is no active lien does not say there are no violations. ${STATUS_HINT}`,
+    `Whether code enforcement shows a violation or lien. Answer exactly one of: none, violation-or-lien. A line that only says there is no active lien does not say there are no violations. ${STATUS_HINT} If the heading ends in a colon and the status is a row on the next line, quote both lines.`,
     [/code/i],
     {
       wholeLines: true,
       choices: withConflicts(
         [
-          safe(
-            "none",
-            under(
-              CODE,
-              "status",
-              String.raw`none(?:[ \t]+(?:found|on[ \t]+record))?|no[ \t]+(?:open[ \t]+|active[ \t]+)?violations?(?:[ \t]+(?:or|and)[ \t]+(?:active[ \t]+)?liens?)?(?:[ \t]+(?:found|on[ \t]+record))?`,
-            ),
-          ),
+          safe("none", statusOf(CODE, "code", "status", CODE_NONE)),
           choice(
             "violation-or-lien",
-            new RegExp(
-              `${under(CODE, "status|violations?|open[ \\t]+violations?|active[ \\t]+liens?", String.raw`violation|(?:open[ \t]+)?violations?[ \t]+(?:found|exist(?:s)?|on[ \t]+record|open|cited)|open[ \t]+violations?[ \t]+(?:found|exist(?:s)?|on[ \t]+record|cited)|(?:active[ \t]+)?liens?[ \t]+(?:found|recorded|on[ \t]+record|exists?)|open[ \t]+cases?|notice[ \t]+of[ \t]+violation|yes|[1-9]\d*`).source}|(?:^|\\n)[ \\t]*active[ \\t]+liens?[ \\t]*[:\\-–—][ \\t]*yes\\b`,
-              "i",
+            either(
+              statusOf(
+                CODE,
+                "code",
+                "status|violations?|open[ \\t]+violations?|active[ \\t]+liens?",
+                CODE_FOUND,
+              ),
+              /(?:^|\n)[ \t]*active[ \t]+liens?[ \t]*[:\-–—][ \t]*yes\b/i,
             ),
           ),
         ],
@@ -170,28 +183,14 @@ const LIEN_REPORT: readonly FieldDef[] = [
     "special_assessment_status",
     "Special assessments",
     "choice",
-    `Whether any special assessment applies. Answer exactly one of: none, present. ${STATUS_HINT}`,
+    `Whether any special assessment applies. Answer exactly one of: none, present. ${STATUS_HINT} If the heading ends in a colon (it may follow a short row label on the same line) and the status is on the next line, quote both lines.`,
     [/special|assessment/i],
     {
       wholeLines: true,
       choices: withConflicts(
         [
-          safe(
-            "none",
-            under(
-              SPECIAL,
-              "status",
-              String.raw`none(?:[ \t]+(?:found|on[ \t]+record))?|no[ \t]+(?:special[ \t]+)?assessments?(?:[ \t]+(?:found|on[ \t]+record))?|${NO_MONEY}`,
-            ),
-          ),
-          choice(
-            "present",
-            under(
-              SPECIAL,
-              "status",
-              String.raw`present|yes|active|assessments?[ \t]+(?:found|exist(?:s)?|on[ \t]+record)|${SOME_MONEY}`,
-            ),
-          ),
+          safe("none", statusOf(SPECIAL, "special", "status", SPECIAL_NONE)),
+          choice("present", statusOf(SPECIAL, "special", "status", SPECIAL_SOME)),
         ],
         ["none"],
       ),

@@ -4,8 +4,11 @@ import { EMAIL_EVAL_CASES } from "./eval-emails";
 import { KIND_EVAL_CASES } from "./eval-kinds";
 import { LAYOUT_EVAL_CASES } from "./eval-layouts";
 import { ASSESSOR_EVAL_CASES } from "./eval-liens-assessor";
+import { ASSESSOR_LAYOUT_EVAL_CASES } from "./eval-liens-assessor-layouts";
 import { MUNICIPAL_EVAL_CASES } from "./eval-liens-municipal";
+import { MUNICIPAL_LAYOUT_EVAL_CASES } from "./eval-liens-municipal-layouts";
 import { REPORT_EVAL_CASES } from "./eval-liens-report";
+import { REPORT_LAYOUT_EVAL_CASES } from "./eval-liens-report-layouts";
 import { OTHER_EVAL_CASES } from "./eval-other";
 import { PAYOFF_EVAL_CASES } from "./eval-payoff";
 import { FILES, TENANT } from "./tenant-and-files";
@@ -87,6 +90,9 @@ export function listEvalCases(): EvalCase[] {
     ...REPORT_EVAL_CASES,
     ...MUNICIPAL_EVAL_CASES,
     ...ASSESSOR_EVAL_CASES,
+    ...REPORT_LAYOUT_EVAL_CASES,
+    ...MUNICIPAL_LAYOUT_EVAL_CASES,
+    ...ASSESSOR_LAYOUT_EVAL_CASES,
   ];
 }
 

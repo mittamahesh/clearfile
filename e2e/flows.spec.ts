@@ -110,6 +110,18 @@ test.describe("Files", () => {
 });
 
 test.describe("Document review", () => {
+  test("scrolls to #review on a hard page load, on desktop and phone", async ({ page }) => {
+    await page.goto("/files/file-123-maple?doc=doc-payoff-maple#review");
+    await expect(page.locator("#review")).toBeInViewport();
+    await page.reload();
+    await expect(page.locator("#review")).toBeInViewport();
+  });
+
+  test("scrolls to the sign-off card from #signoff on a hard load", async ({ page }) => {
+    await page.goto("/files/48-oak-ave/settlement#signoff");
+    await expect(page.locator("#signoff")).toBeInViewport();
+  });
+
   test("marks the verbatim quote on the cited page when a row is picked", async ({ page }) => {
     await page.goto("/files/file-123-maple?doc=doc-payoff-maple");
     await expect(page.getByText("The sums are worked out by the app")).toBeVisible();
@@ -222,6 +234,9 @@ test.describe("Inbox", () => {
     await expect(detail.getByText("does not clearly belong to one file").first()).toBeVisible();
     await expect(detail.getByText("What it cannot do")).toBeVisible();
     await expect(detail.getByText("Unmatched mail")).toBeVisible();
+    await expect(detail.getByTestId("email-summary")).toContainText(
+      "A vendor asks whether Maple Title handles commercial closings.",
+    );
   });
 
   test("labels mail that matched no file 'Unmatched mail' on Inbox and Today, never a guess", async ({

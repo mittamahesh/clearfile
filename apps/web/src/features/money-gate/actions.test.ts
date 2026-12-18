@@ -14,14 +14,13 @@ vi.mock("next/cache", () => ({
 }));
 
 import { ACTOR_COOKIE } from "../../lib/acting-user";
-import { getRuntime, resetRuntime } from "../../lib/runtime";
+import { resetRuntime } from "../../lib/runtime";
 import {
   addCreditAction,
   approveAction,
   authoriseAction,
   recordCallAction,
   requestAction,
-  resetDemoAction,
   signOffAction,
   switchActorAction,
   verifyAction,
@@ -94,14 +93,5 @@ describe("switching the person", () => {
     expect(store.get(ACTOR_COOKIE)).toBe("manager");
     await switchActorAction(form({ role: "client" }));
     expect(store.get(ACTOR_COOKIE)).toBe("closer");
-  });
-});
-
-describe("starting over", () => {
-  it("gives back a fresh workspace", async () => {
-    const before = getRuntime();
-    await resetDemoAction();
-    expect(getRuntime()).not.toBe(before);
-    expect(revalidated).toContainEqual(["/", "layout"]);
   });
 });

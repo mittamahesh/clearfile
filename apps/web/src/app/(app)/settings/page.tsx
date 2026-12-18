@@ -11,13 +11,12 @@ import {
 } from "@clearfile/ui";
 import type { Metadata } from "next";
 import { ActAsSwitcher } from "../../../components/act-as";
-import { ActionForm, SubmitButton } from "../../../components/action-form";
 import { PageHeader } from "../../../components/page-header";
+import { ResetDemo } from "../../../components/reset-demo";
 import { parseActingRole } from "../../../lib/acting-user";
 import { getActor } from "../../../lib/actor";
 import { getWorkspace } from "../../../lib/runtime";
 import { permissionRows, rulesInForce } from "../../../lib/workspace/settings-model";
-import { resetDemoAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -50,11 +49,7 @@ export default async function SettingsPage() {
           Everything here is synthetic and lives in memory. Start over to put every file, email and
           draft back where the morning began.
         </p>
-        <ActionForm action={resetDemoAction}>
-          <div>
-            <SubmitButton variant="secondary">Start the demo over</SubmitButton>
-          </div>
-        </ActionForm>
+        <ResetDemo />
       </Card>
       <Card as="section" aria-labelledby="rules" padding="none">
         <CardHeader id="rules" title="Rules in force" />

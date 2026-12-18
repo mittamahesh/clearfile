@@ -111,6 +111,17 @@ test.describe("Money gate", () => {
     ).toBeVisible();
   });
 
+  test("starts the demo over from the money page with the same action as Settings", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This resets the shared demo workspace.");
+    await page.goto("/money");
+    await expect(page.getByRole("button", { name: "Start the demo over" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Start the demo over" }).click();
+    await expect(page.getByText("The demo is back to the start of the morning.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /123 Maple St/ })).toContainText("Held");
+  });
+
   test("held wire, call-back, re-verify, request, second approver, releasable", async ({
     page,
   }, testInfo) => {

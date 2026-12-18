@@ -27,6 +27,8 @@ export type InboxRow = {
 
 export type InboxDetail = InboxRow & {
   body: string | null;
+  /** The classifier's one-line summary of the email. Empty when the model answer was unusable. */
+  summary: string;
   fromName: string | null;
   confidence: number;
   category: string;
@@ -106,6 +108,7 @@ export function inboxDetail(ctx: WorkflowContext, emailId: string): InboxDetail 
   return {
     ...inboxRow(ctx, record),
     body: mail?.body ?? null,
+    summary: cls.summary,
     fromName: mail?.fromName ?? null,
     confidence: Math.round(cls.confidence * 100),
     category: cls.category,

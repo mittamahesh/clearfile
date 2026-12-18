@@ -44,6 +44,12 @@ export function InboxDetailPane({ detail }: { detail: InboxDetail }) {
           <h3 id="decided" className="m-0 text-sm font-medium">
             What the assistant decided
           </h3>
+          {detail.summary ? (
+            <p className="m-0 text-[13px]" data-testid="email-summary">
+              <span className="font-medium">Summary: </span>
+              {detail.summary}
+            </p>
+          ) : null}
           <p className="m-0 text-[13px]">{decision(detail)}</p>
           <p className="m-0 text-xs text-muted">
             Confidence {detail.confidence}% · looks like {detail.category.replace("-", " ")}

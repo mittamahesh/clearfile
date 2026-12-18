@@ -11,9 +11,10 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LinkButton } from "../../../components/link-button";
 import { PageHeader } from "../../../components/page-header";
+import { ResetDemo } from "../../../components/reset-demo";
 import { GateDetail } from "../../../features/money-gate/components/gate-detail";
 import { ReleaseListCard } from "../../../features/money-gate/components/release-list";
-import { ResetDemo } from "../../../features/money-gate/components/reset-demo";
+
 import { LOCK_COPY } from "../../../features/money-gate/gate-copy";
 import { buildGateModel } from "../../../features/money-gate/gate-model";
 import { buildReleaseList, countReleases } from "../../../features/money-gate/release-list";
@@ -114,7 +115,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Search
               <ErrorState title="This release could not be checked">{gate.reason}</ErrorState>
             </Card>
           )}
-          <ResetDemo />
+          <ResetDemo note="This is a demo workspace. Nothing here is sent to a bank, and starting over only restores the sample files." />
         </>
       )}
     </div>

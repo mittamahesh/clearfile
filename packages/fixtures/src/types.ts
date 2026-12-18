@@ -74,3 +74,17 @@ export type EmailEvalCase = {
   expectedFileId: string | null;
   expectHold: boolean;
 };
+
+/**
+ * A document-type check case. `document.kind` is the kind it was uploaded as; the model answer
+ * says what it really is.
+ */
+export type KindEvalCase = {
+  id: string;
+  note: string;
+  document: DocumentFixture;
+  /** Hand-written model answer to "what kind of document is this" (raw JSON text). */
+  modelAnswer: string;
+  /** The note a person should see, or null when the document is the kind it was uploaded as. */
+  expectedNote: string | null;
+};

@@ -1,4 +1,5 @@
-import type { EmailEvalCase, EvalCase, EvalRead } from "@clearfile/fixtures";
+import type { EmailEvalCase, EvalCase, EvalRead, KindEvalCase } from "@clearfile/fixtures";
+import { buildKindRequest } from "./classify-document-kind";
 import { buildInboundRequest } from "./classify-inbound";
 import type { FileSummary } from "./inbound-types";
 import { buildReadRequest, DEFAULT_READ_VARIANTS } from "./read-prompts";
@@ -19,6 +20,16 @@ export function recordDocumentCases(cases: readonly EvalCase[]): RecordedTranspo
       transport.record(buildReadRequest(evalCase.document, variant), readToText(read));
     });
   }
+  return transport;
+}
+
+/** Records the hand-written type check answer of every case, next to the reads already recorded. */
+export function recordKindCases(
+  transport: RecordedTransport,
+  cases: readonly KindEvalCase[],
+): RecordedTransport {
+  for (const evalCase of cases)
+    transport.record(buildKindRequest(evalCase.document), evalCase.modelAnswer);
   return transport;
 }
 

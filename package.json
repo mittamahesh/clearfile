@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "merges-per-hour": "node scripts/merges-per-hour.mjs",
-    "test:e2e": "playwright test -c e2e/playwright.config.ts"
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "eval:live": "vitest run --config vitest.live.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

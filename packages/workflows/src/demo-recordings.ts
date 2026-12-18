@@ -35,6 +35,7 @@ const LABELS: Record<string, string> = {
   policy_amount: "Amount of insurance:",
   balance_due: "Total balance due:",
   monthly_dues: "Regular monthly assessment:",
+  assessment_frequency: "Regular monthly assessment:",
   tax_amount: "Total tax due:",
   due_date: "Due date:",
   parcel_number: "Parcel number:",
@@ -72,6 +73,8 @@ function isoDate(text: string): string | null {
 }
 
 function printedValue(field: string, line: string, label: string): string | null {
+  // The demo HOA statements label their assessment as monthly, which is what the line says.
+  if (field === "assessment_frequency") return /monthly/i.test(line) ? "monthly" : null;
   const rest = line.slice(line.indexOf(label) + label.length);
   const text = (field === "per_diem" ? rest.slice(rest.lastIndexOf(":") + 1) : rest).trim();
   if (
@@ -136,7 +139,7 @@ const FIELDS_BY_FIXTURE_KIND: Record<DocumentFixture["kind"], string[]> = {
   ],
   commitment: ["commitment_number", "effective_date", "proposed_insured", "policy_amount"],
   "wire-instructions": ["beneficiary_name", "bank_name", "routing_number", "account_last_four"],
-  "hoa-statement": ["monthly_dues", "balance_due", "payee_name"],
+  "hoa-statement": ["monthly_dues", "assessment_frequency", "balance_due", "payee_name"],
   "tax-bill": ["parcel_number", "tax_amount", "due_date"],
   "recording-fees": ["fee_estimate", "fee_final"],
   "purchase-contract": ["buyer_name", "purchase_price", "closing_date"],

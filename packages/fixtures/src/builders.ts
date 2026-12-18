@@ -16,6 +16,7 @@ export const LABELS = {
   policy_amount: "Amount of insurance:",
   balance_due: "Total balance due:",
   monthly_dues: "Regular monthly assessment:",
+  assessment_frequency: "Regular monthly assessment:",
   tax_amount: "Total tax due:",
   due_date: "Due date:",
   parcel_number: "Parcel number:",

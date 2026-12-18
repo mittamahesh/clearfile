@@ -70,10 +70,21 @@ export type ExtractedValue = {
 
 export type ReadOutcome = { readIndex: number; ok: boolean; error: string | null; variant: string };
 
+/** What the document-type check found when it did not match what was expected. */
+export type DocumentTypeMismatch = {
+  expected: DocumentKind;
+  /** "other" is a document that is none of the known kinds. "unchecked" means the check failed. */
+  found: DocumentKind | "other" | "unchecked";
+  /** Plain English for a person, for example "This looks like a payoff request form, not a payoff letter". */
+  note: string;
+};
+
 export type DocumentReadResult = {
   documentId: string;
   kind: DocumentKind;
   fields: Record<string, ExtractedValue>;
   reads: ReadOutcome[];
   usage: ModelUsage;
+  /** Set only when the document-type check ran and the document is not the expected kind. */
+  documentTypeMismatch?: DocumentTypeMismatch;
 };

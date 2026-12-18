@@ -96,6 +96,7 @@ describe("processDocument", () => {
       "unknown",
       "unknown",
       "unknown",
+      "unknown",
     ]);
     expect(rt.ctx.store.requirements.get(rt.ctx.tenantId, "file-48-oak:hoa-letter")?.status).toBe(
       "open",

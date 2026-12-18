@@ -42,6 +42,8 @@ export type CaseInput = {
 function baseFields(input: CaseInput): Record<string, EvalReadField> {
   const fields: Record<string, EvalReadField> = {};
   for (const [key, value] of Object.entries(input.expected)) {
+    // An answer given for every read replaces this one, so the document needs no label line for it.
+    if (input.everyRead && key in input.everyRead) continue;
     fields[key] = value === null ? NOT_READ : answer(input.document, key as FieldKey, value);
   }
   return fields;

@@ -1,6 +1,8 @@
 import { DOCUMENTS } from "./documents";
 import { EMAILS } from "./emails";
 import { EMAIL_EVAL_CASES } from "./eval-emails";
+import { KIND_EVAL_CASES } from "./eval-kinds";
+import { LAYOUT_EVAL_CASES } from "./eval-layouts";
 import { OTHER_EVAL_CASES } from "./eval-other";
 import { PAYOFF_EVAL_CASES } from "./eval-payoff";
 import { FILES, TENANT } from "./tenant-and-files";
@@ -10,6 +12,7 @@ import type {
   EmailFixture,
   EvalCase,
   FileFixture,
+  KindEvalCase,
   TenantFixture,
 } from "./types";
 
@@ -26,6 +29,7 @@ export type {
   EvalRead,
   EvalReadField,
   FileFixture,
+  KindEvalCase,
   TenantFixture,
 } from "./types";
 
@@ -71,9 +75,14 @@ export function listEmailsInThread(threadId: string): EmailFixture[] {
   return EMAILS.filter((email) => email.threadId === threadId);
 }
 
-/** About 35 synthetic documents with known answers and three hand-written reads each. */
+/** About 45 synthetic documents with known answers and three hand-written reads each. */
 export function listEvalCases(): EvalCase[] {
-  return [...PAYOFF_EVAL_CASES, ...OTHER_EVAL_CASES];
+  return [...PAYOFF_EVAL_CASES, ...OTHER_EVAL_CASES, ...LAYOUT_EVAL_CASES];
+}
+
+/** Documents uploaded as one kind that are really another, with a hand-written type check answer. */
+export function listKindEvalCases(): KindEvalCase[] {
+  return KIND_EVAL_CASES;
 }
 
 /** Inbox cases with hand-written model answers, some deliberately wrong. */

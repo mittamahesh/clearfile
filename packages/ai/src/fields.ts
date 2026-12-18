@@ -1,14 +1,32 @@
 import type { DocumentKind } from "./types";
 
-export type FieldType = "money" | "date" | "text" | "routing" | "last4";
+export type FieldType = "money" | "date" | "text" | "routing" | "last4" | "choice";
+
+/** One allowed answer of a "choice" field and the ways a document writes it. */
+export type FieldChoice = { value: string; pattern: RegExp };
 
 export type FieldDef = {
   key: string;
   label: string;
   type: FieldType;
   hint: string;
-  /** At least one must match the quote, so a number quoted from the wrong line is not trusted. */
+  /**
+   * At least one must match the quote, or the lines just before the quote on its page, so a
+   * number quoted from the wrong line is not trusted.
+   */
   cues: readonly RegExp[];
+  /**
+   * Optional and narrow: may match a heading line of the cited page instead. Only for fields
+   * whose page heading really names what the value is (never for money or dates).
+   */
+  headingCues?: readonly RegExp[];
+  /** The allowed answers of a "choice" field. */
+  choices?: readonly FieldChoice[];
+  /**
+   * Hold the value when the cited page shows more than one distinct date next to the cue lines
+   * (a bill that lists a different pay-by date for each way of paying).
+   */
+  holdWhenSeveralDates?: boolean;
 };
 
 const f = (
@@ -18,6 +36,26 @@ const f = (
   hint: string,
   ...cues: RegExp[]
 ): FieldDef => ({ key, label, type, hint, cues });
+
+/** The ways an assessment frequency is written. "unknown" is never an answer: it is null. */
+export const FREQUENCY_CHOICES: readonly FieldChoice[] = [
+  { value: "monthly", pattern: /\b(?:monthly|per month|every month|a month|each month)\b/i },
+  { value: "quarterly", pattern: /\b(?:quarterly|per quarter|every quarter|each quarter)\b/i },
+  {
+    value: "semi-annually",
+    pattern: /\b(?:semi[- ]?annual(?:ly)?|twice (?:a|per) year|every six months)\b/i,
+  },
+  {
+    value: "annually",
+    pattern:
+      /(?<!semi[- ]?|twice )\b(?:annual(?:ly)?|yearly|per year|every year|a year|each year)\b/i,
+  },
+];
+
+/** The choices a quote shows. A quote that shows two different ones proves neither. */
+export function choicesIn(choices: readonly FieldChoice[], text: string): string[] {
+  return choices.filter((choice) => choice.pattern.test(text)).map((choice) => choice.value);
+}
 
 const ROUTING = f(
   "routing_number",
@@ -62,7 +100,7 @@ export const FIELDS_BY_KIND: Record<DocumentKind, readonly FieldDef[]> = {
       "Payee name",
       "text",
       "Who the money is paid to.",
-      /pay to|payable|payee|beneficiary|remit/i,
+      /pay to|payable|payee|beneficiary|remit|make checks?/i,
     ),
     ROUTING,
     ACCOUNT,
@@ -109,22 +147,65 @@ export const FIELDS_BY_KIND: Record<DocumentKind, readonly FieldDef[]> = {
       "monthly_dues",
       "Regular monthly assessment",
       "money",
-      "The regular monthly dues.",
+      "The regular recurring assessment amount exactly as printed. Never convert between monthly, quarterly and annual amounts: how often it is charged is a separate field.",
       /monthly|assessment|dues/i,
     ),
+    {
+      ...f(
+        "assessment_frequency",
+        "How often the assessment is charged",
+        "choice",
+        "How often the regular assessment is charged. Answer exactly one of: monthly, quarterly, semi-annually, annually. Return null if the document does not say. Never assume monthly.",
+        /frequen|monthly|quarterly|semi[- ]?annual|annual|yearly|per (?:month|quarter|year)|billed|charged|assessment/i,
+      ),
+      choices: FREQUENCY_CHOICES,
+    },
     f(
       "balance_due",
       "Total balance due",
       "money",
       "The total balance owed today.",
-      /balance|due|owed/i,
+      /balance|due|owed|outstanding|amount due/i,
     ),
-    f("payee_name", "Payee name", "text", "Who to make payment to.", /pay to|payable|payee/i),
+    {
+      ...f(
+        "payee_name",
+        "Payee name",
+        "text",
+        "Who to make payment to.",
+        /pay to|\bpay\b|payable|payee|remit|make checks?|association/i,
+      ),
+      headingCues: [/association|homeowners/i],
+    },
   ],
   "tax-bill": [
-    f("parcel_number", "Parcel number", "text", "The parcel number as printed.", /parcel/i),
-    f("tax_amount", "Total tax due", "money", "The total tax amount due.", /tax/i),
-    f("due_date", "Due date", "date", "The date the tax is due.", /due/i),
+    {
+      ...f(
+        "parcel_number",
+        "Parcel number",
+        "text",
+        "The parcel number as printed.",
+        /parcel|account number|alt\.? key|folio|\bapn\b/i,
+      ),
+      headingCues: [/parcel/i],
+    },
+    f(
+      "tax_amount",
+      "Total tax due",
+      "money",
+      "The total tax amount due.",
+      /tax|amount due|total due|assessments/i,
+    ),
+    {
+      ...f(
+        "due_date",
+        "Due date",
+        "date",
+        "The date the tax is due. If the bill shows several dates depending on when it is paid, return null.",
+        /due|postmarked|delinquent|pay by|good through/i,
+      ),
+      holdWhenSeveralDates: true,
+    },
   ],
   "recording-fees": [
     f(
@@ -167,7 +248,11 @@ export function canonicalMoney(raw: string): string | null {
   return `${whole}.${(match[2] ?? "").padEnd(2, "0")}`;
 }
 
-export function normaliseValue(type: FieldType, raw: string): Normalised {
+export function normaliseValue(
+  type: FieldType,
+  raw: string,
+  choices?: readonly FieldChoice[],
+): Normalised {
   const text = raw.trim();
   switch (type) {
     case "money": {
@@ -190,6 +275,11 @@ export function normaliseValue(type: FieldType, raw: string): Normalised {
       const digits = text.replace(/[\s-]/g, "");
       if (!/^\d{4}$/.test(digits)) return bad("expected exactly 4 digits");
       return { ok: true, value: digits };
+    }
+    case "choice": {
+      const found = choicesIn(choices ?? [], text);
+      const only = found.length === 1 ? found[0] : undefined;
+      return only === undefined ? bad("not one of the allowed answers") : { ok: true, value: only };
     }
     case "text": {
       const collapsed = text.replace(/\s+/g, " ");

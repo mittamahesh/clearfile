@@ -8,7 +8,8 @@ import { buildQueueItems } from "./queue-model";
 import { buildReviewModel } from "./review-model";
 import { liveRuntime, makePdf, ScriptedTransport, TAX_BILL_LINES } from "./test-pdf";
 import { cleanFileName, looksLikePdf, uploadPdf } from "./upload";
-import { LIVE_OFF_MESSAGE, MAX_UPLOAD_BYTES } from "./upload-rules";
+import { LIVE_OFF_MESSAGE, MAX_SCAN_PAGES, MAX_UPLOAD_BYTES } from "./upload-rules";
+import { TOO_MANY_SCANS_MESSAGE } from "./upload-scan";
 
 // The real reader, except where a test needs it to fail in a way a real file cannot show.
 vi.mock("@clearfile/docs", async (original) => {
@@ -34,7 +35,8 @@ describe("uploadPdf in live mode", () => {
       ok: true,
       message: "Read three times. 3 of 3 values accepted, the rest wait for you.",
     });
-    expect(transport.calls).toBe(3);
+    // One type check, then the three reads. No picture of a page was needed.
+    expect([transport.kindChecks, transport.reads, transport.scans]).toEqual([1, 3, 0]);
     const [id = ""] = uploadedIds(rt);
     const review = buildReviewModel(rt.ctx, id);
     expect(review?.title).toBe("bill.pdf");
@@ -78,13 +80,8 @@ describe("uploadPdf in live mode", () => {
     expect(review?.counts).toEqual({ accepted: 1, needsPerson: 2 });
   });
 
-  it("says so when no read got an answer, and still keeps every value for a person", async () => {
-    const failing = {
-      complete: async () => {
-        throw new Error("down");
-      },
-    };
-    const rt = liveRuntime(failing);
+  it("says so when no read got an answer, and still keeps the file for a person", async () => {
+    const rt = liveRuntime(new ScriptedTransport(undefined, { readsFail: true }));
     const bytes = await makePdf([TAX_BILL_LINES]);
     const result = await uploadPdf(rt, rt.actAs("manager"), { ...base, bytes });
     expect(result).toEqual({
@@ -92,33 +89,7 @@ describe("uploadPdf in live mode", () => {
       message:
         "The AI service did not answer, so none of the values were read. They wait for a person.",
     });
-  });
-
-  it("does not call a model for a scan, and puts it with a person with the plain message", async () => {
-    const transport = new ScriptedTransport();
-    const rt = liveRuntime(transport);
-    const bytes = await makePdf([TAX_BILL_LINES, null]);
-    const result = await uploadPdf(rt, rt.actAs("processor"), { ...base, bytes });
-    expect(result).toEqual({
-      ok: true,
-      message:
-        "This PDF has pages with no readable text (a scan). It cannot be read automatically yet.",
-    });
-    expect(transport.calls).toBe(0);
-    const [id = ""] = uploadedIds(rt);
-    // Not even the readable page is kept: a scan stores no text at all.
-    expect(rt.ctx.store.documents.get(rt.ctx.tenantId, id)?.pages).toEqual([[], []]);
-    expect(rt.ctx.ledger.readings[id]).toBeUndefined();
-    const row = buildFileDetail(rt.ctx, FILE)?.documents.find((d) => d.id === id);
-    expect(row).toMatchObject({
-      name: "bill.pdf",
-      readable: false,
-      read: false,
-      status: { tone: "review", label: "Needs a person" },
-      note: "This PDF has pages with no readable text (a scan). It cannot be read automatically yet.",
-    });
-    expect(rt.ctx.ledger.assignments[`queue:unreadable:${id}`]).toBeDefined();
-    expect(rt.ctx.audit.list(rt.ctx.tenantId).map((e) => e.action)).not.toContain("document.read");
+    expect(uploadedIds(rt)).toHaveLength(1);
   });
 });
 
@@ -134,7 +105,7 @@ describe("what the rest of the app shows for an upload", () => {
 
   it("puts a scan in the queue as something only a person can do, linked to the documents", async () => {
     const rt = liveRuntime();
-    const bytes = await makePdf([null]);
+    const bytes = await makePdf(Array.from({ length: MAX_SCAN_PAGES + 1 }, () => null));
     await uploadPdf(rt, rt.actAs("processor"), { ...base, bytes });
     const item = buildQueueItems(rt.ctx).find((i) => i.id.startsWith("queue:unreadable:"));
     expect(item).toMatchObject({
@@ -143,8 +114,7 @@ describe("what the rest of the app shows for an upload", () => {
       ownerName: "Pat Processor",
       actionLabel: "Open the file",
       href: `/files/${FILE}#docs`,
-      summary:
-        "bill.pdf: This PDF has pages with no readable text (a scan). It cannot be read automatically yet.",
+      summary: `bill.pdf: ${TOO_MANY_SCANS_MESSAGE}`,
     });
   });
 

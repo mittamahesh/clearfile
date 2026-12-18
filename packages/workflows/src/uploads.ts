@@ -5,10 +5,6 @@ import { uploadDocument } from "./intake";
 import { raiseItem } from "./queue-sync";
 import type { WorkflowContext } from "./state";
 
-/** Why a scan is handed to a person. Shown as is, so it is plain English. */
-export const SCAN_MESSAGE =
-  "This PDF has pages with no readable text (a scan). It cannot be read automatically yet.";
-
 export const unreadableQueueId = (documentId: string): string => `queue:unreadable:${documentId}`;
 
 export type UploadedPdf = {
@@ -18,14 +14,43 @@ export type UploadedPdf = {
   fileName: string;
   /** One array of text lines per page. */
   pages: string[][];
-  /** True when a page has no readable text. The lines are then not kept and nothing is read. */
-  scan: boolean;
+  /**
+   * Pages (from 1) whose lines a model transcribed from a picture. They are read like any page,
+   * but no value quoted from them is accepted without a person.
+   */
+  scanPages?: number[];
+  /**
+   * Set when a person must handle this PDF and no model will read it. It is the plain sentence the
+   * person sees. No text is kept: one empty page per page of the PDF.
+   */
+  hold?: string;
 };
 
 /**
+ * Puts a document with a person: it shows "Needs a person" with the plain reason, a queue item is
+ * raised for the processor, and no text is kept. Nothing reads it, and nothing is ever invented.
+ */
+export function holdForPerson(ctx: WorkflowContext, documentId: string, reason: string): void {
+  const doc = ctx.store.documents.get(ctx.tenantId, documentId);
+  const meta = ctx.ledger.docMeta[documentId];
+  if (doc === undefined || meta === undefined) return;
+  ctx.store.documents.put(ctx.tenantId, { ...doc, pages: doc.pages.map(() => []) });
+  meta.needsPerson = reason;
+  const name = meta.upload?.fileName ?? doc.id;
+  raiseItem(ctx, {
+    id: unreadableQueueId(documentId),
+    fileId: doc.fileId,
+    reason: `${name}: ${reason}`,
+    severity: "medium",
+    owner: "processor",
+    source: { type: "conflict", id: documentId },
+  });
+}
+
+/**
  * Puts an uploaded PDF on a file: the same "document uploaded" step every document goes through,
- * plus the file name and the kind the person chose. A scan keeps no text at all (one empty page
- * per page of the PDF) and goes to a person; nothing reads it. The bytes are never passed in.
+ * plus the file name, the kind the person chose and which pages came from a picture. A held PDF
+ * keeps no text at all and goes to a person; nothing reads it. The bytes are never passed in.
  */
 export function addUploadedPdf(
   ctx: WorkflowContext,
@@ -33,26 +58,20 @@ export function addUploadedPdf(
   input: UploadedPdf,
 ): Result<{ documentId: string }> {
   const documentId = `doc-upload-${ctx.deps.newId()}`;
-  const pages = input.scan ? input.pages.map(() => []) : input.pages;
   const added = uploadDocument(ctx, user, input.fileId, {
     id: documentId,
     kind: toCoreKind(input.aiKind),
-    pages,
+    pages: input.hold === undefined ? input.pages : input.pages.map(() => []),
   });
   if (!added.ok) return refuse(added.reason);
   const meta = ctx.ledger.docMeta[documentId];
   if (meta === undefined) return refuse("The document was not added");
-  meta.upload = { fileName: input.fileName, aiKind: input.aiKind };
-  if (input.scan) {
-    meta.needsPerson = SCAN_MESSAGE;
-    raiseItem(ctx, {
-      id: unreadableQueueId(documentId),
-      fileId: input.fileId,
-      reason: `${input.fileName}: ${SCAN_MESSAGE}`,
-      severity: "medium",
-      owner: "processor",
-      source: { type: "conflict", id: documentId },
-    });
-  }
+  const scanPages = input.hold === undefined ? (input.scanPages ?? []) : [];
+  meta.upload = {
+    fileName: input.fileName,
+    aiKind: input.aiKind,
+    ...(scanPages.length > 0 ? { scanPages } : {}),
+  };
+  if (input.hold !== undefined) holdForPerson(ctx, documentId, input.hold);
   return ok({ documentId });
 }

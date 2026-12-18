@@ -208,21 +208,35 @@ describe("uploadPdfAction", () => {
       ok: true,
       message: "Read three times. 3 of 3 values accepted, the rest wait for you.",
     });
-    expect(transport.calls).toBe(3);
+    // The type check, then the three reads.
+    expect(transport.calls).toBe(4);
     const uploaded = rt.ctx.audit
       .list(rt.ctx.tenantId)
       .find((e) => e.action === "document.uploaded" && e.subject.id.startsWith("doc-upload-"));
     expect(uploaded?.actorId).toBe("user-max");
   });
 
-  it("never calls the model for a scan", async () => {
+  it("has a scanned page transcribed, and never accepts a value from it", async () => {
     const rt = await getWorkspace();
-    const transport = new ScriptedTransport();
+    const transport = new ScriptedTransport(undefined, { scan: () => TAX_BILL_LINES });
     Object.assign(rt, { mode: "live", transport });
     const result = await upload(await pdfFile([null]));
-    expect(result.ok && result.message).toMatch(
-      /^This PDF has pages with no readable text \(a scan\)/,
-    );
-    expect(transport.calls).toBe(0);
+    expect(result).toEqual({
+      ok: true,
+      message:
+        "Read three times. 0 of 3 values accepted, the rest wait for you. Values from scanned pages always wait for you.",
+    });
+    expect(transport.scans).toBe(2);
+  });
+
+  it("shows the type check's refusal as an alert on the screen's form", async () => {
+    const rt = await getWorkspace();
+    const transport = new ScriptedTransport(undefined, { kind: "payoff-letter" });
+    Object.assign(rt, { mode: "live", transport });
+    const result = await upload(await pdfFile([TAX_BILL_LINES]));
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("different kind of document than you chose"),
+    });
   });
 });

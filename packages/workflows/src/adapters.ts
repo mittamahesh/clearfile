@@ -16,12 +16,12 @@ const CORE_KIND: Record<FixtureKind, DocumentKind> = {
   "tax-bill": "other",
   "recording-fees": "other",
   "purchase-contract": "purchase-contract",
-  "lien-search-report": "other",
-  "municipal-search-response": "other",
-  "assessor-record": "other",
+  "lien-search-report": "lien-search-report",
+  "municipal-search-response": "municipal-search-response",
+  "assessor-record": "assessor-record",
 };
 
-/** Core's document kinds have no tax bill, recording-fee schedule or lien search document, so those become "other". */
+/** Core's document kinds have no tax bill or recording-fee schedule, so those two become "other". */
 export function toCoreKind(kind: FixtureKind): DocumentKind {
   return CORE_KIND[kind];
 }
@@ -36,6 +36,9 @@ export function aiKindOf(doc: Document): AiKind | null {
     case "commitment":
     case "wire-instructions":
     case "purchase-contract":
+    case "lien-search-report":
+    case "municipal-search-response":
+    case "assessor-record":
       return doc.kind;
     case "hoa-letter":
       return "hoa-statement";
@@ -49,8 +52,24 @@ export function aiKindOf(doc: Document): AiKind | null {
   }
 }
 
-export function toDocumentInput(doc: Document, kind: AiKind): DocumentInput {
-  return { id: doc.id, kind, pages: doc.pages.map((lines, i) => ({ page: i + 1, lines })) };
+/**
+ * The pages the AI reads. `scanPages` are the page numbers (from 1) whose lines were transcribed by
+ * a model from a picture: they are marked `source: "scan"`, so no value quoted from them is accepted.
+ */
+export function toDocumentInput(
+  doc: Document,
+  kind: AiKind,
+  scanPages: readonly number[] = [],
+): DocumentInput {
+  return {
+    id: doc.id,
+    kind,
+    pages: doc.pages.map((lines, i) =>
+      scanPages.includes(i + 1)
+        ? { page: i + 1, lines, source: "scan" as const }
+        : { page: i + 1, lines },
+    ),
+  };
 }
 
 /** A document that arrives with an email, before it is attached to any file. */

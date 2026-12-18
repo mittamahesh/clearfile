@@ -13,6 +13,9 @@ const KIND_NAME: Partial<Record<DocumentKind, string>> = {
   "lender-instructions": "Lender instructions",
   "escrow-instructions": "Escrow instructions",
   "attorney-review-letter": "Attorney review letter",
+  "lien-search-report": "Lien search report",
+  "municipal-search-response": "City or county reply",
+  "assessor-record": "Assessor record",
 };
 
 /** Kinds the assistant can read. Email notes and the placeholders seeded with a file cannot. */
@@ -22,6 +25,9 @@ const READABLE: ReadonlySet<DocumentKind> = new Set([
   "payoff-letter",
   "wire-instructions",
   "hoa-letter",
+  "lien-search-report",
+  "municipal-search-response",
+  "assessor-record",
   "other",
 ]);
 

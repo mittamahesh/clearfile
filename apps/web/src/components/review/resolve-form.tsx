@@ -22,6 +22,31 @@ function inputProps(type: FieldRow["type"]) {
   }
 }
 
+/** A choice field takes one of the answers the document can give. The words are plain; the value is the reader's. */
+function ChoiceOptions({ field }: { field: FieldRow }) {
+  const said = (value: string) =>
+    field.candidates.filter((c) => c.verified && c.value === value).map((c) => `read ${c.read}`);
+  return (
+    <div className="flex flex-col gap-1.5">
+      {field.options.map((option) => {
+        const reads = said(option.value);
+        return (
+          <label
+            key={option.value}
+            className="flex min-h-11 items-center gap-2 rounded-control border border-line-control bg-surface px-3 text-[13px] font-medium has-checked:border-indigo-600 has-checked:bg-indigo-50 md:min-h-9"
+          >
+            <input type="radio" name="value" value={option.value} required />
+            {option.label}
+            {reads.length > 0 ? (
+              <span className="text-xs font-normal text-muted">({reads.join(", ")})</span>
+            ) : null}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * A person's explicit choice. They pick one of the reads' answers or type their own, and say why.
  * The note is required and goes on the audit trail with their name.
@@ -38,6 +63,39 @@ export function ResolveForm({ documentId, field }: { documentId: string; field: 
     ...verified.map((c) => ({ value: c.value, label: c.display, from: `read ${c.read}` })),
   ].filter((choice, at, all) => all.findIndex((other) => other.value === choice.value) === at);
   const id = `resolve-${field.key}`;
+  const note = (
+    <label htmlFor={`${id}-note`} className="flex flex-col gap-1 text-xs font-medium text-muted">
+      Why this value? (required)
+      <input
+        id={`${id}-note`}
+        name="note"
+        required
+        placeholder="For example: confirmed with the agent by phone"
+        className={INPUT}
+      />
+    </label>
+  );
+  const submit = (
+    <div>
+      <SubmitButton variant="primary">Use this value</SubmitButton>
+    </div>
+  );
+
+  if (field.type === "choice" && field.options.length > 0) {
+    return (
+      <ActionForm action={resolveFieldAction} fields={{ documentId, field: field.key }}>
+        <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+          <legend className="mb-1 text-[13px] font-medium">
+            Your choice for {field.label.toLowerCase()}
+          </legend>
+          <ChoiceOptions field={field} />
+          <p className="m-0 -mt-1.5 text-xs text-muted">{field.hint}</p>
+          {note}
+          {submit}
+        </fieldset>
+      </ActionForm>
+    );
+  }
 
   return (
     <ActionForm action={resolveFieldAction} fields={{ documentId, field: field.key }}>
@@ -77,22 +135,8 @@ export function ResolveForm({ documentId, field }: { documentId: string; field: 
           />
         </label>
         <p className="m-0 -mt-1.5 text-xs text-muted">{field.hint}</p>
-        <label
-          htmlFor={`${id}-note`}
-          className="flex flex-col gap-1 text-xs font-medium text-muted"
-        >
-          Why this value? (required)
-          <input
-            id={`${id}-note`}
-            name="note"
-            required
-            placeholder="For example: confirmed with the agent by phone"
-            className={INPUT}
-          />
-        </label>
-        <div>
-          <SubmitButton variant="primary">Use this value</SubmitButton>
-        </div>
+        {note}
+        {submit}
       </fieldset>
     </ActionForm>
   );

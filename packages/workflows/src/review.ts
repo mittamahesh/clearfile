@@ -1,12 +1,17 @@
-import { FIELDS_BY_KIND, type FieldType } from "@clearfile/ai";
+import { FIELDS_BY_KIND, type FieldDef } from "@clearfile/ai";
 import { buildChecklist, can, ok, type Result, refuse, type User } from "@clearfile/core";
 import { checkRoutingNumber, isValidIsoDate, parseMoney } from "@clearfile/rules";
 import { afterReading } from "./process-document";
 import { resolveQueueItem } from "./queue-sync";
 import type { WorkflowContext } from "./state";
 
-function entryProblem(type: FieldType, value: string): string | null {
-  switch (type) {
+function entryProblem(def: FieldDef, value: string): string | null {
+  switch (def.type) {
+    case "choice":
+      // Only one of the answers the document can give: a typo must not become a "choice".
+      return def.choices === undefined || def.choices.some((choice) => choice.value === value)
+        ? null
+        : "Choose one of the listed answers";
     case "money":
       return parseMoney(value).ok ? null : "Enter an amount like 212400.18";
     case "date":
@@ -71,7 +76,7 @@ export function resolveField(
   const def = FIELDS_BY_KIND[reading.aiKind as keyof typeof FIELDS_BY_KIND]?.find(
     (d) => d.key === field,
   );
-  const problem = def === undefined ? null : entryProblem(def.type, value);
+  const problem = def === undefined ? null : entryProblem(def, value);
   if (problem !== null) return refuse(problem);
   const before = read.value.status;
   const at = ctx.deps.now();

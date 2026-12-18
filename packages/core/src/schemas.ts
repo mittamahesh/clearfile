@@ -72,6 +72,9 @@ export const DOCUMENT_KINDS = [
   "lender-instructions",
   "escrow-instructions",
   "attorney-review-letter",
+  "lien-search-report",
+  "municipal-search-response",
+  "assessor-record",
   "other",
 ] as const;
 export const DocumentKindSchema = z.enum(DOCUMENT_KINDS);

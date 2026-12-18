@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { lineViews } from "../../lib/highlight";
 import type { Focus } from "../../lib/workspace/review-model";
 
-export type ReviewPage = { page: number; lines: string[] };
+export type ReviewPage = { page: number; lines: string[]; scan: boolean };
 
 /** The document's own text, page by page, with the quote the picked value came from marked. */
 export function ReviewPages({
@@ -45,6 +45,12 @@ export function ReviewPages({
               Page {page.page} of {pages.length}
               {here ? (guess ? " · probably here" : " · the quote is here") : ""}
             </p>
+            {page.scan ? (
+              <p className="m-0 mb-1.5 text-xs text-review-fg">
+                A scanned page: the AI read this text from a picture and may have made mistakes.
+                Check every value against the original.
+              </p>
+            ) : null}
             {lineViews(page.page, page.lines, here ? (focus?.quote ?? null) : null).map((line) => (
               <p key={line.key} className="m-0 min-h-[1.4em] font-mono text-[12.5px] break-words">
                 {line.parts.map((part) =>

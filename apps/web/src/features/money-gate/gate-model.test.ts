@@ -1,0 +1,289 @@
+import { createDemoRuntime, type DemoRuntime } from "@clearfile/workflows";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { ActingRole } from "../../lib/acting-user";
+import { primeDemo } from "../../lib/demo-prime";
+import {
+  approveAsActor,
+  askForRelease,
+  authoriseRelease,
+  recordCall,
+  verifyInstructions,
+} from "./gate-commands";
+import { buildGateModel, type GateModel } from "./gate-model";
+
+const MAPLE = "file-123-maple";
+let rt: DemoRuntime;
+
+beforeEach(async () => {
+  rt = createDemoRuntime({ env: {} });
+  await primeDemo(rt);
+});
+
+function model(id: string, role: ActingRole = "closer"): GateModel {
+  const result = buildGateModel(rt, id, role);
+  if (!result.ok) throw new Error(result.reason);
+  return result.model;
+}
+
+const states = (m: GateModel) => m.steps.map((s) => s.state);
+
+describe("the held First Bank wire on 123 Maple St", () => {
+  it("is held, with the seven checks and the two accounts named by their last four digits", () => {
+    const m = model(MAPLE);
+    expect(m.status).toMatchObject({ tone: "held", label: "Held" });
+    expect(m.canRelease).toBe(false);
+    expect(m.checks).toHaveLength(7);
+    expect(m.checks.map((c) => `${c.id}:${c.chip}`)).toEqual([
+      "instructions-locked:Held",
+      "instructions-unchanged:Held",
+      "routing-number-valid:Passed",
+      "call-back-verified:Held",
+      "dual-approval:Held",
+      "three-way-reconciliation:Passed",
+      "cd-clock:Passed",
+    ]);
+    expect(m.checks[0]).toMatchObject({
+      tone: "review",
+      nextStep: expect.stringContaining("phone"),
+    });
+    expect(m.checks[2]).toMatchObject({ tone: "clear", nextStep: null });
+    expect(m.instructions.rows).toEqual([
+      {
+        id: "payee",
+        label: "Payee",
+        onFile: "Harbor Mortgage Servicing",
+        requested: "Harbor Mortgage Servicing",
+        differs: false,
+      },
+      {
+        id: "routing",
+        label: "Routing",
+        onFile: "•••••2461",
+        requested: "•••••2461",
+        differs: false,
+      },
+      { id: "account", label: "Account", onFile: "•••9082", requested: "•••4417", differs: true },
+    ]);
+    expect(m.instructions).toMatchObject({
+      pending: true,
+      onFileSource: "Verified by phone, Dec 14, 2026",
+      requestedSource: "Email, Dec 16, 2026",
+    });
+    expect(m.alert?.title).toBe("Harbor Mortgage Servicing sent new wire instructions");
+    expect(m.alert?.body).toContain("confirm the change by phone");
+    expect(m.phones).toEqual([{ name: "Harbor Mortgage Servicing", phone: "555-010-0142" }]);
+    expect(m.payment).toMatchObject({ payee: "Harbor Mortgage Servicing", amount: "$212,438.60" });
+  });
+
+  it("never carries a full account or routing number", () => {
+    const text = JSON.stringify(model(MAPLE));
+    expect(text).not.toMatch(/\d{5,}/);
+    expect(text).not.toContain("135792461");
+  });
+
+  it("walks the steps in order, and the Release button opens only when the gate does", () => {
+    let m = model(MAPLE);
+    expect(states(m)).toEqual(["current", "upcoming", "upcoming", "upcoming", "upcoming"]);
+    expect(m.actor.authorise).toEqual({ enabled: false, reason: "Every check has to pass first." });
+    expect(m.actor.verify.reason).toBe("Record a call to a number on file first.");
+    expect(m.actor.approve.reason).toBe("Nobody has asked for this release yet.");
+
+    recordCall(rt, "closer", MAPLE, "555-010-9999", "");
+    m = model(MAPLE);
+    expect(m.callBack).toEqual({ by: "Cleo Closer", phone: "555-010-9999", counts: false });
+    expect(m.checks[3]).toMatchObject({ status: "fail", chip: "Failed", tone: "held" });
+    expect(states(m)[0]).toBe("current");
+
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    m = model(MAPLE);
+    expect(m.callBack?.counts).toBe(true);
+    expect(m.actor.callBack.reason).toBe("The call is already recorded.");
+    expect(m.actor.verify.enabled).toBe(true);
+
+    verifyInstructions(rt, "closer", MAPLE);
+    m = model(MAPLE);
+    expect(states(m)).toEqual(["done", "done", "current", "upcoming", "upcoming"]);
+    expect(m.alert).toBeNull();
+    expect(m.status).toMatchObject({
+      tone: "review",
+      label: "Needs approvals",
+      detail: "Ready to ask for the release.",
+    });
+    expect(m.actor.verify.reason).toBe("No new instructions are waiting to be verified.");
+    expect(m.actor.request.enabled).toBe(true);
+    expect(model(MAPLE, "manager").actor.request.enabled).toBe(true);
+
+    askForRelease(rt, "processor", MAPLE);
+    m = model(MAPLE, "processor");
+    expect(m.approvals).toEqual({ requestedBy: "Pat Processor", required: 2, approvers: [] });
+    expect(m.actor.request.reason).toBe("A release has already been requested.");
+    expect(m.actor.approve.reason).toBe(
+      "Pat asked for this release, so Pat cannot approve it. Switch to someone else.",
+    );
+    expect(m.status.detail).toBe("0 of 2 approvers have approved");
+
+    approveAsActor(rt, "closer", MAPLE);
+    m = model(MAPLE, "closer");
+    expect(m.actor.approve.reason).toBe("Cleo has already approved.");
+    expect(m.approvals.approvers).toEqual(["Cleo Closer"]);
+    expect(model(MAPLE, "manager").actor.approve.enabled).toBe(true);
+    expect(m.actor.eligibleApprovers).toBe(2);
+
+    approveAsActor(rt, "manager", MAPLE);
+    m = model(MAPLE, "manager");
+    expect(m.canRelease).toBe(true);
+    expect(m.status).toMatchObject({ tone: "clear", label: "Ready to release" });
+    expect(m.actor.approve.reason).toBe("Both approvals are in.");
+    expect(m.actor.authorise).toEqual({ enabled: true, reason: null });
+    expect(model(MAPLE, "processor").actor.authorise.reason).toBe(
+      "A processor cannot authorise a release.",
+    );
+    expect(states(m)).toEqual(["done", "done", "done", "done", "current"]);
+
+    authoriseRelease(rt, "manager", MAPLE);
+    m = model(MAPLE, "manager");
+    expect(m.authorised).toBe(true);
+    expect(m.status).toMatchObject({
+      label: "Release authorised",
+      detail: "Funds are sent by the bank portal.",
+    });
+    expect(m.actor.authorise.reason).toBe("This release is already authorised.");
+    expect(states(m).every((s) => s === "done")).toBe(true);
+  });
+
+  it("says when the preparer is the only one who could authorise, or too few can approve", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "closer", MAPLE);
+    const m = model(MAPLE, "closer");
+    expect(m.actor.eligibleApprovers).toBe(1);
+    expect(m.actor.approve.reason).toContain("cannot approve it");
+  });
+
+  it("cannot let a processor approve a release someone else asked for", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "closer", MAPLE);
+    expect(model(MAPLE, "processor").actor.approve.reason).toBe(
+      "A processor cannot approve a release.",
+    );
+  });
+
+  it("lists the acting people, with the active one marked", () => {
+    const people = model(MAPLE, "manager").actor.people;
+    expect(people.map((p) => [p.role, p.active])).toEqual([
+      ["processor", false],
+      ["closer", false],
+      ["manager", true],
+    ]);
+  });
+
+  it("holds on the first open check when the payee changed without a pending flag", () => {
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (state) state.changePending = false;
+    expect(model(MAPLE).status).toMatchObject({
+      tone: "held",
+      detail: expect.stringContaining("phone"),
+    });
+    expect(model(MAPLE).actor.verify.reason).toBe(
+      "No new instructions are waiting to be verified.",
+    );
+  });
+});
+
+describe("files with no instructions, and ones the gate cannot read", () => {
+  it("waits for instructions on a payoff that has none", () => {
+    const m = model("file-77-elm");
+    expect(m.status).toMatchObject({ tone: "waiting", label: "Waiting for instructions" });
+    expect(m.instructions.rows.map((r) => r.onFile)).toEqual([
+      "None verified",
+      "None verified",
+      "None verified",
+    ]);
+    expect(m.instructions.rows.map((r) => r.requested)).toEqual([
+      "Not received",
+      "Not received",
+      "Not received",
+    ]);
+    expect(m.instructions.rows.every((r) => !r.differs)).toBe(true);
+    expect(m.instructions).toMatchObject({
+      onFileSource: "Nothing verified yet",
+      requestedSource: "Payoff letter",
+      pending: false,
+    });
+    expect(m.payment.amount).toBe("unknown");
+    expect(m.payment.note).toContain("not been confirmed");
+    expect(m.alert).toBeNull();
+  });
+
+  it("names no payee on a file with no payoff lender", () => {
+    expect(model("file-48-oak").payment.payee).toBe("Payee not known");
+  });
+
+  it("names the lender in the alert when a change is pending but the payee is unnamed", () => {
+    const oak = rt.ctx.ledger.instructions["file-48-oak"] ?? {
+      verified: null,
+      requested: null,
+      changePending: false,
+      changedAt: null,
+      callBack: null,
+      releaseApprovalId: null,
+    };
+    rt.ctx.ledger.instructions["file-48-oak"] = { ...oak, changePending: true };
+    expect(model("file-48-oak").alert).toBeNull();
+    const email = Object.values(rt.ctx.ledger.inbox).find((r) => r.classification.wireChange);
+    if (email) rt.ctx.ledger.inbox.extra = { ...email, emailId: "extra", fileId: "file-48-oak" };
+    expect(model("file-48-oak").alert?.title).toBe("The payoff lender sent new wire instructions");
+  });
+
+  it("skips a lender number it does not have, and uses the newest wire email", () => {
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, MAPLE);
+    if (file) {
+      rt.ctx.store.files.put(rt.ctx.tenantId, {
+        ...file,
+        parties: [...file.parties, { role: "lender", name: "No Phone Lender" }],
+      });
+    }
+    const first = Object.values(rt.ctx.ledger.inbox).find((r) => r.classification.wireChange);
+    if (first) {
+      rt.ctx.ledger.inbox.older = {
+        ...first,
+        emailId: "older",
+        receivedAt: "2026-12-01T00:00:00Z",
+      };
+      rt.ctx.ledger.inbox.newer = {
+        ...first,
+        emailId: "newer",
+        receivedAt: "2026-12-18T00:00:00Z",
+      };
+    }
+    const m = model(MAPLE);
+    expect(m.phones).toHaveLength(1);
+    expect(m.instructions.requestedSource).toBe("Email, Dec 18, 2026");
+  });
+
+  it("names someone it does not know as Someone", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "processor", MAPLE);
+    const id = rt.ctx.ledger.instructions[MAPLE]?.releaseApprovalId ?? "";
+    const approval = rt.ctx.store.approvals.get(rt.ctx.tenantId, id);
+    if (approval) {
+      rt.ctx.store.approvals.put(rt.ctx.tenantId, {
+        ...approval,
+        approvals: [{ userId: "ghost", at: "2026-12-17T09:00:00.000Z" }],
+      });
+    }
+    expect(model(MAPLE).approvals.approvers).toEqual(["Someone"]);
+  });
+
+  it("refuses to build a model for a file that does not exist or whose clock cannot be read", () => {
+    expect(buildGateModel(rt, "nope", "closer")).toMatchObject({ ok: false });
+    const facts = rt.ctx.ledger.facts[MAPLE];
+    if (facts) facts.cdReceivedOn = "2101-01-01";
+    expect(buildGateModel(rt, MAPLE, "closer")).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("closing clock"),
+    });
+  });
+});

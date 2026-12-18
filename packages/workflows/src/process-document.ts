@@ -144,7 +144,8 @@ export async function processDocument(
 ): Promise<Result<DocumentReading>> {
   const doc = ctx.store.documents.get(ctx.tenantId, documentId);
   if (doc === undefined) return refuse("Document not found");
-  const aiKind = aiKindOf(doc);
+  // A person chose the kind of an uploaded PDF; its text has no printed label to tell it apart.
+  const aiKind = ctx.ledger.docMeta[documentId]?.upload?.aiKind ?? aiKindOf(doc);
   if (aiKind === null) return refuse("This document type cannot be read by the AI");
   const result = await readDocument(toDocumentInput(doc, aiKind), transport);
   const reading = toReading(ctx, doc, aiKind, result);

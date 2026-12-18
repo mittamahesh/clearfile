@@ -83,4 +83,16 @@ describe("fixtures", () => {
     for (const c of cases) expect(c.reads).toHaveLength(3);
     expect(listEmailEvalCases().length).toBeGreaterThanOrEqual(12);
   });
+
+  it("gives every recorded email classification a real one-line summary", () => {
+    const summaries = listEmailEvalCases()
+      .filter((c) => c.modelAnswer.startsWith("{"))
+      .map((c) => (JSON.parse(c.modelAnswer) as { summary: string }).summary);
+    expect(summaries.length).toBeGreaterThanOrEqual(12);
+    for (const summary of summaries) {
+      expect(summary).not.toMatch(/synthetic|placeholder/i);
+      expect(summary.length).toBeGreaterThan(20);
+      expect(summary).not.toContain("\n");
+    }
+  });
 });

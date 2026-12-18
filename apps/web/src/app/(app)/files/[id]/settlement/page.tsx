@@ -12,6 +12,7 @@ import { notFound } from "next/navigation";
 import { DemoButton } from "../../../../../components/demo-button";
 import { LinkButton } from "../../../../../components/link-button";
 import { PageHeader } from "../../../../../components/page-header";
+import { ScrollToHash } from "../../../../../components/scroll-to-hash";
 import { primeDemo } from "../../../../../lib/demo-prime";
 import { parseDemoState } from "../../../../../lib/demo-state";
 import { getRuntime } from "../../../../../lib/runtime";
@@ -121,6 +122,7 @@ export default async function SettlementPage({ params, searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
+      <ScrollToHash />
       <Header model={model} />
       <Card as="section" aria-label="File stages" padding="lg">
         <ProgressStepper

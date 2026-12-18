@@ -69,6 +69,14 @@ describe("inboxDetail", () => {
     expect(detail?.queueItem).toBeNull();
   });
 
+  it("carries the recorded one-line summary of each email, not a placeholder", () => {
+    expect(inboxDetail(rt.ctx, "email-unrelated-vendor")?.summary).toBe(
+      "A vendor asks whether Maple Title handles commercial closings.",
+    );
+    const all = inboxRows(rt.ctx).map((r) => inboxDetail(rt.ctx, r.emailId)?.summary ?? "");
+    for (const summary of all) expect(summary).not.toMatch(/synthetic/i);
+  });
+
   it("links a held email to its queue item, and records who closed it and why", async () => {
     const other = await playMorning(createDemoRuntime({ env: {} }));
     const open = inboxDetail(other.ctx, "email-phishing-verify");

@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { ACTOR_COOKIE, type ActingRole, parseActingRole } from "../../lib/acting-user";
 import { primeDemo } from "../../lib/demo-prime";
 import { resolveFileId } from "../../lib/file-resolve";
-import { getRuntime, resetRuntime } from "../../lib/runtime";
+import { getRuntime } from "../../lib/runtime";
 import { addCredit } from "./credit-command";
 import {
   approveAsActor,
@@ -87,10 +87,4 @@ export async function switchActorAction(data: FormData): Promise<void> {
     httpOnly: true,
   });
   refresh();
-}
-
-/** Starts the demo workspace over from its seed. */
-export async function resetDemoAction(): Promise<void> {
-  resetRuntime();
-  revalidatePath("/", "layout");
 }

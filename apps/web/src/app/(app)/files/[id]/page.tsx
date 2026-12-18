@@ -9,6 +9,7 @@ import { RequirementsCard } from "../../../../components/files/requirements-card
 import { LinkButton } from "../../../../components/link-button";
 import { PageHeader } from "../../../../components/page-header";
 import { ReviewPanel } from "../../../../components/review/review-panel";
+import { ScrollToHash } from "../../../../components/scroll-to-hash";
 import { resolveFileId } from "../../../../lib/file-resolve";
 import { activityRows, fileSubtitle } from "../../../../lib/file-view";
 import { getWorkspace } from "../../../../lib/runtime";
@@ -49,6 +50,7 @@ export default async function FilePage({ params, searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
+      <ScrollToHash />
       <PageHeader
         title={file.address}
         crumbs={[{ label: "Files", href: "/files" }, { label: file.address }]}

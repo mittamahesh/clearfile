@@ -148,6 +148,49 @@ function cueShown(field: FieldDef, quote: string, place: QuotePlace | undefined)
   return headingLines(place).some((line) => headingCues.some((cue) => cue.test(line)));
 }
 
+/** True if the quote is one or more complete, consecutive lines of the cited page. */
+export function quoteIsWholeLines(quote: string, place: QuotePlace): boolean {
+  const wanted = quoteLines(quote);
+  const onPage = pageLines(place).map(normaliseText);
+  for (let start = 0; wanted.length > 0 && start + wanted.length <= onPage.length; start++) {
+    if (wanted.every((line, offset) => onPage[start + offset] === line)) return true;
+  }
+  return false;
+}
+
+const CELL_BREAK = /\s{2,}|\t|\s*\|\s*/;
+const cellsOf = (line: string): string[] =>
+  line
+    .trim()
+    .split(CELL_BREAK)
+    .map((cell) => cell.trim())
+    .filter((cell) => cell !== "");
+
+/**
+ * The cell of a table row under the column heading that matches `column`. The quote must be
+ * exactly two page lines: the line with the column headings, then the one row, with no second
+ * set of headings between them and the same number of cells in both. Anything less returns null.
+ */
+export function tableCell(column: RegExp, quote: string, place: QuotePlace): string | null {
+  const wanted = quoteLines(quote);
+  const lines = pageLines(place);
+  const normal = lines.map(normaliseText);
+  const [headText, rowText] = wanted;
+  if (wanted.length !== 2 || headText === undefined || rowText === undefined) return null;
+  const head = normal.indexOf(headText);
+  const row = normal.indexOf(rowText);
+  const unique = head === normal.lastIndexOf(headText) && row === normal.lastIndexOf(rowText);
+  if (head < 0 || row <= head || !unique) return null;
+  const headings = cellsOf(lines[head] ?? "");
+  const hits = headings.flatMap((cell, index) => (column.test(cell) ? [index] : []));
+  const cells = cellsOf(lines[row] ?? "");
+  const another = lines
+    .slice(head + 1, row)
+    .some((line) => cellsOf(line).some((c) => column.test(c)));
+  if (hits.length !== 1 || cells.length !== headings.length || another) return null;
+  return cells[hits[0] as number] ?? null;
+}
+
 /** A line that carries a date without a label of its own, like one tier of a pay-by table. */
 function isDateContinuation(line: string): boolean {
   return datesIn(line).length > 0 && !/^[^\d:]*:/.test(line);
@@ -185,8 +228,13 @@ export function quoteSupports(
   place?: QuotePlace,
 ): boolean {
   if (!cueShown(field, quote, place)) return false;
+  if (field.wholeLines && (!place || !quoteIsWholeLines(quote, place))) return false;
   switch (field.type) {
     case "money": {
+      if (field.column) {
+        const cell = place ? tableCell(field.column, quote, place) : null;
+        return cell !== null && canonicalMoney(cell) === value;
+      }
       const amounts = amountsIn(quote);
       return amounts.length === 1 && amounts[0] === value;
     }
@@ -200,7 +248,11 @@ export function quoteSupports(
       return digitRuns(quote).some((run) => run.endsWith(value));
     case "choice": {
       const shown = choicesIn(field.choices ?? [], quote);
-      return shown.length === 1 && shown[0] === value;
+      if (shown.length !== 1 || shown[0] !== value) return false;
+      const blockers = field.choices?.find((c) => c.value === value)?.blockedBy ?? [];
+      if (blockers.length === 0) return true;
+      const pageText = place ? pageLines(place).join("\n") : null;
+      return pageText !== null && !blockers.some((blocker) => blocker.test(pageText));
     }
     case "text":
       return normaliseText(quote).includes(normaliseText(value));

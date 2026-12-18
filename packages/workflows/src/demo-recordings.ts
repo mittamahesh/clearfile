@@ -143,6 +143,9 @@ const FIELDS_BY_FIXTURE_KIND: Record<DocumentFixture["kind"], string[]> = {
   "tax-bill": ["parcel_number", "tax_amount", "due_date"],
   "recording-fees": ["fee_estimate", "fee_final"],
   "purchase-contract": ["buyer_name", "purchase_price", "closing_date"],
+  "lien-search-report": [],
+  "municipal-search-response": [],
+  "assessor-record": [],
 };
 
 function asInput(doc: DocumentFixture): DocumentInput {

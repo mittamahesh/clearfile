@@ -6,8 +6,10 @@ import {
   datesNearCues,
   digitRuns,
   normaliseText,
+  quoteIsWholeLines,
   quoteOnPage,
   quoteSupports,
+  tableCell,
 } from "./quote";
 import type { DocumentInput } from "./types";
 
@@ -311,5 +313,119 @@ describe("datesNearCues", () => {
     expect(
       datesNearCues(dueDate, "due Dec 1, 2026 or Dec 31, 2026", { document: doc, page: 1 }).length,
     ).toBe(2);
+  });
+});
+
+describe("quoteIsWholeLines", () => {
+  const page = (lines: string[]) => ({
+    document: { id: "w", kind: "lien-search-report" as const, pages: [{ page: 1, lines }] },
+    page: 1,
+  });
+  const place = page(["PERMITS", "Expired permits: NONE", "UTILITIES", "PAID"]);
+
+  it("takes whole lines that follow one another, ignoring case and spacing", () => {
+    expect(quoteIsWholeLines("UTILITIES\nPAID", place)).toBe(true);
+    expect(quoteIsWholeLines("utilities  \n  paid", place)).toBe(true);
+    expect(quoteIsWholeLines("Expired permits: NONE", place)).toBe(true);
+  });
+
+  it("rejects part of a line, lines out of order, lines with a gap and an empty quote", () => {
+    expect(quoteIsWholeLines("permits: NONE", place)).toBe(false);
+    expect(quoteIsWholeLines("PAID\nUTILITIES", place)).toBe(false);
+    expect(quoteIsWholeLines("PERMITS\nUTILITIES", place)).toBe(false);
+    expect(quoteIsWholeLines("", place)).toBe(false);
+    expect(quoteIsWholeLines("UTILITIES", { ...place, page: 2 })).toBe(false);
+  });
+});
+
+describe("tableCell", () => {
+  const lines = [
+    "Year   Market Value   Assessed Value   Taxable Value",
+    "2026   $412,000.00   $395,000.00   $380,000.00",
+    "2025   $398,000.00   $380,000.00   $365,000.00",
+    "Year | Market Value | Taxable Value",
+    "2026 | $1.00 | $2.00",
+  ];
+  const place = {
+    document: { id: "t", kind: "assessor-record" as const, pages: [{ page: 1, lines }] },
+    page: 1,
+  };
+  const market = /market/i;
+
+  it("returns the cell under the heading in the one row quoted", () => {
+    expect(tableCell(market, `${lines[0]}\n${lines[1]}`, place)).toBe("$412,000.00");
+    expect(tableCell(/taxable/i, `${lines[0]}\n${lines[2]}`, place)).toBe("$365,000.00");
+    expect(tableCell(/taxable/i, `${lines[3]}\n${lines[4]}`, place)).toBe("$2.00");
+  });
+
+  it("returns nothing for a row alone, three lines, or lines not on the page", () => {
+    expect(tableCell(market, lines[1] as string, place)).toBeNull();
+    expect(tableCell(market, lines.slice(0, 3).join("\n"), place)).toBeNull();
+    expect(tableCell(market, `${lines[0]}\n2026   $9.00   $9.00   $9.00`, place)).toBeNull();
+  });
+
+  it("returns nothing when the row comes before its headings or after a second set of headings", () => {
+    expect(tableCell(market, `${lines[1]}\n${lines[0]}`, place)).toBeNull();
+    expect(tableCell(market, `${lines[0]}\n${lines[4]}`, place)).toBeNull();
+  });
+
+  it("returns nothing when the heading is missing, shown twice, or the cells do not line up", () => {
+    expect(tableCell(/just/i, `${lines[0]}\n${lines[1]}`, place)).toBeNull();
+    expect(tableCell(/value/i, `${lines[0]}\n${lines[1]}`, place)).toBeNull();
+    const odd = {
+      ...place,
+      document: {
+        ...place.document,
+        pages: [{ page: 1, lines: ["A   Market Value", "2026   $1.00   $2.00"] }],
+      },
+    };
+    expect(tableCell(market, "A   Market Value\n2026   $1.00   $2.00", odd)).toBeNull();
+    const twice = {
+      ...place,
+      document: {
+        ...place.document,
+        pages: [{ page: 1, lines: [lines[0] as string, lines[1] as string, lines[1] as string] }],
+      },
+    };
+    expect(tableCell(market, `${lines[0]}\n${lines[1]}`, twice)).toBeNull();
+  });
+});
+
+describe("quoteSupports for a value read from a table", () => {
+  const lines = [
+    "Current tax year: 2026",
+    "Year   Market Value   Taxable Value",
+    "2026   $188,000.00   $150,000.00",
+  ];
+  const place = {
+    document: { id: "t", kind: "assessor-record" as const, pages: [{ page: 1, lines }] },
+    page: 1,
+  };
+  const market = FIELDS_BY_KIND["assessor-record"].find(
+    (f) => f.key === "market_value_current_year",
+  );
+
+  it("needs the value to sit in the column of the field, and the page to be given", () => {
+    const quote = `${lines[1]}\n${lines[2]}`;
+    expect(market && quoteSupports(market, "188000.00", quote, place)).toBe(true);
+    expect(market && quoteSupports(market, "150000.00", quote, place)).toBe(false);
+    expect(market && quoteSupports(market, "188000.00", quote)).toBe(false);
+  });
+});
+
+describe("quoteSupports for a choice that a page can block", () => {
+  const finding = FIELDS_BY_KIND["municipal-search-response"].find((f) => f.key === "finding");
+  const sentence = "Our records show no open code violations or liens for this parcel.";
+  const at = (lines: string[]) => ({
+    document: { id: "b", kind: "municipal-search-response" as const, pages: [{ page: 1, lines }] },
+    page: 1,
+  });
+
+  it("holds a none found when the page has a blocking word, and needs the page to say so", () => {
+    expect(finding && quoteSupports(finding, "none-found", sentence, at([sentence]))).toBe(true);
+    expect(
+      finding && quoteSupports(finding, "none-found", sentence, at([sentence, "Review pending."])),
+    ).toBe(false);
+    expect(finding && quoteSupports(finding, "none-found", sentence)).toBe(false);
   });
 });

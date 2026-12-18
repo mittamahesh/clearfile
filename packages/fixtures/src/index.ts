@@ -3,6 +3,9 @@ import { EMAILS } from "./emails";
 import { EMAIL_EVAL_CASES } from "./eval-emails";
 import { KIND_EVAL_CASES } from "./eval-kinds";
 import { LAYOUT_EVAL_CASES } from "./eval-layouts";
+import { ASSESSOR_EVAL_CASES } from "./eval-liens-assessor";
+import { MUNICIPAL_EVAL_CASES } from "./eval-liens-municipal";
+import { REPORT_EVAL_CASES } from "./eval-liens-report";
 import { OTHER_EVAL_CASES } from "./eval-other";
 import { PAYOFF_EVAL_CASES } from "./eval-payoff";
 import { FILES, TENANT } from "./tenant-and-files";
@@ -77,7 +80,14 @@ export function listEmailsInThread(threadId: string): EmailFixture[] {
 
 /** About 45 synthetic documents with known answers and three hand-written reads each. */
 export function listEvalCases(): EvalCase[] {
-  return [...PAYOFF_EVAL_CASES, ...OTHER_EVAL_CASES, ...LAYOUT_EVAL_CASES];
+  return [
+    ...PAYOFF_EVAL_CASES,
+    ...OTHER_EVAL_CASES,
+    ...LAYOUT_EVAL_CASES,
+    ...REPORT_EVAL_CASES,
+    ...MUNICIPAL_EVAL_CASES,
+    ...ASSESSOR_EVAL_CASES,
+  ];
 }
 
 /** Documents uploaded as one kind that are really another, with a hand-written type check answer. */

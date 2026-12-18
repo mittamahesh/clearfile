@@ -27,7 +27,7 @@ export function InboxList({ rows, selectedId }: { rows: InboxRow[]; selectedId: 
             </span>
             <span className="font-medium">{row.subject}</span>
             <span className="text-[13px] text-muted">
-              {row.from} · {row.address ?? "No file"}
+              {row.from} · {row.fileLabel}
             </span>
             <span className="text-[13px] text-muted">{row.reason}</span>
             {row.warnings.map((warning) => (

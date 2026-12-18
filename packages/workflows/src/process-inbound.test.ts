@@ -67,6 +67,8 @@ describe("processInbound", () => {
     const queued = openQueue(rt.ctx).find((q) => q.id === "queue:inbox:email-ambiguous-payoffs");
     expect(queued?.reason).toContain("Closest:");
     expect(queued?.reason).toContain("Choose the file.");
+    expect(queued?.fileId).toBe("unfiled");
+    expect(rt.ctx.ledger.inbox["email-ambiguous-payoffs"]).toMatchObject({ fileId: null });
   });
 
   it("holds a wire change that matches no file, without touching any file's instructions", async () => {

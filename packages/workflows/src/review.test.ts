@@ -1,3 +1,4 @@
+import { buildChecklist } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
 import { fixtureMail } from "./adapters";
 import { processDocument } from "./process-document";
@@ -5,6 +6,7 @@ import { processInbound } from "./process-inbound";
 import { openQueue } from "./queue-sync";
 import { resolveField, resolveReview } from "./review";
 import { createDemoRuntime } from "./runtime";
+import { buildSettlement } from "./settlement";
 
 async function cedarReady() {
   const rt = createDemoRuntime({ env: {} });
@@ -96,5 +98,98 @@ describe("resolveReview", () => {
     });
     const any = openQueue(rt.ctx)[0]?.id ?? "";
     expect(resolveReview(rt.ctx, rt.users.client, any, "x").ok).toBe(false);
+  });
+});
+
+describe("resolveField on the contract's closing date", () => {
+  const BIRCH = "file-310-birch";
+
+  async function birchRead() {
+    const rt = createDemoRuntime({ env: {} });
+    await processInbound(rt.ctx, fixtureMail("email-birch-contract"), rt.transport);
+    await processDocument(rt.ctx, "doc-contract-birch", rt.transport);
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, BIRCH);
+    if (file === undefined) throw new Error("no file");
+    for (const req of buildChecklist(file)) rt.ctx.store.requirements.put(rt.ctx.tenantId, req);
+    return rt;
+  }
+
+  it("moves the file's closing date, its due dates and the clock, and audits the change", async () => {
+    const rt = await birchRead();
+    const before = rt.ctx.store.files.get(rt.ctx.tenantId, BIRCH)?.closingDate;
+    const done = resolveField(
+      rt.ctx,
+      rt.actAs("processor"),
+      "doc-contract-birch",
+      "closing_date",
+      "2027-01-15",
+    );
+    expect(done.ok).toBe(true);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, BIRCH)?.closingDate).toBe("2027-01-15");
+    const requirements = rt.ctx.store.requirements
+      .list(rt.ctx.tenantId)
+      .filter((r) => r.fileId === BIRCH);
+    expect(requirements.find((r) => r.code === "commitment")?.dueAt).toBe("2026-12-25");
+    expect(requirements.find((r) => r.code === "closing-attendees")?.dueAt).toBe("2027-01-13");
+    const clock = buildSettlement(rt.ctx, BIRCH);
+    expect(clock.ok && clock.value.closingDate).toBe("2027-01-15");
+    const changed = rt.ctx.audit
+      .list(rt.ctx.tenantId)
+      .filter((e) => e.action === "file.closing-date-changed");
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatchObject({ before, after: "2027-01-15", subject: { id: BIRCH } });
+  });
+
+  it("keeps a requirement's status and what satisfied it when only its due date moves", async () => {
+    const rt = await birchRead();
+    const contract = rt.ctx.store.requirements.get(rt.ctx.tenantId, `${BIRCH}:purchase-contract`);
+    if (contract === undefined) throw new Error("no requirement");
+    rt.ctx.store.requirements.put(rt.ctx.tenantId, {
+      ...contract,
+      status: "satisfied",
+      satisfiedByDocumentId: "doc-contract-birch",
+    });
+    resolveField(rt.ctx, rt.actAs("processor"), "doc-contract-birch", "closing_date", "2027-01-15");
+    expect(
+      rt.ctx.store.requirements.get(rt.ctx.tenantId, `${BIRCH}:purchase-contract`),
+    ).toMatchObject({
+      status: "satisfied",
+      satisfiedByDocumentId: "doc-contract-birch",
+      dueAt: "2026-12-16",
+    });
+  });
+
+  it("writes nothing extra when the chosen date is the one already on the file", async () => {
+    const rt = await birchRead();
+    const current = rt.ctx.store.files.get(rt.ctx.tenantId, BIRCH)?.closingDate ?? "";
+    resolveField(rt.ctx, rt.actAs("processor"), "doc-contract-birch", "closing_date", current);
+    expect(
+      rt.ctx.audit.list(rt.ctx.tenantId).some((e) => e.action === "file.closing-date-changed"),
+    ).toBe(false);
+  });
+
+  it("leaves the closing date alone for any other field, and for a reading with no file", async () => {
+    const rt = await birchRead();
+    const before = rt.ctx.store.files.get(rt.ctx.tenantId, BIRCH)?.closingDate;
+    resolveField(
+      rt.ctx,
+      rt.actAs("processor"),
+      "doc-contract-birch",
+      "purchase_price",
+      "415000.00",
+    );
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, BIRCH)?.closingDate).toBe(before);
+    const reading = rt.ctx.ledger.readings["doc-contract-birch"];
+    if (reading) reading.fileId = "ghost";
+    expect(
+      resolveField(
+        rt.ctx,
+        rt.actAs("processor"),
+        "doc-contract-birch",
+        "closing_date",
+        "2027-02-02",
+      ).ok,
+    ).toBe(true);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, BIRCH)?.closingDate).toBe(before);
   });
 });

@@ -1,5 +1,11 @@
 import { dueLabel, formatDayDate } from "./format";
-import type { QueueItem, QueueReason, StatusTone } from "./workspace/types";
+import {
+  type QueueItem,
+  type QueueReason,
+  type StatusTone,
+  UNFILED_ID,
+  UNMATCHED_MAIL,
+} from "./workspace/types";
 
 export type ReasonChip = {
   label: string;
@@ -85,7 +91,10 @@ export function buildQueueRows(
     return {
       id: item.id,
       href: item.href,
-      address: lookup.address(item.fileId) ?? "No file yet",
+      address:
+        item.fileId === UNFILED_ID
+          ? UNMATCHED_MAIL
+          : (lookup.address(item.fileId) ?? "No file yet"),
       reasonLabel: reason.label,
       reasonTone: reason.tone,
       group: reason.group,

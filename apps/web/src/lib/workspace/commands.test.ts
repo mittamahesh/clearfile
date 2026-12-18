@@ -142,6 +142,22 @@ describe("contract intake", () => {
     expect(buildFileDetail(rt.ctx, "file-310-birch")?.requirements.length).toBeGreaterThan(0);
     expect(startFileNow(rt, pat, "file-310-birch").ok).toBe(false);
   });
+
+  it("makes the closing date a person chooses the file's closing date, so the checklist follows it", async () => {
+    const rt = await fresh();
+    const pat = rt.actAs("processor");
+    await readSampleContract(rt, pat);
+    await resolveFieldValue(rt, pat, {
+      documentId: "doc-contract-birch",
+      field: "closing_date",
+      value: "2027-01-15",
+      note: "The second date is the closing",
+    });
+    expect(intakeModel(rt.ctx, "file-310-birch")?.file.closesOn).toBe("2027-01-15");
+    startFileNow(rt, pat, "file-310-birch");
+    const commitment = rt.ctx.store.requirements.get(rt.ctx.tenantId, "file-310-birch:commitment");
+    expect(commitment?.dueAt).toBe("2026-12-25");
+  });
 });
 
 describe("readDocumentNow", () => {

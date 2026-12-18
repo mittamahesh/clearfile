@@ -221,6 +221,19 @@ test.describe("Inbox", () => {
     await expect(detail.getByText("What the assistant decided")).toBeVisible();
     await expect(detail.getByText("does not clearly belong to one file").first()).toBeVisible();
     await expect(detail.getByText("What it cannot do")).toBeVisible();
+    await expect(detail.getByText("Unmatched mail")).toBeVisible();
+  });
+
+  test("labels mail that matched no file 'Unmatched mail' on Inbox and Today, never a guess", async ({
+    page,
+  }) => {
+    await page.goto("/inbox");
+    const list = page.getByRole("list", { name: "Emails" });
+    await expect(list.getByText("Unmatched mail").first()).toBeVisible();
+    await page.goto("/");
+    await expect(
+      page.locator("[data-queue-row]", { hasText: "Unmatched mail" }).first(),
+    ).toBeVisible();
   });
 
   test("sorts a simulated email, then shows it with its outcome and nothing sent", async ({

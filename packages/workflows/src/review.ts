@@ -1,5 +1,5 @@
 import { FIELDS_BY_KIND, type FieldType } from "@clearfile/ai";
-import { can, ok, type Result, refuse, type User } from "@clearfile/core";
+import { buildChecklist, can, ok, type Result, refuse, type User } from "@clearfile/core";
 import { checkRoutingNumber, isValidIsoDate, parseMoney } from "@clearfile/rules";
 import { afterReading } from "./process-document";
 import { resolveQueueItem } from "./queue-sync";
@@ -18,6 +18,33 @@ function entryProblem(type: FieldType, value: string): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * A chosen closing date becomes the file's closing date. The due dates of its requirements are
+ * worked out again from it (status and satisfied-by stay as they were); the three-day clock is
+ * read from the file's closing date, so it follows. The change is written to the audit log.
+ */
+function applyClosingDate(ctx: WorkflowContext, user: User, fileId: string, date: string): void {
+  const file = ctx.store.files.get(ctx.tenantId, fileId);
+  if (file === undefined || file.closingDate === date) return;
+  const moved = { ...file, closingDate: date };
+  ctx.store.files.put(ctx.tenantId, moved);
+  const dueById = new Map(buildChecklist(moved).map((r) => [r.id, r.dueAt]));
+  for (const req of ctx.store.requirements.list(ctx.tenantId)) {
+    const dueAt = dueById.get(req.id);
+    if (req.fileId === fileId && dueAt !== undefined) {
+      ctx.store.requirements.put(ctx.tenantId, { ...req, dueAt });
+    }
+  }
+  ctx.audit.record({
+    tenantId: ctx.tenantId,
+    actorId: user.id,
+    action: "file.closing-date-changed",
+    subject: { type: "file", id: fileId },
+    before: file.closingDate,
+    after: date,
+  });
 }
 
 /**
@@ -61,6 +88,9 @@ export function resolveField(
     before: `${field}: ${before}`,
     after: `${field} = ${value}${note ? ` (${note})` : ""}`,
   });
+  if (reading.aiKind === "purchase-contract" && field === "closing_date") {
+    applyClosingDate(ctx, user, reading.fileId, value);
+  }
   afterReading(ctx, documentId);
   return ok(value);
 }

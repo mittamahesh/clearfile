@@ -1,7 +1,7 @@
 import { getEmail } from "@clearfile/fixtures";
 import type { InboxOutcome, InboxRecord, WorkflowContext } from "@clearfile/workflows";
 import { documentName } from "./documents";
-import type { Labelled } from "./types";
+import { type Labelled, UNMATCHED_MAIL } from "./types";
 
 export const OUTCOME_CHIPS: Record<InboxOutcome, Labelled> = {
   attached: { tone: "clear", label: "Attached" },
@@ -18,6 +18,8 @@ export type InboxRow = {
   chip: Labelled;
   fileId: string | null;
   address: string | null;
+  /** The file's address, or "Unmatched mail" when the email belongs to no file. */
+  fileLabel: string;
   /** The reason, in one sentence. */
   reason: string;
   warnings: string[];
@@ -72,6 +74,7 @@ export function inboxRow(ctx: WorkflowContext, record: InboxRecord): InboxRow {
     chip: OUTCOME_CHIPS[record.outcome],
     fileId: record.fileId,
     address: addressOf(ctx, record.fileId),
+    fileLabel: addressOf(ctx, record.fileId) ?? UNMATCHED_MAIL,
     reason: reasonOf(record),
     warnings: warningsOf(record),
   };

@@ -52,7 +52,16 @@ export function quoteOnPage(quote: string, document: DocumentInput, page: number
   const pageText = normaliseText(cited.lines.join("\n"));
   if (pageText.includes(wanted)) return true;
   const lines = quoteLines(quote);
-  return lines.length > 1 && lines.every((line) => pageText.includes(line));
+  if (lines.length < 2) return false;
+  // Reordered lines must still sit close together: a label and an amount from opposite ends of
+  // a page are not one quote. Allow at most two other page lines between and around them.
+  const onPage = cited.lines.map(normaliseText).filter((line) => line !== "");
+  const span = lines.length + EXTRA_LINES;
+  for (let start = 0; start + 1 <= Math.max(1, onPage.length - span + 1); start++) {
+    const window = onPage.slice(start, start + span).join("\n");
+    if (lines.every((line) => window.includes(line))) return true;
+  }
+  return false;
 }
 
 function pad(n: number): string {
@@ -96,6 +105,8 @@ export function digitRuns(text: string): string[] {
 export type QuotePlace = { document: DocumentInput; page: number };
 
 const CONTEXT_LINES = 3;
+/** Other page lines a reordered multi-line quote may have between its own lines. */
+const EXTRA_LINES = 2;
 const HEADING_LINES = 3;
 
 function pageLines(place: QuotePlace): string[] {

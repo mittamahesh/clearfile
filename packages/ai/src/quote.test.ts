@@ -155,6 +155,27 @@ describe("quoteOnPage with a quote of several lines", () => {
     expect(quoteOnPage("$4,000.00 for the current tax year", columns, 1)).toBe(true);
   });
 
+  it("rejects lines that are on the page but far apart, so a label cannot borrow another amount", () => {
+    const scattered = page([
+      "Total payoff amount",
+      "Lender notes",
+      "Loan type: conventional",
+      "Origination date: 2019",
+      "Property: example",
+      "Unpaid principal balance    $210,500.00",
+    ]);
+    const quote = "Total payoff amount\n$210,500.00";
+    expect(quoteOnPage(quote, scattered, 1)).toBe(false);
+    // The same two lines side by side are fine, in either order.
+    const near = page(["Total payoff amount", "$210,500.00"]);
+    expect(quoteOnPage("$210,500.00\nTotal payoff amount", near, 1)).toBe(true);
+  });
+
+  it("allows a couple of other page lines between reordered lines", () => {
+    const gap = page(["Total payoff amount", "as of the good-through date", "$210,500.00"]);
+    expect(quoteOnPage("$210,500.00\nTotal payoff amount", gap, 1)).toBe(true);
+  });
+
   it("rejects a multi-line quote on a missing page", () => {
     expect(quoteOnPage("a\nb", columns, 5)).toBe(false);
   });

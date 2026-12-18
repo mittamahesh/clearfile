@@ -51,6 +51,28 @@ describe("makeStatusToken and checkStatusToken", () => {
   });
 });
 
+describe("when no secret is configured", () => {
+  const none = {};
+
+  it("still works within one process", () => {
+    const token = makeStatusToken("file-123-maple", "2026-12-22", none);
+    expect(checkStatusToken(token, "2026-12-17", none).ok).toBe(true);
+    expect(checkStatusToken(token, "2026-12-17", { CLEARFILE_LINK_SECRET: "" }).ok).toBe(true);
+  });
+
+  it("does not use any secret that is written in the code", () => {
+    const forged = makeStatusToken("file-123-maple", "2026-12-22", {
+      CLEARFILE_LINK_SECRET: "clearfile-demo-link-secret",
+    });
+    expect(checkStatusToken(forged, "2026-12-17", none).ok).toBe(false);
+  });
+
+  it("does not accept a link made with a configured secret", () => {
+    const token = makeStatusToken("file-123-maple", "2026-12-22", env);
+    expect(checkStatusToken(token, "2026-12-17", none).ok).toBe(false);
+  });
+});
+
 describe("clientUserFor and fileForToken", () => {
   it("makes one read-only client user per file and reuses it", () => {
     const { ctx } = rt();

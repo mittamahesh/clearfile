@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
+/** A second copy of the app with live AI switched on (with a made-up key), for the upload checks. */
+const LIVE_PORT = 3101;
 
 /**
  * End-to-end and accessibility checks. Not part of `pnpm test`.
@@ -28,10 +30,21 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, hasTouch: true },
     },
   ],
-  webServer: {
-    command: `pnpm --filter @clearfile/web exec next start -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `pnpm --filter @clearfile/web exec next start -p ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // Live mode only changes what happens to a PDF. The key is a placeholder that is never used:
+      // the checks on this server upload scans, and a scan never reaches a model.
+      command: `pnpm --filter @clearfile/web exec next start -p ${LIVE_PORT}`,
+      url: `http://localhost:${LIVE_PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: { AI_MODE: "live", AI_PROVIDER: "gemini", GEMINI_API_KEY: "placeholder-not-a-real-key" },
+    },
+  ],
 });

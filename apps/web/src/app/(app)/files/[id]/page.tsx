@@ -1,3 +1,4 @@
+import { can } from "@clearfile/core";
 import { Card, Chip, ProgressStepper } from "@clearfile/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -10,6 +11,7 @@ import { LinkButton } from "../../../../components/link-button";
 import { PageHeader } from "../../../../components/page-header";
 import { ReviewPanel } from "../../../../components/review/review-panel";
 import { ScrollToHash } from "../../../../components/scroll-to-hash";
+import { getActor } from "../../../../lib/actor";
 import { resolveFileId } from "../../../../lib/file-resolve";
 import { activityRows, fileSubtitle } from "../../../../lib/file-view";
 import { getWorkspace } from "../../../../lib/runtime";
@@ -37,7 +39,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function FilePage({ params, searchParams }: Props) {
-  const [param, query, rt] = [(await params).id, await searchParams, await getWorkspace()];
+  const [param, query, rt, actor] = [
+    (await params).id,
+    await searchParams,
+    await getWorkspace(),
+    await getActor(),
+  ];
   // A link may carry the file's id or the address slug the money screens use.
   const id = resolveFileId(rt.ctx, param) ?? param;
   const file = buildFileDetail(rt.ctx, id);
@@ -47,6 +54,7 @@ export default async function FilePage({ params, searchParams }: Props) {
   const docId = reviewDocumentId(rt.ctx, id, requested);
   const review = docId === null ? null : buildReviewModel(rt.ctx, docId);
   const followUps = followUpsFor(rt.ctx, id);
+  const mayUpload = can(actor, "document:upload", { tenantId: rt.ctx.tenantId, fileId: id });
 
   return (
     <div className="flex flex-col gap-6">
@@ -84,7 +92,12 @@ export default async function FilePage({ params, searchParams }: Props) {
           <OpenItemsCard items={openItemsFor(rt.ctx, id)} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          <DocumentsCard fileId={file.id} documents={file.documents} selectedId={docId} />
+          <DocumentsCard
+            fileId={file.id}
+            documents={file.documents}
+            selectedId={docId}
+            upload={mayUpload ? { liveAi: rt.mode === "live" } : null}
+          />
           <FollowUpsCard rows={followUps} />
         </div>
       </div>

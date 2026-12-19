@@ -159,4 +159,27 @@ describe("withWorkspace in a live workspace", () => {
     expect(text).not.toContain("ECONNREFUSED");
     expect(text).not.toContain("synthetic");
   });
+
+  it("hands the plain sentence to whoever said how to answer it, instead of throwing", async () => {
+    testDb.down = true;
+    const result = await withWorkspace(() => ({ ok: true, message: "never" }), {
+      onUnavailable: (message) => ({ ok: false, message }),
+    });
+    expect(result).toEqual({
+      ok: false,
+      message:
+        "The workspace database could not be reached. Nothing was changed. Try again in a moment.",
+    });
+  });
+
+  it("still throws any other error, even when an answer for an unreachable database was given", async () => {
+    await expect(
+      withWorkspace(
+        () => {
+          throw new Error("the AI service fell over");
+        },
+        { onUnavailable: () => "down" },
+      ),
+    ).rejects.toThrow("the AI service fell over");
+  });
 });

@@ -50,10 +50,17 @@ async function run(
   ) => ActionResult | Promise<ActionResult>,
 ): Promise<ActionResult> {
   await requireSession();
+  let unreachable = false;
   const result = await withWorkspace(async (rt) => command(rt, await getActor(rt)), {
     onConflict: (message) => ({ ok: false, message }),
+    onUnavailable: (message) => {
+      unreachable = true;
+      return { ok: false, message };
+    },
   });
-  revalidatePath("/", "layout");
+  // Nothing changed when the database could not be reached, and every screen would only fail to
+  // draw again: leave the form on screen with its words, so they can send it again.
+  if (!unreachable) revalidatePath("/", "layout");
   return result;
 }
 
@@ -65,10 +72,17 @@ async function runStart(
   ) => Promise<StartResult>,
 ): Promise<StartResult> {
   await requireSession();
+  let unreachable = false;
   const result = await withWorkspace(async (rt) => command(rt, await getActor(rt)), {
     onConflict: (message) => ({ ok: false, message }),
+    onUnavailable: (message) => {
+      unreachable = true;
+      return { ok: false, message };
+    },
   });
-  revalidatePath("/", "layout");
+  // Nothing changed when the database could not be reached, and every screen would only fail to
+  // draw again: leave the form on screen with its words, so they can send it again.
+  if (!unreachable) revalidatePath("/", "layout");
   return result;
 }
 
@@ -168,12 +182,19 @@ export async function enterDetailsAction(_: TypedState, data: FormData): Promise
   const fileId = text(data, "fileId");
   await requireSession();
   const typed = typedFromForm((key) => text(data, key));
+  let unreachable = false;
   const result = await withWorkspace<NonNullable<TypedState>>(
     async (rt) =>
       enterDetailsNow(rt, await getActor(rt), typed, fileId === "" ? undefined : fileId),
-    { onConflict: (message) => ({ ok: false, message, problems: {} }) },
+    {
+      onConflict: (message) => ({ ok: false, message, problems: {} }),
+      onUnavailable: (message) => {
+        unreachable = true;
+        return { ok: false, message, problems: {} };
+      },
+    },
   );
-  revalidatePath("/", "layout");
+  if (!unreachable) revalidatePath("/", "layout");
   if (result.ok && fileId === "" && result.fileId !== undefined) {
     redirect(`/files/new?file=${result.fileId}`);
   }

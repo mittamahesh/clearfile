@@ -1,6 +1,6 @@
 import { WorkspaceConflictError } from "@clearfile/db";
 import type { DemoRuntime } from "@clearfile/workflows";
-import { isLiveMode } from "./live-mode";
+import { isLiveMode, LiveUnavailableError } from "./live-mode";
 import { openLive } from "./live-workspace";
 import { getWorkspace } from "./runtime";
 
@@ -16,6 +16,11 @@ export interface WithWorkspaceOptions<T> {
    * an AI read or a drafted message must never ask for it.
    */
   retries?: number;
+  /**
+   * Turns "the saved office cannot be reached" into the answer the person sees (one of the app's
+   * own fixed sentences). Nothing was changed. Without it the error is thrown.
+   */
+  onUnavailable?: (message: string) => T;
 }
 
 /**
@@ -34,17 +39,24 @@ export async function withWorkspace<T>(
   options: WithWorkspaceOptions<T> = {},
 ): Promise<T> {
   if (!isLiveMode()) return fn(await getWorkspace());
-  for (let attempt = 0; ; attempt += 1) {
-    const opened = await openLive();
-    const result = await fn(opened.rt);
-    try {
-      await opened.commit();
-      return result;
-    } catch (error) {
-      if (!(error instanceof WorkspaceConflictError)) throw error;
-      if (attempt < (options.retries ?? 0)) continue;
-      if (options.onConflict === undefined) throw error;
-      return options.onConflict(error.message);
+  try {
+    for (let attempt = 0; ; attempt += 1) {
+      const opened = await openLive();
+      const result = await fn(opened.rt);
+      try {
+        await opened.commit();
+        return result;
+      } catch (error) {
+        if (!(error instanceof WorkspaceConflictError)) throw error;
+        if (attempt < (options.retries ?? 0)) continue;
+        if (options.onConflict === undefined) throw error;
+        return options.onConflict(error.message);
+      }
     }
+  } catch (error) {
+    if (error instanceof LiveUnavailableError && options.onUnavailable !== undefined) {
+      return options.onUnavailable(error.message);
+    }
+    throw error;
   }
 }

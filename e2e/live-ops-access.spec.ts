@@ -121,11 +121,22 @@ test.describe("sessions that should not work", () => {
     const tryCookie = async (value: string): Promise<boolean> => {
       await context.clearCookies();
       await context.addCookies([{ name: SESSION, value, url: stack.url }]);
-      await page.goto(`${stack.url}/settings`);
-      return !/\/login/.test(page.url());
+      // Asked without following redirects, so what the gate said is what is measured (a browser
+      // navigation can be aborted by the redirect it is given).
+      const answer = await context.request.get(`${stack.url}/settings`, {
+        maxRedirects: 0,
+        headers: { accept: "text/html,application/xhtml+xml" },
+      });
+      if (answer.status() === 200) return true;
+      expect(answer.status()).toBe(307);
+      expect(answer.headers().location).toContain("/login");
+      return false;
     };
     // The control: if this one is refused, the others prove nothing.
     expect(await tryCookie(cookieFor(now - 1000, now + HOUR))).toBe(true);
+    // And a browser really does get the page with it.
+    await page.goto(`${stack.url}/settings`);
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
     // Idle too long (expired a second ago).
     expect(await tryCookie(cookieFor(now - HOUR, now - 1000))).toBe(false);
     // Older than the longest a session may last (12 hours), even though it says it is still live.

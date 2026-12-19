@@ -1,0 +1,50 @@
+# Caddy in front of the Clearfile app. Guide: docs/deploy-oracle.md.
+#
+# {$SITE_ADDRESS} is a host name only (no scheme, no port), for example 203-0-113-10.sslip.io.
+# Caddy gets and renews a free Let's Encrypt certificate for it by itself, answers http:// with a
+# redirect to https://, and speaks HTTP/2 and HTTP/3.
+{
+	# Nobody needs the admin API here, so it is not served.
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# The app already sets X-Frame-Options, X-Content-Type-Options and Referrer-Policy (see
+	# apps/web/src/lib/auth/gate.ts), so they are NOT repeated here. HSTS is the one Caddy adds.
+	header Strict-Transport-Security "max-age=31536000"
+
+	# A PDF travels inside the form post. The app accepts 25 MB and lets the post reach 30 MiB
+	# (apps/web/next.config.ts), so Caddy refuses anything bigger before it reaches the app.
+	request_body {
+		max_size 30MiB
+	}
+
+	# No trusted_proxies here: Caddy is the only proxy, and it does not trust what the client sent
+	# in X-Forwarded-For. It replaces the header with the address it saw, so the app, started with
+	# TRUST_PROXY=1, reads the last (here: the only) entry.
+	reverse_proxy app:3000
+
+	# One JSON line per request on stdout (read it with: sudo docker compose logs caddy).
+	# What is NOT written: query strings, cookies, the Authorization header, and the token in a
+	# client's /status/<token> link. A status link is a secret, so its path is replaced.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				# One filter per field: drop the query string, and hide the token of a status link.
+				request>uri multi_regexp {
+					regexp ^/status/.*$ /status/<redacted>
+					regexp \?.*$ ""
+				}
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>Referer delete
+				resp_headers>Set-Cookie delete
+				resp_headers>Location delete
+			}
+		}
+	}
+}

@@ -77,7 +77,7 @@ test.describe("signing in", () => {
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(WRONG);
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByLabel("Email")).toHaveValue(emailOf("processor"));
-    await expect(page.getByLabel("Password")).toHaveValue("");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
     expect((await page.context().cookies()).some((c) => c.name === SESSION)).toBe(false);
   });
 
@@ -149,6 +149,108 @@ test.describe("signing in", () => {
     expect(response.headers()["cache-control"]).toBe("no-store");
     expect(response.headers()["x-frame-options"]).toBe("DENY");
     expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+  });
+});
+
+test.describe("the sign-in page layout", () => {
+  const PROMISES = [
+    "Every value comes with its quote and page.",
+    "A person approves every wire.",
+    "Unknown is never shown as zero.",
+  ];
+
+  test.describe("on a wide screen", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test("shows the brand panel with its headline and three promises beside the form", async ({
+      page,
+    }) => {
+      await page.goto("/login");
+      const main = page.getByRole("main");
+      await expect(main.getByText("Every file, cleared.")).toBeVisible();
+      for (const promise of PROMISES) await expect(main.getByText(promise)).toBeVisible();
+      await expect(main.getByRole("listitem")).toHaveCount(PROMISES.length);
+      const form = await page.getByRole("button", { name: "Sign in" }).boundingBox();
+      const headline = await main.getByText("Every file, cleared.").boundingBox();
+      expect(headline?.x).toBeLessThan(form?.x ?? 0);
+      expect(headline?.y).toBeLessThan(900);
+      await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
+        900,
+      );
+    });
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test("has no sideways scroll, shows the name and headline, and keeps the form in view", async ({
+      page,
+    }) => {
+      await page.goto("/login");
+      const width = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth,
+        window: window.innerWidth,
+      }));
+      expect(width.page).toBeLessThanOrEqual(width.window);
+      const main = page.getByRole("main");
+      await expect(main.getByText("Clearfile", { exact: true })).toBeVisible();
+      await expect(main.getByText("Every file, cleared.")).toBeVisible();
+      for (const promise of PROMISES) await expect(main.getByText(promise)).toBeHidden();
+      await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+      await expect(page.getByLabel("Email")).toBeVisible();
+      await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeInViewport();
+    });
+
+    test("gives the Show button a touch target of at least 44 pixels", async ({ page }) => {
+      await page.goto("/login");
+      const box = await page.getByRole("button", { name: "Show password" }).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+    });
+  });
+});
+
+test.describe("the Show / Hide password button", () => {
+  test("switches the field between hidden and shown, and the page text never holds the password", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+    const field = page.getByLabel("Password", { exact: true });
+    await field.fill(AUTH_PASSWORD);
+    await expect(field).toHaveAttribute("type", "password");
+    await expect(field).toHaveAttribute("autocomplete", "current-password");
+
+    const show = page.getByRole("button", { name: "Show password" });
+    await expect(show).toHaveAttribute("aria-controls", (await field.getAttribute("id")) ?? "");
+    await expect(show).not.toHaveAttribute("aria-pressed", /.*/);
+    await show.click();
+    await expect(field).toHaveAttribute("type", "text");
+    await expect(field).toHaveValue(AUTH_PASSWORD);
+    await expect(page.getByRole("button", { name: "Show password" })).toHaveCount(0);
+    const hide = page.getByRole("button", { name: "Hide password" });
+    await expect(hide).toBeFocused();
+    expect(await page.locator("body").innerText()).not.toContain(AUTH_PASSWORD);
+    expect(await page.content()).not.toContain(AUTH_PASSWORD);
+
+    await hide.click();
+    await expect(field).toHaveAttribute("type", "password");
+    await expect(page.getByRole("button", { name: "Show password" })).toBeVisible();
+  });
+
+  test("works from the keyboard and still signs in", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(emailOf("closer"));
+    await page.getByLabel("Password", { exact: true }).fill(AUTH_PASSWORD);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Show password" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Good morning, Cleo");
   });
 });
 
@@ -255,6 +357,16 @@ test.describe("accessibility", () => {
     ).toEqual([]);
   });
 
+  test("the sign-in page has none in the dark theme either", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(
+      results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`),
+    ).toEqual([]);
+  });
+
   test("the sign-in page with an error has none either", async ({ page }) => {
     await page.goto("/login");
     await fillLogin(page, emailOf("processor"), "not the password at all");
@@ -270,7 +382,7 @@ test.describe("accessibility", () => {
     await page.getByLabel("Email").focus();
     await page.keyboard.type(emailOf("closer"));
     await page.keyboard.press("Tab");
-    await expect(page.getByLabel("Password")).toBeFocused();
+    await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
     await page.keyboard.type(AUTH_PASSWORD);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Good morning, Cleo");

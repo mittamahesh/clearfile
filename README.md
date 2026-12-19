@@ -14,7 +14,7 @@ pnpm --filter @clearfile/web build
 pnpm --filter @clearfile/web start
 ```
 
-Open http://localhost:3000. The demo runs on recorded AI answers, so it needs no API key. Use **Act as** at the bottom of the sidebar to switch between Processor, Closer and Manager, and **Settings > Start the demo over** to reset it.
+Open http://localhost:3000. The demo runs on recorded AI answers, so it needs no API key. Use **Act as** at the bottom of the sidebar to switch between Processor, Closer and Manager (it is there when sign-in is off, which is the default), and **Settings > Start the demo over** to reset it.
 
 ### A five-minute tour
 
@@ -60,6 +60,34 @@ The built-in model names, `claude-sonnet-5-5` and `claude-fable-5-2` (dashes), a
 In live mode a person can upload a PDF on a file. The text of the PDF goes to the outside AI service, and for a scanned page (a page with no text) a picture of the page goes too. Use synthetic documents only until the plan terms in `docs/decisions/0006-gemini-transport.md` are checked.
 
 See `.env.example`, `docs/decisions/0004-ai-gateway.md`, `docs/decisions/0006-gemini-transport.md` and `docs/decisions/0009-scans-in-the-web-upload.md`.
+
+## Sign-in
+
+By default (`AUTH_MODE` unset, or `off`) there is no sign-in: anyone who opens the app picks a role with **Act as**. That is for your own machine and for the tests. To put the app on the internet, turn sign-in on:
+
+```bash
+AUTH_MODE=password
+SESSION_SECRET=...        # at least 32 characters. Make one with: openssl rand -base64 48
+CLEARFILE_USERS='[...]'   # the people who may sign in (below)
+TRUST_PROXY=1             # only when one proxy sits in front of the app (a host's load balancer)
+AI_UPLOADS_PER_USER_PER_DAY=20   # live AI spend caps, per UTC day (these are the defaults)
+AI_UPLOADS_PER_DAY=100
+```
+
+Make one entry per person with the command below. It asks for an email, a name, a role (`processor`, `closer` or `manager`) and a password, which it does not show and never takes from an argument or the environment. It prints one JSON entry and writes nothing. Put the entries in a JSON array and set that as `CLEARFILE_USERS`.
+
+```bash
+pnpm --filter @clearfile/web users:hash
+```
+
+- **It fails closed.** With `AUTH_MODE=password` and no `SESSION_SECRET` of 32 characters or more, or no valid user, every page answers `503 Sign-in is not set up.` An `AUTH_MODE` it does not know does the same. It never falls back to the open demo. The Docker image sets `AUTH_MODE=password`.
+- **Who may sign in** is read from `CLEARFILE_USERS` on every request. Remove a person (or change their role) and it applies at once. Change `SESSION_SECRET` to sign everyone out. There is no signup, no password reset and no database of users: an operator edits the environment.
+- **Open without signing in:** `/login`, `/api/health` and the clients' signed `/status/...` links. Everything else needs a session.
+- **Sessions** last 12 hours at most and end after 2 hours of no activity. Five wrong tries for one email (or one address, when `TRUST_PROXY` is set) block it for 15 minutes.
+- **Act as** is hidden while sign-in is on, and its cookie is ignored.
+- **Live AI spend:** a person may start `AI_UPLOADS_PER_USER_PER_DAY` AI reads of uploads a day, and everyone together `AI_UPLOADS_PER_DAY`. In the open demo only the second limit applies.
+
+What it does not do (no second factor, counters and throttle reset on restart, one company only) is in `docs/decisions/0011-sign-in.md`.
 
 ## Run in a container
 

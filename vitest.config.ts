@@ -19,6 +19,8 @@ export default defineConfig({
           branches: 100,
           statements: 100,
         },
+        // Sign-in, sessions, throttling and the daily AI limit are security code.
+        "apps/web/src/lib/auth/**": { lines: 100, functions: 100, branches: 100, statements: 100 },
         "packages/docs/src/**": { lines: 100, functions: 100, branches: 100, statements: 100 },
         "packages/core/src/money-gate/**": {
           lines: 100,

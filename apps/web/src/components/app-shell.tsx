@@ -11,6 +11,7 @@ import type { StaffRole } from "../lib/workspace/act-as";
 import { ActAsSwitcher } from "./act-as";
 import { CommandPalette } from "./command-palette";
 import { LinkButton } from "./link-button";
+import { SignedInPanel } from "./sign-out";
 import { ToastProvider } from "./toast";
 
 export type ShellProps = {
@@ -18,6 +19,8 @@ export type ShellProps = {
   tenant: string;
   /** The person this browser is acting as. */
   actor: { name: string; role: StaffRole; label: string };
+  /** True when sign-in is on: the Act as switcher gives way to the person's name and Sign out. */
+  signedIn: boolean;
   counts: NavCounts;
   fileCommands: Command[];
 };
@@ -38,7 +41,7 @@ function SearchTrigger({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Sidebar on wide screens, tab bar on phones, and the search palette everywhere. */
-export function AppShell({ children, tenant, actor, counts, fileCommands }: ShellProps) {
+export function AppShell({ children, tenant, actor, signedIn, counts, fileCommands }: ShellProps) {
   const pathname = usePathname();
   const activeId = activeNavId(pathname);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -77,13 +80,21 @@ export function AppShell({ children, tenant, actor, counts, fileCommands }: Shel
               Link={Link}
             />
           </div>
-          <ActAsSwitcher
-            role={actor.role}
-            className="border-r border-line bg-surface px-3.5 pt-1 pb-5"
-          />
+          {signedIn ? (
+            <SignedInPanel
+              name={actor.name}
+              label={actor.label}
+              className="border-r border-line bg-surface px-3.5 pt-1 pb-5"
+            />
+          ) : (
+            <ActAsSwitcher
+              role={actor.role}
+              className="border-r border-line bg-surface px-3.5 pt-1 pb-5"
+            />
+          )}
         </aside>
         <div className="flex min-w-0 flex-col">
-          <MobileHeader onSearch={() => setPaletteOpen(true)} actor={actor} />
+          <MobileHeader onSearch={() => setPaletteOpen(true)} actor={actor} signedIn={signedIn} />
           <div className="hidden items-center gap-4 px-8 pt-6 md:flex">
             <SearchTrigger onOpen={() => setPaletteOpen(true)} />
             <div className="flex-1" />
@@ -113,7 +124,15 @@ export function AppShell({ children, tenant, actor, counts, fileCommands }: Shel
   );
 }
 
-function MobileHeader({ onSearch, actor }: { onSearch: () => void; actor: ShellProps["actor"] }) {
+function MobileHeader({
+  onSearch,
+  actor,
+  signedIn,
+}: {
+  onSearch: () => void;
+  actor: ShellProps["actor"];
+  signedIn: boolean;
+}) {
   return (
     <header className="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5 md:hidden">
       <span
@@ -128,16 +147,26 @@ function MobileHeader({ onSearch, actor }: { onSearch: () => void; actor: ShellP
       </Button>
       <details className="relative">
         <summary
-          aria-label={`Acting as ${actor.name}, ${actor.label}. Change who you act as`}
+          aria-label={
+            signedIn
+              ? `Signed in as ${actor.name}, ${actor.label}. Sign out`
+              : `Acting as ${actor.name}, ${actor.label}. Change who you act as`
+          }
           className="flex size-11 cursor-pointer list-none items-center justify-center rounded-control border border-line-control bg-surface text-[13px] font-medium"
         >
           {actor.label.slice(0, 1)}
         </summary>
         <div className="absolute right-0 z-40 mt-2 w-64 rounded-card border border-line bg-surface p-3 shadow-lg">
-          <p className="m-0 mb-2 text-xs text-muted">
-            You are {actor.name}. Pick a role to see what it can and cannot do.
-          </p>
-          <ActAsSwitcher role={actor.role} />
+          {signedIn ? (
+            <SignedInPanel name={actor.name} label={actor.label} />
+          ) : (
+            <>
+              <p className="m-0 mb-2 text-xs text-muted">
+                You are {actor.name}. Pick a role to see what it can and cannot do.
+              </p>
+              <ActAsSwitcher role={actor.role} />
+            </>
+          )}
         </div>
       </details>
       <LinkButton href="/files/new" size="icon" aria-label="New file">

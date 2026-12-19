@@ -1,8 +1,26 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
+import { hashPassword } from "../apps/web/src/lib/auth/password.ts";
+import { AUTH_PASSWORD, AUTH_PEOPLE, AUTH_PORT } from "./auth-fixtures";
 
 const PORT = 3100;
 /** A second copy of the app with live AI switched on (with a made-up key), for the upload checks. */
 const LIVE_PORT = 3101;
+
+/**
+ * A third copy of the app with sign-in on, for e2e/auth.spec.ts. Everything it needs is made up
+ * here, when the config is read: a random session secret, and three people (a processor, a closer
+ * and a manager) who share one throwaway password that is only in e2e/auth-fixtures.ts. The hash
+ * is made by the app's own helper. AI stays in recorded mode, so nothing leaves the machine.
+ */
+const authUsers = JSON.stringify(
+  await Promise.all(
+    AUTH_PEOPLE.map(async (person) => ({
+      ...person,
+      hash: await hashPassword(AUTH_PASSWORD, { N: 16384, r: 8, p: 1 }),
+    })),
+  ),
+);
 
 /**
  * End-to-end and accessibility checks. Not part of `pnpm test`.
@@ -50,6 +68,17 @@ export default defineConfig({
         AI_PROVIDER: "gemini",
         GEMINI_API_KEY: "placeholder-not-a-real-key",
         GEMINI_BASE_URL: "http://127.0.0.1:9",
+      },
+    },
+    {
+      command: `pnpm --filter @clearfile/web exec next start -p ${AUTH_PORT}`,
+      url: `http://localhost:${AUTH_PORT}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: {
+        AUTH_MODE: "password",
+        SESSION_SECRET: randomBytes(48).toString("base64"),
+        CLEARFILE_USERS: authUsers,
       },
     },
   ],

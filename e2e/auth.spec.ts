@@ -1,0 +1,266 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { AUTH_PASSWORD, AUTH_URL, emailOf, fillLogin, signIn } from "./auth-fixtures";
+import { clientLink } from "./helpers";
+
+// A third copy of the app with sign-in on (port 3102, see playwright.config.ts). Everything here
+// is made up: three people who share one throwaway password. Nothing leaves the machine.
+
+test.use({ baseURL: AUTH_URL });
+
+const SESSION = "clearfile-session";
+const ACTING_AS = "clearfile-acting-as";
+const WRONG = "That email and password did not match.";
+const MAPLE = "/files/file-123-maple";
+
+test.describe("the gate", () => {
+  test("sends a visitor who is not signed in to /login, remembering the page", async ({ page }) => {
+    await page.goto(MAPLE);
+    await expect(page).toHaveURL(/\/login\?next=%2Ffiles%2Ffile-123-maple$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+    await expect(page.getByText("123 Maple St")).toHaveCount(0);
+    await fillLogin(page, emailOf("closer"), AUTH_PASSWORD);
+    await expect(page).toHaveURL(/\/files\/file-123-maple$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("123 Maple St");
+  });
+
+  test("gives a plain 401 to an action post or an API call with no session", async ({
+    request,
+  }) => {
+    const action = await request.post(MAPLE, {
+      headers: { "next-action": "00", accept: "text/x-component" },
+    });
+    expect(action.status()).toBe(401);
+    const api = await request.get("/files", { headers: { accept: "application/json" } });
+    expect(api.status()).toBe(401);
+    expect(await api.text()).not.toContain("Maple");
+  });
+
+  test("is not fooled by a path with a dot in it", async ({ request }) => {
+    const response = await request.get("/files/file-123-maple.png", {
+      maxRedirects: 0,
+      headers: { accept: "text/html" },
+    });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toContain("/login");
+  });
+
+  test("ignores a forged Act as cookie when nobody is signed in", async ({ page, context }) => {
+    await context.addCookies([{ name: ACTING_AS, value: "manager", url: AUTH_URL }]);
+    await page.goto("/money");
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("keeps /api/health open to anyone", async ({ request }) => {
+    expect((await request.get("/api/health")).status()).toBe(200);
+  });
+});
+
+test.describe("signing in", () => {
+  test("shows one generic message for a wrong password, and keeps the email", async ({ page }) => {
+    await page.goto("/login");
+    await fillLogin(page, emailOf("processor"), "not the password at all");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(WRONG);
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByLabel("Email")).toHaveValue(emailOf("processor"));
+    await expect(page.getByLabel("Password")).toHaveValue("");
+    expect((await page.context().cookies()).some((c) => c.name === SESSION)).toBe(false);
+  });
+
+  test("says exactly the same for an email that does not exist", async ({ page }) => {
+    await page.goto("/login");
+    await fillLogin(page, "nobody@example.test", AUTH_PASSWORD);
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(WRONG);
+  });
+
+  test("lands on Today with the person's name and role", async ({ page }) => {
+    await signIn(page, "processor");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Good morning, Pat");
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Signed in as Pat Example" })).toBeVisible();
+    const panel = page.getByRole("region", { name: "Your sign-in" });
+    await expect(panel).toContainText("Pat Example");
+    await expect(panel).toContainText("Processor");
+    await expect(page.getByRole("button", { name: "Closer", exact: true })).toHaveCount(0);
+    await expect(page.getByText("Act as", { exact: true })).toHaveCount(0);
+  });
+
+  test("sets a HttpOnly, SameSite=Lax session cookie, Secure because the server runs in production", async ({
+    page,
+  }) => {
+    await signIn(page, "closer");
+    const cookie = (await page.context().cookies()).find((c) => c.name === SESSION);
+    expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/", secure: true });
+    expect(cookie?.value.split(".")).toHaveLength(2);
+  });
+
+  test("never sends a person to another site after signing in", async ({ page }) => {
+    for (const next of ["https://evil.example/", "//evil.example", "/\\evil.example"]) {
+      await page.goto(`/login?next=${encodeURIComponent(next)}`);
+      await fillLogin(page, emailOf("closer"), AUTH_PASSWORD);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(new URL(page.url()).origin).toBe(AUTH_URL);
+      await page.context().clearCookies();
+    }
+  });
+
+  test("blocks an email after five wrong tries, even one that does not exist", async ({ page }) => {
+    const email = `locked-${Date.now()}@example.test`;
+    await page.goto("/login");
+    for (let i = 0; i < 5; i += 1) {
+      // Wait for each try to finish, or the form is reset under the next one.
+      const answered = page.waitForResponse((reply) => reply.request().method() === "POST");
+      await fillLogin(page, email, `wrong password ${i}`);
+      await answered;
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+      await expect(page.getByRole("main").getByRole("alert")).toHaveText(WRONG);
+    }
+    await fillLogin(page, email, "wrong password again");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      "Too many attempts. Try again in a few minutes.",
+    );
+  });
+
+  test("the sign-in page sends no caches, and cannot be framed", async ({ request }) => {
+    const response = await request.get("/login");
+    expect(response.headers()["cache-control"]).toBe("no-store");
+    expect(response.headers()["x-frame-options"]).toBe("DENY");
+    expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+  });
+});
+
+test.describe("what a signed-in person can do", () => {
+  test("a processor is still refused a closer-only action by the real rule", async ({ page }) => {
+    await signIn(page, "processor", MAPLE);
+    await page.getByRole("button", { name: "Verify audit chain" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /cannot check the audit trail/ }),
+    ).toBeVisible();
+  });
+
+  test("a closer can do it", async ({ page }) => {
+    await signIn(page, "closer", MAPLE);
+    await page.getByRole("button", { name: "Verify audit chain" }).click();
+    await expect(page.getByText(/The audit chain is intact/)).toBeVisible();
+  });
+
+  test("a forged Act as cookie has no effect on a signed-in processor", async ({
+    page,
+    context,
+  }) => {
+    await signIn(page, "processor", MAPLE);
+    await context.addCookies([{ name: ACTING_AS, value: "manager", url: AUTH_URL }]);
+    await page.reload();
+    await page.getByRole("button", { name: "Verify audit chain" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /cannot check the audit trail/ }),
+    ).toBeVisible();
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Signed in as Pat Example" })).toBeVisible();
+  });
+
+  test("a person who changes the cookie of the session to claim a role is signed out", async ({
+    page,
+    context,
+  }) => {
+    await signIn(page, "processor");
+    const forged = Buffer.from(
+      JSON.stringify({
+        email: emailOf("processor"),
+        role: "manager",
+        name: "Pat Example",
+        issuedAt: Date.now(),
+        expiresAt: Date.now() + 3_600_000,
+      }),
+    ).toString("base64url");
+    await context.addCookies([{ name: SESSION, value: `${forged}.AAAA`, url: AUTH_URL }]);
+    await page.goto("/settings");
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("the money screen has no switcher, and shows the signed-in role's abilities", async ({
+    page,
+  }) => {
+    await signIn(page, "processor", "/money");
+    await expect(page.getByRole("heading", { name: /Acting as/ })).toHaveCount(0);
+    await expect(page.getByRole("form", { name: "Choose who you are acting as" })).toHaveCount(0);
+  });
+});
+
+test.describe("the client status link", () => {
+  test("opens with no session at all", async ({ page, browser }) => {
+    await signIn(page, "closer");
+    const link = await clientLink(page, "file-123-maple");
+    const stranger = await browser.newContext({ baseURL: AUTH_URL });
+    const visitor = await stranger.newPage();
+    await visitor.goto(link);
+    await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("123 Maple St");
+    await expect(visitor).toHaveURL(/\/status\//);
+    await stranger.close();
+  });
+});
+
+test.describe("signing out", () => {
+  test("returns to /login, and Back does not show the page again", async ({ page }) => {
+    await signIn(page, "closer");
+    await page.goto(MAPLE);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("123 Maple St");
+    await page.goto("/settings");
+    await page
+      .getByRole("region", { name: "Your sign-in" })
+      .getByRole("button", { name: "Sign out" })
+      .click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect((await page.context().cookies()).some((c) => c.name === SESSION)).toBe(false);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByText("123 Maple St")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+    await page.goto(MAPLE);
+    await expect(page).toHaveURL(/\/login/);
+  });
+});
+
+test.describe("accessibility", () => {
+  const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+  test("the sign-in page has no automatically detectable violations", async ({ page }) => {
+    await page.goto("/login");
+    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(
+      results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`),
+    ).toEqual([]);
+  });
+
+  test("the sign-in page with an error has none either", async ({ page }) => {
+    await page.goto("/login");
+    await fillLogin(page, emailOf("processor"), "not the password at all");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(WRONG);
+    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(
+      results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`),
+    ).toEqual([]);
+  });
+
+  test("the form works from the keyboard alone", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").focus();
+    await page.keyboard.type(emailOf("closer"));
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Password")).toBeFocused();
+    await page.keyboard.type(AUTH_PASSWORD);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Good morning, Cleo");
+  });
+
+  test("the signed-in settings page has no violations", async ({ page }) => {
+    await signIn(page, "manager", "/settings");
+    // The title streams in after the page body. Audit the finished page, not a half-loaded one.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+    await expect(page).toHaveTitle(/Settings/);
+    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(
+      results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`),
+    ).toEqual([]);
+  });
+});

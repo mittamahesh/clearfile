@@ -1,4 +1,5 @@
 import { Card } from "@clearfile/ui";
+import { actAsAvailable } from "../../../lib/auth/current";
 import { switchActorAction } from "../actions";
 import type { ActorModel } from "../gate-actor";
 
@@ -7,6 +8,8 @@ import type { ActorModel } from "../gate-actor";
  * play the processor, the closer and the manager and see what each is allowed to do.
  */
 export function ActorSwitch({ actor }: { actor: ActorModel }) {
+  // With sign-in on, who you are comes from your sign-in and cannot be switched here.
+  if (!actAsAvailable()) return null;
   return (
     <Card as="section" aria-labelledby="acting-as" padding="md">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

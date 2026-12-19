@@ -1,0 +1,219 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ACTOR_COOKIE } from "./lib/acting-user";
+import { SESSION_COOKIE, signSession, startSession } from "./lib/auth/session";
+import { parseUsers } from "./lib/auth/users";
+import { passwordEnv, TEST_SECRET, TEST_USERS } from "./lib/test-support/auth-fixtures";
+import { config, proxy } from "./proxy";
+
+const ORIGIN = "http://localhost:3102";
+const users = parseUsers(JSON.stringify(TEST_USERS));
+const pat = users[0];
+if (pat === undefined) throw new Error("fixture");
+
+const cookieAt = (when: number, secret = TEST_SECRET) =>
+  signSession(startSession(pat, when), secret);
+const call = (
+  path: string,
+  init: { method?: string; headers?: Record<string, string>; cookie?: string } = {},
+) =>
+  proxy(
+    new NextRequest(`${ORIGIN}${path}`, {
+      method: init.method ?? "GET",
+      headers: {
+        accept: "text/html,application/xhtml+xml",
+        ...(init.cookie === undefined ? {} : { cookie: init.cookie }),
+        ...init.headers,
+      },
+    }),
+  );
+const isPassThrough = (response: Response) => response.headers.get("x-middleware-next") === "1";
+
+beforeEach(() => vi.stubEnv("AUTH_MODE", undefined));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
+
+describe("with sign-in off", () => {
+  it("does nothing at all: no redirect, no extra headers", () => {
+    for (const path of ["/", "/files/x", "/login", "/status/t", "/api/health"]) {
+      const response = call(path, { cookie: `${ACTOR_COOKIE}=manager` });
+      expect(isPassThrough(response), path).toBe(true);
+      expect(response.headers.get("x-frame-options")).toBeNull();
+      expect(response.headers.get("cache-control")).toBeNull();
+    }
+  });
+});
+
+describe("with sign-in on", () => {
+  beforeEach(() => {
+    for (const [name, value] of Object.entries(passwordEnv())) vi.stubEnv(name, value);
+  });
+
+  it("redirects a page request with no session to /login, remembering the place", () => {
+    const response = call("/files/file-123-maple?doc=d1");
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      `${ORIGIN}/login?next=%2Ffiles%2Ffile-123-maple%3Fdoc%3Dd1`,
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+  });
+
+  it("redirects the framework's background page fetch too", () => {
+    const response = call("/money", { headers: { accept: "text/x-component", rsc: "1" } });
+    expect(response.status).toBe(307);
+  });
+
+  it("answers 401 to an action post and to an API-style request, without a session", async () => {
+    const action = call("/files/file-123-maple", {
+      method: "POST",
+      headers: { "next-action": "abc", accept: "text/x-component" },
+    });
+    expect(action.status).toBe(401);
+    expect(await action.text()).toBe("Sign in to continue.");
+    expect(action.headers.get("content-type")).toContain("text/plain");
+    expect(call("/api/other", { headers: { accept: "application/json" } }).status).toBe(401);
+  });
+
+  it("ignores the Act as cookie: it is not a way in", () => {
+    expect(call("/", { cookie: `${ACTOR_COOKIE}=manager` }).status).toBe(307);
+  });
+
+  it("rejects a forged, wrong-secret, expired or removed-person session", () => {
+    const now = Date.now();
+    const bad = [
+      "forged.value",
+      cookieAt(now, "another-secret-another-secret-another"),
+      cookieAt(now - 3 * 3_600_000),
+    ];
+    for (const value of bad) {
+      expect(call("/", { cookie: `${SESSION_COOKIE}=${value}` }).status).toBe(307);
+    }
+    vi.stubEnv("CLEARFILE_USERS", JSON.stringify(TEST_USERS.slice(1)));
+    expect(call("/", { cookie: `${SESSION_COOKIE}=${cookieAt(now)}` }).status).toBe(307);
+  });
+
+  it("lets the open paths through with no session", () => {
+    for (const path of [
+      "/login",
+      "/login?next=%2Ffiles",
+      "/api/health",
+      "/status/some-signed-token",
+    ]) {
+      expect(isPassThrough(call(path)), path).toBe(true);
+    }
+    expect(
+      isPassThrough(
+        call("/status/some-signed-token", { method: "POST", headers: { accept: "*/*" } }),
+      ),
+    ).toBe(true);
+  });
+
+  it("lets a signed-in person through, with private-page headers", () => {
+    const response = call("/files/x", { cookie: `${SESSION_COOKIE}=${cookieAt(Date.now())}` });
+    expect(isPassThrough(response)).toBe(true);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe("same-origin");
+    expect(response.headers.get("permissions-policy")).toBe(
+      "camera=(), microphone=(), geolocation=()",
+    );
+  });
+
+  it("puts the same headers on the login page, but leaves a client link's referrer rule alone", () => {
+    const login = call("/login");
+    expect(login.headers.get("cache-control")).toBe("no-store");
+    expect(login.headers.get("x-frame-options")).toBe("DENY");
+    const status = call("/status/some-signed-token");
+    expect(status.headers.get("referrer-policy")).toBeNull();
+    expect(status.headers.get("cache-control")).toBeNull();
+    expect(status.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("does not set a new cookie when the session was extended a moment ago", () => {
+    const response = call("/", { cookie: `${SESSION_COOKIE}=${cookieAt(Date.now())}` });
+    expect(response.cookies.get(SESSION_COOKIE)).toBeUndefined();
+  });
+
+  it("extends the session of an active person after five minutes, keeping the sign-in time", () => {
+    const start = Date.now();
+    vi.useFakeTimers();
+    vi.setSystemTime(start + 6 * 60_000);
+    const response = call("/", { cookie: `${SESSION_COOKIE}=${cookieAt(start)}` });
+    const cookie = response.cookies.get(SESSION_COOKIE);
+    expect(cookie).toBeDefined();
+    const set = response.headers.get("set-cookie") ?? "";
+    expect(set).toContain("HttpOnly");
+    expect(set).toContain("SameSite=lax");
+    expect(set).toContain("Path=/");
+    const payload = JSON.parse(
+      Buffer.from((cookie?.value ?? "").split(".")[0] ?? "", "base64url").toString(),
+    );
+    expect(payload.issuedAt).toBe(start);
+    expect(payload.expiresAt).toBe(start + 6 * 60_000 + 2 * 3_600_000);
+  });
+
+  it("marks the extended cookie Secure over https, and in production", () => {
+    const start = Date.now();
+    vi.useFakeTimers();
+    vi.setSystemTime(start + 6 * 60_000);
+    const cookie = `${SESSION_COOKIE}=${cookieAt(start)}`;
+    const proto = call("/", { cookie, headers: { "x-forwarded-proto": "https, http" } });
+    expect(proto.headers.get("set-cookie")).toContain("Secure");
+    const plain = call("/", { cookie });
+    expect(plain.headers.get("set-cookie")).not.toContain("Secure");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(call("/", { cookie }).headers.get("set-cookie")).toContain("Secure");
+  });
+
+  it("does not extend the session of someone it turned away", () => {
+    const response = call("/files", { cookie: `${SESSION_COOKIE}=junk` });
+    expect(response.cookies.get(SESSION_COOKIE)).toBeUndefined();
+  });
+});
+
+describe("with sign-in not set up", () => {
+  beforeEach(() => vi.stubEnv("AUTH_MODE", "password"));
+
+  it("answers 503 with a plain sentence to every page and action", async () => {
+    for (const [path, method] of [
+      ["/", "GET"],
+      ["/login", "GET"],
+      ["/status/t", "GET"],
+      ["/files/x", "POST"],
+    ] as const) {
+      const response = call(path, { method });
+      expect(response.status, path).toBe(503);
+      expect(await response.text()).toBe("Sign-in is not set up.");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
+  it("still lets the health check say the process is up", () => {
+    expect(isPassThrough(call("/api/health"))).toBe(true);
+  });
+});
+
+describe("the matcher", () => {
+  it("skips only the framework's built files and the favicon, never a path with a dot", () => {
+    const [pattern] = config.matcher;
+    const regex = new RegExp(`^${pattern}$`);
+    for (const path of [
+      "/",
+      "/files/x",
+      "/files/x.png",
+      "/login",
+      "/api/health",
+      "/_next/data/x.json",
+      "/status/t",
+    ]) {
+      expect(regex.test(path), path).toBe(true);
+    }
+    for (const path of ["/_next/static/chunks/a.js", "/_next/image", "/favicon.ico"]) {
+      expect(regex.test(path), path).toBe(false);
+    }
+  });
+});

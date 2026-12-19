@@ -13,10 +13,13 @@ import type { Metadata } from "next";
 import { ActAsSwitcher } from "../../../components/act-as";
 import { PageHeader } from "../../../components/page-header";
 import { ResetDemo } from "../../../components/reset-demo";
+import { SignedInPanel } from "../../../components/sign-out";
 import { parseActingRole } from "../../../lib/acting-user";
 import { getActor } from "../../../lib/actor";
+import { actAsAvailable } from "../../../lib/auth/current";
 import { getWorkspace } from "../../../lib/runtime";
 import { permissionRows, rulesInForce } from "../../../lib/workspace/settings-model";
+import { ROLE_LABEL } from "../../../lib/workspace/team";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -31,16 +34,34 @@ export default async function SettingsPage() {
         subtitle="The rules in force at this office. They are set in code and shown here so nobody has to guess."
         chips={<Chip tone={rt.mode === "live" ? "review" : "info"}>AI mode: {rt.mode}</Chip>}
       />
-      <Card as="section" aria-labelledby="acting" padding="lg">
-        <h2 id="acting" className="m-0 mb-1 text-base font-medium">
-          Acting as {actor.name}
-        </h2>
-        <p className="m-0 mb-3 text-[13px] text-muted">
-          Switch role to see what each one can do. The checks are the real ones: a refusal comes
-          from the rule, not from a hidden button.
-        </p>
-        <ActAsSwitcher role={parseActingRole(actor.role)} className="max-w-sm" />
-      </Card>
+      {actAsAvailable() ? (
+        <Card as="section" aria-labelledby="acting" padding="lg">
+          <h2 id="acting" className="m-0 mb-1 text-base font-medium">
+            Acting as {actor.name}
+          </h2>
+          <p className="m-0 mb-3 text-[13px] text-muted">
+            Switch role to see what each one can do. The checks are the real ones: a refusal comes
+            from the rule, not from a hidden button.
+          </p>
+          <ActAsSwitcher role={parseActingRole(actor.role)} className="max-w-sm" />
+        </Card>
+      ) : (
+        <Card as="section" aria-labelledby="acting" padding="lg">
+          <h2 id="acting" className="m-0 mb-1 text-base font-medium">
+            Signed in as {actor.name}
+          </h2>
+          <p className="m-0 mb-3 text-[13px] text-muted">
+            What you can do depends on your role. The checks are the real ones: a refusal comes from
+            the rule, not from a hidden button.
+          </p>
+          <SignedInPanel
+            name={actor.name}
+            label={ROLE_LABEL[actor.role]}
+            ariaLabel="Your sign-in"
+            className="max-w-sm"
+          />
+        </Card>
+      )}
       <Card as="section" aria-labelledby="demo" padding="lg">
         <h2 id="demo" className="m-0 mb-1 text-base font-medium">
           Demo workspace

@@ -7,7 +7,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const config: NextConfig = {
   // One self-contained server folder for the container image (docs/decisions/0010). The trace root is
   // the repo root so files from the workspace packages and the root node_modules are followed too.
-  output: "standalone",
+  // Vercel builds and packs the app its own way, so the standalone folder is only for the container.
+  ...(process.env.VERCEL ? {} : { output: "standalone" as const }),
   outputFileTracingRoot: repoRoot,
   // The trace follows imports, but pdfjs-dist finds its worker file by name at run time and its own
   // package.json (needed to resolve "pdfjs-dist/legacy/build/pdf.mjs") is never imported, so neither

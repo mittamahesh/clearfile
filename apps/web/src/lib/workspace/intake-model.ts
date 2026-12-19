@@ -1,5 +1,5 @@
 import { checklistSize, type TitleFile } from "@clearfile/core";
-import type { WorkflowContext } from "@clearfile/workflows";
+import { isRequiredContractField, type WorkflowContext } from "@clearfile/workflows";
 import { documentsOf } from "./documents";
 import { buildReviewModel, type ReviewModel } from "./review-model";
 
@@ -7,8 +7,10 @@ export type IntakeModel = {
   file: { id: string; address: string; closesOn: string; stage: TitleFile["stage"] };
   review: ReviewModel;
   requirementsCount: number;
-  /** Fields still waiting for a person's choice. */
+  /** Required fields still waiting for a person's choice. The file cannot start until they are settled. */
   unresolved: string[];
+  /** Why nothing (or not everything) was read, in plain words, or null when the reads ran. */
+  notice: string | null;
 };
 
 /** Files that have not started: the checklist is not built yet. */
@@ -30,6 +32,9 @@ export function intakeModel(ctx: WorkflowContext, fileId: string): IntakeModel |
     file: { id: file.id, address: file.address, closesOn: file.closingDate, stage: file.stage },
     review,
     requirementsCount: checklistSize(file),
-    unresolved: review.fields.filter((f) => f.status !== "accepted").map((f) => f.label),
+    unresolved: review.fields
+      .filter((f) => f.status !== "accepted" && isRequiredContractField(f.key))
+      .map((f) => f.label),
+    notice: ctx.ledger.docMeta[contract.id]?.needsPerson ?? null,
   };
 }

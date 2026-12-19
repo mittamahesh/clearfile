@@ -22,6 +22,11 @@ export type FieldDef = {
    * whose page heading really names what the value is (never for money or dates).
    */
   headingCues?: readonly RegExp[];
+  /**
+   * A value a file can start without. It still shows on the review screen, and is still never
+   * guessed: it is only not required before the checklist is built.
+   */
+  optional?: boolean;
   /** The allowed answers of a "choice" field. */
   choices?: readonly FieldChoice[];
   /**

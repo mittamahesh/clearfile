@@ -30,10 +30,18 @@ const contract = purchaseContract({
   price: "352500.00",
   closingLine: "January 22, 2027.",
   buyer: "Morgan Ellis",
+  property: "88 Juniper Way",
+  seller: "Lena Ostrander",
+  earnest: "7500.00",
+  contractDate: "2026-12-05",
 });
 const contractExpected = {
+  property_address: "88 Juniper Way",
   buyer_name: "Morgan Ellis",
+  seller_name: "Lena Ostrander",
   purchase_price: "352500.00",
+  earnest_money: "7500.00",
+  contract_date: "2026-12-05",
   closing_date: "2027-01-22",
 };
 
@@ -43,7 +51,21 @@ const ambiguousContract = purchaseContract({
   price: "415000.00",
   closingLine: "January 8, 2027 or January 11, 2027, whichever the lender confirms.",
   buyer: "Alex Chen",
+  property: "310 Birch Ln",
+  seller: "Greta Holloway",
+  earnest: "8000.00",
+  contractDate: "2026-12-12",
 });
+const ambiguousExpected = {
+  ...contractExpected,
+  property_address: "310 Birch Ln",
+  buyer_name: "Alex Chen",
+  seller_name: "Greta Holloway",
+  purchase_price: "415000.00",
+  earnest_money: "8000.00",
+  contract_date: "2026-12-12",
+  closing_date: null,
+};
 
 const hoa = hoaStatement({
   id: "eval-hoa-a",
@@ -143,7 +165,7 @@ export const OTHER_EVAL_CASES: EvalCase[] = [
     id: "contract-closing-date-ambiguous-reads-differ",
     note: "The contract names two dates. The reads pick different ones.",
     document: ambiguousContract,
-    expected: { buyer_name: "Alex Chen", purchase_price: "415000.00", closing_date: null },
+    expected: ambiguousExpected,
     overrides: {
       0: { closing_date: answer(ambiguousContract, "closing_date", "2027-01-08") },
       1: { closing_date: answer(ambiguousContract, "closing_date", "2027-01-08") },
@@ -154,7 +176,7 @@ export const OTHER_EVAL_CASES: EvalCase[] = [
     id: "contract-closing-date-ambiguous-reads-agree",
     note: "All three reads pick the first date. The quote holds two dates, so it proves neither.",
     document: { ...ambiguousContract, id: "eval-contract-ambiguous-b" },
-    expected: { buyer_name: "Alex Chen", purchase_price: "415000.00", closing_date: null },
+    expected: ambiguousExpected,
     everyRead: { closing_date: answer(ambiguousContract, "closing_date", "2027-01-08") },
   }),
   makeCase({

@@ -2,6 +2,7 @@
 
 import { Button, Callout, Card, cx, Icon, Tabs, Textarea } from "@clearfile/ui";
 import { type DragEvent, useState } from "react";
+import { INTAKE_MAX_BYTES } from "../../lib/intake-limits";
 import type { IntakeMode } from "../../lib/intake-mode";
 import { TypedDetailsForm } from "./typed-details-form";
 
@@ -18,7 +19,7 @@ export type IntakeStartProps = {
 };
 
 const DEMO_NOTE =
-  "Demo mode: the recorded assistant has only seen one contract, the sample for 310 Birch Ln, so whatever you add, that is the one it reads. It is read three times for real, and nothing is sent to anyone.";
+  "Demo mode: the recorded assistant has only seen one contract, the sample for 310 Birch Ln. Try the sample, or type the details yourself. It is read three times for real, and nothing is sent to anyone.";
 
 function Dropzone({
   onFile,
@@ -53,11 +54,12 @@ function Dropzone({
         </span>
         <span className="text-base font-medium">Drag a contract here</span>
         <span className="text-sm text-muted">
-          or choose a file. PDF, Word or a clear photo, up to 25 MB.
+          or choose a PDF, up to {INTAKE_MAX_BYTES / (1024 * 1024)} MB for now. Word files and
+          photos are not read yet.
         </span>
         <input
           type="file"
-          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.tif,.tiff"
+          accept=".pdf,application/pdf"
           className="sr-only"
           onChange={(event) => {
             const file = event.target.files?.[0];

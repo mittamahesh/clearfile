@@ -90,6 +90,12 @@ export function describeEvent(ctx: WorkflowContext, event: AuditEvent): string {
     }
     case "document.read":
       return readText(ctx, event);
+    case "document.unread":
+      return "Nothing could be read from a document. Every value waits for a person.";
+    case "file.details-from-contract":
+      return `Filled in the file from its contract: ${after}.`;
+    case "file.details-entered":
+      return `Details entered by hand: ${after}.`;
     case "document.field-resolved":
       return fieldText(ctx, event);
     case "requirement.satisfied":

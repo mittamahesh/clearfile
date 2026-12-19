@@ -1,5 +1,5 @@
 import type { AuditEvent } from "@clearfile/core";
-import { createDemoRuntime } from "@clearfile/workflows";
+import { createDemoRuntime, createFileFromContract } from "@clearfile/workflows";
 import { describe, expect, it } from "vitest";
 import { playMorning } from "../runtime";
 import { describeEvent, eventFileId, fileActivity } from "./activity";
@@ -11,6 +11,7 @@ import {
   simulateInbound,
   startFileNow,
 } from "./commands";
+import { enterDetailsNow } from "./new-file";
 
 /** A file's whole first day: contract in, read, chosen, started, then mail and an approval. */
 async function busyDay() {
@@ -42,9 +43,10 @@ describe("fileActivity", () => {
           /^Entered closing date: 2027-01-08 \(Matches the signature page\)\.$/,
         ),
         expect.stringMatching(
-          /^Read the purchase contract three times\. 2 of 3 values were accepted\.$/,
+          /^Read the purchase contract three times\. 6 of 7 values were accepted\.$/,
         ),
         expect.stringMatching(/^Moved the file from .+ to .+\.$/),
+        expect.stringMatching(/^Filled in the file from its contract: price \$415,000\.00\.$/),
       ]),
     );
     const resolved = fileActivity(rt.ctx, "file-310-birch", 100).find((e) =>
@@ -136,5 +138,32 @@ describe("describeEvent and eventFileId", () => {
     expect(at("queue-item", "nope")).toBeNull();
     expect(at("draft", "nope")).toBeNull();
     expect(at("tenant", "t")).toBeNull();
+  });
+});
+
+describe("a file started from a typed entry or a contract that could not be read", () => {
+  it("says who typed it in, and that nothing could be read", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const typed = enterDetailsNow(rt, pat, {
+      address: "27 Willow Court",
+      buyer: "Priya Natarajan",
+      seller: "",
+      price: "425000",
+      closingDate: "",
+    });
+    const typedText = fileActivity(rt.ctx, typed?.fileId ?? "").map((e) => e.text);
+    expect(typedText).toContain(
+      "Details entered by hand: address 27 Willow Court, buyer Priya Natarajan, price $425,000.00 (entered by Pat Processor).",
+    );
+    const failing = { complete: async () => Promise.reject(new Error("down")) };
+    const made = await createFileFromContract(rt.ctx, pat, failing, {
+      fileName: "x.pdf",
+      pages: [["Residential Purchase Contract"]],
+    });
+    const fileId = made.ok ? made.value.fileId : "";
+    expect(fileActivity(rt.ctx, fileId).map((e) => e.text)).toContain(
+      "Nothing could be read from a document. Every value waits for a person.",
+    );
   });
 });

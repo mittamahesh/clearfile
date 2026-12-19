@@ -25,6 +25,10 @@ export const LABELS = {
   purchase_price: "Purchase price:",
   closing_date: "Closing date:",
   buyer_name: "Buyer:",
+  property_address: "Property address:",
+  seller_name: "Seller:",
+  earnest_money: "Earnest money deposit:",
+  contract_date: "Contract date:",
   bank_name: "Bank:",
   beneficiary_name: "Beneficiary:",
 } as const;
@@ -206,6 +210,13 @@ export type ContractParams = {
   price: string;
   closingLine: string;
   buyer: string;
+  /** The lines below are printed only when given: a contract may not carry them. */
+  property?: string;
+  seller?: string;
+  /** Earnest money, as a plain decimal like 5000.00. */
+  earnest?: string;
+  /** The contract date as YYYY-MM-DD. */
+  contractDate?: string;
 };
 
 /** `closingLine` is free text so a contract can carry an ambiguous closing date. */
@@ -220,8 +231,14 @@ export function purchaseContract(p: ContractParams): DocumentFixture {
         page: 1,
         lines: [
           "Residential Purchase Contract (fictional)",
+          ...(p.property === undefined ? [] : [`${LABELS.property_address} ${p.property}`]),
           `${LABELS.buyer_name} ${p.buyer}`,
+          ...(p.seller === undefined ? [] : [`${LABELS.seller_name} ${p.seller}`]),
           `${LABELS.purchase_price} ${formatMoney(p.price)}`,
+          ...(p.earnest === undefined ? [] : [`${LABELS.earnest_money} ${formatMoney(p.earnest)}`]),
+          ...(p.contractDate === undefined
+            ? []
+            : [`${LABELS.contract_date} ${formatDate(p.contractDate)}.`]),
         ],
       },
       { page: 2, lines: [`${LABELS.closing_date} ${p.closingLine}`] },

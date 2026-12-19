@@ -61,6 +61,17 @@ In live mode a person can upload a PDF on a file. The text of the PDF goes to th
 
 See `.env.example`, `docs/decisions/0004-ai-gateway.md`, `docs/decisions/0006-gemini-transport.md` and `docs/decisions/0009-scans-in-the-web-upload.md`.
 
+## Run in a container
+
+The web app also builds into one Docker image, for any host that runs images (Fly.io, Railway, Render, a VM). Try it on your own machine:
+
+```bash
+docker build -t clearfile-web:local .
+docker run --rm -p 3000:3000 -e AUTH_MODE=off clearfile-web:local
+```
+
+Run **exactly one** copy: the store is in memory (ADR 0003), so a restart or deploy resets the demo data and uploaded documents, and a second copy would hold different data. `AUTH_MODE=off` is only for trying it locally. `GET /api/health` is the health check. The step-by-step guide, every environment variable, the checklist before sharing a URL and what is not production ready are in [`docs/deploy.md`](docs/deploy.md). Host settings are in [`deploy/`](deploy/README.md); the decision is `docs/decisions/0010-one-container.md`.
+
 ## Run the checks
 
 ```bash

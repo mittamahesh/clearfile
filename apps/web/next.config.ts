@@ -1,6 +1,25 @@
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
 const config: NextConfig = {
+  // One self-contained server folder for the container image (docs/decisions/0010). The trace root is
+  // the repo root so files from the workspace packages and the root node_modules are followed too.
+  output: "standalone",
+  outputFileTracingRoot: repoRoot,
+  // The trace follows imports, but pdfjs-dist finds its worker file by name at run time and its own
+  // package.json (needed to resolve "pdfjs-dist/legacy/build/pdf.mjs") is never imported, so neither
+  // would be copied. The native canvas binary for the machine that builds the image (linux x64 or
+  // arm64, glibc) is followed from @napi-rs/canvas itself.
+  outputFileTracingIncludes: {
+    "/**": [
+      "./node_modules/pdfjs-dist/package.json",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+    ],
+  },
   transpilePackages: [
     "@clearfile/ui",
     "@clearfile/workflows",

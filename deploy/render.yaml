@@ -1,0 +1,23 @@
+# Render settings for Clearfile (a Blueprint). A template with no secret: the values marked
+# `sync: false` are typed into the Render dashboard, never into this file. See docs/deploy.md.
+# The store is in memory, so exactly one instance (numInstances: 1). Never turn on autoscaling.
+services:
+  - type: web
+    name: clearfile
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Render's 512 MB plans are too small for PDF drawing. "standard" has 2 GB.
+    plan: standard
+    numInstances: 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: AUTH_MODE
+        value: password
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        sync: false
+      - key: CLEARFILE_USERS
+        sync: false
+      - key: MODELGATE_API_KEY
+        sync: false

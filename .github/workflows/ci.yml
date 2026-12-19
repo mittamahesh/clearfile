@@ -40,3 +40,40 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm --filter @clearfile/web build
       - run: pnpm test:e2e
+
+  # Builds the container image (docs/deploy.md) and proves the parts of a standalone build that
+  # break most easily: the server starts and answers its health check, it runs as a normal user on a
+  # read-only filesystem, and pdfjs-dist and the native canvas work inside the finished image.
+  # Nothing is pushed anywhere. No secret is used.
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t clearfile-web:ci .
+      - name: Start it the way a host would (read-only, no root)
+        # AUTH_MODE=off keeps this check about the container, not about sign-in.
+        run: >
+          docker run -d --name clearfile --read-only --tmpfs /tmp -p 3000:3000
+          -e AUTH_MODE=off clearfile-web:ci
+      - name: Health check and home page answer
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:3000/api/health && break
+            sleep 2
+          done
+          test "$(curl -fsS http://localhost:3000/api/health)" = '{"status":"ok"}'
+          curl -fsSI http://localhost:3000/api/health | grep -i '^cache-control: no-store'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/)" = "200"
+          test "$(docker exec clearfile id -u)" != "0"
+          for i in $(seq 1 12); do
+            test "$(docker inspect --format '{{.State.Health.Status}}' clearfile)" = "healthy" && exit 0
+            sleep 5
+          done
+          echo "the container never became healthy"; exit 1
+      - name: pdfjs-dist and the native canvas work inside the image
+        run: docker exec -i clearfile node --input-type=module - /app/apps/web/.next/node_modules < deploy/smoke/pdf-canvas-smoke.mjs
+      - name: Show the server log if anything failed
+        if: failure()
+        run: docker logs clearfile

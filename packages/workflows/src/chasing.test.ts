@@ -240,6 +240,81 @@ describe("approveDraftOnly", () => {
   });
 });
 
+describe("a refused approval leaves nothing behind", () => {
+  async function oneDraft() {
+    const rt = createDemoRuntime({ env: {} });
+    const made = await runChasing(rt.ctx, DEMO_NOW, empty(), { fileId: "file-123-maple" });
+    return { rt, id: made[0]?.draftId ?? "" };
+  }
+  const state = (rt: Awaited<ReturnType<typeof oneDraft>>["rt"], id: string) => ({
+    audit: rt.ctx.audit.list(rt.ctx.tenantId),
+    approvals: rt.ctx.store.approvals.list(rt.ctx.tenantId),
+    draft: rt.ctx.store.drafts.get(rt.ctx.tenantId, id),
+    sent: rt.outbox.sent.length,
+  });
+
+  it("the writer approving their own draft: no pending request, no audit entry", async () => {
+    const { rt, id } = await oneDraft();
+    const pat = rt.actAs("processor");
+    const before = state(rt, id);
+    const refused = approveDraftOnly(rt.ctx, id, { requester: pat, approver: pat });
+    expect(refused).toEqual({ ok: false, reason: "You cannot approve your own request" });
+    expect(state(rt, id)).toEqual(before);
+    const sent = await approveAndMarkSent(
+      rt.ctx,
+      id,
+      { requester: pat, approver: pat, sender: pat },
+      rt.outbox,
+    );
+    expect(sent).toEqual({ ok: false, reason: "You cannot approve your own request" });
+    expect(state(rt, id)).toEqual(before);
+  });
+
+  it("a draft that is gone or already approved: nothing is requested for it", async () => {
+    const { rt, id } = await oneDraft();
+    const [pat, cleo] = [rt.actAs("processor"), rt.actAs("closer")];
+    const people = { requester: pat, approver: cleo };
+    const missing = state(rt, "no-draft");
+    expect(approveDraftOnly(rt.ctx, "no-draft", people)).toEqual({
+      ok: false,
+      reason: "Draft not found",
+    });
+    expect(state(rt, "no-draft")).toEqual(missing);
+    expect(approveDraftOnly(rt.ctx, id, people).ok).toBe(true);
+    const done = state(rt, id);
+    expect(approveDraftOnly(rt.ctx, id, people)).toEqual({
+      ok: false,
+      reason: "Draft is already approved",
+    });
+    expect(state(rt, id)).toEqual(done);
+  });
+
+  it("every mix of people: a refusal changes nothing, an approval leaves exactly its own trail", async () => {
+    const roles = ["processor", "closer", "manager", "client"] as const;
+    for (const requesterRole of roles) {
+      for (const approverRole of roles) {
+        for (const senderRole of roles) {
+          const { rt, id } = await oneDraft();
+          const people = {
+            requester: requesterRole === "client" ? rt.users.client : rt.actAs(requesterRole),
+            approver: approverRole === "client" ? rt.users.client : rt.actAs(approverRole),
+            sender: senderRole === "client" ? rt.users.client : rt.actAs(senderRole),
+          };
+          const before = state(rt, id);
+          const result = await approveAndMarkSent(rt.ctx, id, people, rt.outbox);
+          const where = `${requesterRole} asks, ${approverRole} approves, ${senderRole} sends`;
+          if (result.ok) {
+            expect(state(rt, id).draft?.status, where).toBe("sent");
+            expect(state(rt, id).audit.length - before.audit.length, where).toBe(4);
+          } else {
+            expect(state(rt, id), where).toEqual(before);
+          }
+        }
+      }
+    }
+  });
+});
+
 describe("runChasing when nobody is saved to write to", () => {
   it("tells the caller which requirements it could not draft for, and drafts nothing for them", async () => {
     const rt = createDemoRuntime({ env: {} });

@@ -109,3 +109,19 @@ export async function savedDrafts(
   }>("select data->'drafts' as drafts from workspace_snapshots where tenant_id = 'office'");
   return row?.drafts ?? [];
 }
+
+/** Approval requests and audit entries about approvals, straight from the database. */
+export async function savedApprovalTrail(
+  stack: LiveStack,
+): Promise<{ approvals: number; audited: number }> {
+  const [row] = await stack.database.query<{
+    approvals: unknown[];
+    audit: Array<{ action: string }>;
+  }>(
+    "select data->'approvals' as approvals, data->'audit' as audit from workspace_snapshots where tenant_id = 'office'",
+  );
+  return {
+    approvals: row?.approvals.length ?? 0,
+    audited: (row?.audit ?? []).filter((event) => event.action.startsWith("approval.")).length,
+  };
+}

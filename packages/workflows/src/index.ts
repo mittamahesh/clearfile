@@ -23,6 +23,24 @@ export {
   requestRelease,
   verifyNewInstructions,
 } from "./money";
+export type {
+  CleanDetails,
+  NewFileInput,
+  TypedDetails,
+  TypedField,
+  TypedProblems,
+} from "./new-file";
+export {
+  checkTypedDetails,
+  DEFAULT_FILE_STATE,
+  detailsOfFile,
+  enterFileDetails,
+  hasClosingDate,
+  isNewFileId,
+  NEW_FILE_TITLE,
+  openNewFile,
+  UNKNOWN_CLOSING_DATE,
+} from "./new-file";
 export type { ProcessOptions } from "./process-document";
 export { processDocument, TYPE_MISMATCH_MESSAGE, TYPE_UNCHECKED_MESSAGE } from "./process-document";
 export { fileSummaries, processInbound } from "./process-inbound";

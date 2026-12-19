@@ -1,0 +1,207 @@
+import { verifyChain } from "@clearfile/core";
+import { describe, expect, it } from "vitest";
+import { startFile } from "./intake";
+import {
+  checkTypedDetails,
+  detailsOfFile,
+  enterFileDetails,
+  hasClosingDate,
+  NEW_FILE_TITLE,
+  openNewFile,
+  type TypedDetails,
+  UNKNOWN_CLOSING_DATE,
+} from "./new-file";
+import { createDemoRuntime } from "./runtime";
+
+const typed = (over: Partial<TypedDetails> = {}): TypedDetails => ({
+  address: "27 Willow Court",
+  buyer: "Priya Natarajan",
+  seller: "Tomas Brandvold",
+  price: "$425,000",
+  closingDate: "2027-02-12",
+  ...over,
+});
+
+describe("checkTypedDetails", () => {
+  it("cleans a good entry: spaces folded, price in cents, empty parts unknown", () => {
+    const checked = checkTypedDetails(
+      typed({ address: "  27   Willow  Court ", buyer: "", price: "425,000" }),
+    );
+    expect(checked).toEqual({
+      ok: true,
+      value: {
+        address: "27 Willow Court",
+        buyer: null,
+        seller: "Tomas Brandvold",
+        priceCents: 42_500_000,
+        closingDate: "2027-02-12",
+      },
+    });
+  });
+
+  it("needs an address and says so in plain words", () => {
+    expect(checkTypedDetails(typed({ address: "   " }))).toEqual({
+      ok: false,
+      problems: { address: "Enter the property address." },
+    });
+  });
+
+  it("takes whole dollars only, never zero, never an absurd size", () => {
+    const problem = (price: string) => {
+      const checked = checkTypedDetails(typed({ price }));
+      return checked.ok ? null : checked.problems.price;
+    };
+    expect(problem("425000.50")).toBe("Enter the price in whole dollars, like 425000.");
+    expect(problem("four hundred")).toBe("Enter the price in whole dollars, like 425000.");
+    expect(problem("1,23,456")).toBe("Enter the price in whole dollars, like 425000.");
+    expect(problem("0")).toMatch(/cannot be zero/);
+    expect(problem("12345678901")).toMatch(/too large/);
+    expect(problem("")).toBeNull();
+  });
+
+  it("refuses a date that is not real, and overlong or control-character names", () => {
+    const checked = checkTypedDetails(
+      typed({ closingDate: "2027-02-30", buyer: "x".repeat(121), seller: "a\u0000b" }),
+    );
+    expect(checked.ok).toBe(false);
+    if (!checked.ok) {
+      expect(checked.problems.closingDate).toBe("Enter a real date, like 2027-01-15.");
+      expect(checked.problems.buyer).toMatch(/too long/);
+      expect(checked.problems.seller).toMatch(/character we cannot use/);
+    }
+  });
+});
+
+describe("enterFileDetails", () => {
+  it("opens a file at intake with the typed values, marked as entered by the person", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const made = enterFileDetails(rt.ctx, pat, typed());
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId);
+    expect(file).toMatchObject({
+      address: "27 Willow Court",
+      stage: "intake",
+      closingDate: "2027-02-12",
+      parties: [
+        { role: "buyer", name: "Priya Natarajan" },
+        { role: "seller", name: "Tomas Brandvold" },
+      ],
+    });
+    expect(rt.ctx.ledger.facts[made.value.fileId]?.purchasePriceCents).toBe(42_500_000);
+    const events = rt.ctx.audit.list(rt.ctx.tenantId);
+    const entered = events.find((e) => e.action === "file.details-entered");
+    expect(entered?.actorId).toBe(pat.id);
+    expect(entered?.after).toContain("price $425,000.00");
+    expect(entered?.after).toContain(`entered by ${pat.name}`);
+    expect(verifyChain(events).ok).toBe(true);
+  });
+
+  it("keeps an unknown price and closing date unknown, never zero or today", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const made = enterFileDetails(
+      rt.ctx,
+      rt.actAs("closer"),
+      typed({ price: "", closingDate: "" }),
+    );
+    if (!made.ok) throw new Error(made.reason);
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId);
+    expect(file?.closingDate).toBe(UNKNOWN_CLOSING_DATE);
+    expect(file && hasClosingDate(file)).toBe(false);
+    expect(rt.ctx.ledger.facts[made.value.fileId]?.purchasePriceCents).toBeNull();
+    expect(detailsOfFile(rt.ctx, made.value.fileId)).toMatchObject({ price: "", closingDate: "" });
+  });
+
+  it("refuses bad input and a client link, and writes nothing", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const before = rt.ctx.audit.list(rt.ctx.tenantId).length;
+    expect(enterFileDetails(rt.ctx, rt.actAs("processor"), typed({ address: "" }))).toEqual({
+      ok: false,
+      reason: "Enter the property address.",
+    });
+    expect(enterFileDetails(rt.ctx, rt.users.client, typed()).ok).toBe(false);
+    expect(rt.ctx.audit.list(rt.ctx.tenantId)).toHaveLength(before);
+  });
+
+  it("completes a typed file that is still at intake, then lets it start", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const made = enterFileDetails(rt.ctx, pat, typed({ seller: "", closingDate: "" }));
+    if (!made.ok) throw new Error(made.reason);
+    const id = made.value.fileId;
+    expect(startFile(rt.ctx, pat, id)).toEqual({
+      ok: false,
+      reason: "Add the closing date first. The checklist counts back from it",
+    });
+    const dated = enterFileDetails(
+      rt.ctx,
+      pat,
+      typed({ seller: "", closingDate: "2027-02-12" }),
+      id,
+    );
+    expect(dated.ok).toBe(true);
+    expect(startFile(rt.ctx, pat, id)).toEqual({ ok: false, reason: "Add the seller name first" });
+    expect(enterFileDetails(rt.ctx, pat, typed(), id).ok).toBe(true);
+    const started = startFile(rt.ctx, pat, id);
+    expect(started.ok).toBe(true);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, id)?.stage).toBe("requirements");
+    // Once started, the typed form no longer changes it.
+    expect(enterFileDetails(rt.ctx, pat, typed({ address: "1 Other St" }), id)).toEqual({
+      ok: false,
+      reason: "The file has started, so its details are fixed here",
+    });
+  });
+
+  it("will not overwrite a file whose contract was read, or one that is not there", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    expect(enterFileDetails(rt.ctx, pat, typed(), "nope")).toEqual({
+      ok: false,
+      reason: "File not found",
+    });
+    const made = openNewFile(rt.ctx, pat, {
+      address: null,
+      parties: [],
+      closingDate: null,
+      origin: "test",
+    });
+    if (!made.ok) throw new Error(made.reason);
+    rt.ctx.ledger.readings.r = {
+      documentId: "r",
+      fileId: made.value.fileId,
+      aiKind: "purchase-contract",
+      readAt: "2026-01-01T00:00:00.000Z",
+      reads: [],
+      fields: {},
+    };
+    expect(enterFileDetails(rt.ctx, pat, typed(), made.value.fileId)).toEqual({
+      ok: false,
+      reason: "A contract was read for this file. Settle its values on the review screen",
+    });
+  });
+});
+
+describe("openNewFile", () => {
+  it("titles a file with no address 'New file (address to confirm)' and refuses a client", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const made = openNewFile(rt.ctx, rt.actAs("processor"), {
+      address: null,
+      parties: [],
+      closingDate: null,
+      origin: "read from a contract",
+    });
+    if (!made.ok) throw new Error(made.reason);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId)?.address).toBe(
+      NEW_FILE_TITLE,
+    );
+    expect(
+      openNewFile(rt.ctx, rt.users.client, {
+        address: null,
+        parties: [],
+        closingDate: null,
+        origin: "x",
+      }).ok,
+    ).toBe(false);
+  });
+});

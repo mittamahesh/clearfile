@@ -1,8 +1,9 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyDocuments, buildChecklist, confirmRequirement } from "./checklist";
+import { UNKNOWN_CLOSING_DATE } from "./dates";
 import { buildQueue, detectConflicts, type NamedExtraction, rankQueue } from "./queue";
-import { type QueueItem, SEVERITIES } from "./schemas";
+import { type QueueItem, type Requirement, SEVERITIES } from "./schemas";
 import { makeDocument, makeFile } from "./testing";
 
 const file = makeFile({ closingDate: "2026-03-20" });
@@ -44,6 +45,20 @@ describe("buildQueue", () => {
     expect(late.find((i) => i.source.id === "file-maple:purchase-contract")?.severity).toBe(
       "critical",
     );
+  });
+
+  it("never counts a file with no closing date as closing soon", () => {
+    const unknown = makeFile({ closingDate: UNKNOWN_CLOSING_DATE });
+    const first = buildChecklist(file)[0] as Requirement;
+    const overdue = { ...first, dueAt: "2026-03-10" };
+    const items = buildQueue(unknown, [overdue], [], "2026-03-19T08:00:00.000Z");
+    expect(items[0]?.severity).toBe("high");
+    const conflict = detectConflicts([
+      ex("closing_date", "d1", value("accepted", "2026-03-20")),
+      ex("closing_date", "d2", value("accepted", "2026-03-21")),
+    ]);
+    const withConflict = buildQueue(unknown, [], conflict, "2026-03-19T08:00:00.000Z");
+    expect(withConflict[0]?.severity).toBe("high");
   });
 
   it("rates items due within two days medium, and later ones low", () => {

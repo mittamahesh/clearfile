@@ -1,3 +1,4 @@
+import { isUnknownClosing } from "@clearfile/core";
 import { daysBetween, formatLongDate } from "./format";
 import type { ClientView, FileDetail, TeamMember } from "./workspace/types";
 
@@ -36,6 +37,7 @@ export type ClientStatusView = {
 };
 
 function closingLine(closesOn: string, now: string): string {
+  if (isUnknownClosing(closesOn)) return "Your closing date is not set yet";
   return daysBetween(now, closesOn) < 0
     ? `Closed on ${formatLongDate(closesOn)}`
     : `Closing on ${formatLongDate(closesOn)}`;

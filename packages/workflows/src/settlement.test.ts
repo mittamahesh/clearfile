@@ -1,3 +1,4 @@
+import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { getDocument } from "@clearfile/fixtures";
 import { describe, expect, it } from "vitest";
 import { attachmentFromFixture, fixtureMail } from "./adapters";
@@ -179,5 +180,23 @@ describe("addCureCredit", () => {
       ok: false,
       reason: "File not found",
     });
+  });
+});
+
+describe("a file with no closing date", () => {
+  it("leaves every figure that counts days to closing unknown, and never says it is on time", async () => {
+    const rt = await oak();
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, "file-48-oak");
+    if (!file) throw new Error("seed missing");
+    rt.ctx.store.files.put(rt.ctx.tenantId, { ...file, closingDate: UNKNOWN_CLOSING_DATE });
+    const facts = rt.ctx.ledger.facts["file-48-oak"];
+    if (facts) facts.cdReceivedOn = "2026-12-01";
+    const v = view(rt, "file-48-oak");
+    expect(v.clock.status).toBe("unknown");
+    expect(v.clock.reason).toContain("closing date is not set yet");
+    expect(v.propertyTax.status).toBe("unknown");
+    expect(v.propertyTax.reason).toContain("closing date is not set yet");
+    expect(v.hoa.status).toBe("unknown");
+    expect(v.payoff.totalCents).toBeNull();
   });
 });

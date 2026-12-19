@@ -1,4 +1,5 @@
 import { buildDraftRequest, RecordedTransport } from "@clearfile/ai";
+import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
 import {
   approveAndMarkSent,
@@ -29,6 +30,27 @@ describe("chase levels", () => {
     expect(contactKeyFor(req("commitment"))).toBe("titlePlant");
     expect(contactKeyFor(req("closing-disclosure"))).toBe("lender");
     expect(contactKeyFor(req("purchase-contract"))).toBe("agent");
+  });
+});
+
+describe("a chase for a file with no closing date", () => {
+  it("says the date is not set at every level, and never prints the placeholder", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, "file-123-maple");
+    const req = rt.ctx.store.requirements.get(rt.ctx.tenantId, MAPLE_HOA);
+    if (!file || !req) throw new Error("seed missing");
+    const undated = { ...file, closingDate: UNKNOWN_CLOSING_DATE };
+    for (const level of [1, 2, 3] as const) {
+      const context = buildChaseContext(rt.ctx, undated, req, level, DEMO_NOW, rt.users.processor);
+      if (!context) throw new Error("no contact");
+      const text = [...context.facts, context.ask].join("\n");
+      expect(text).not.toContain("2099");
+      expect(text).not.toContain("Dec 31");
+      if (level > 1) expect(text).toContain("closing date is not set yet");
+    }
+    const dated = buildChaseContext(rt.ctx, file, req, 2, DEMO_NOW, rt.users.processor);
+    expect(dated?.facts).toContain(`Closing: ${file.closingDate}`);
+    expect(dated?.ask).toContain("Closing is ");
   });
 });
 

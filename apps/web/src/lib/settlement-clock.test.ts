@@ -1,3 +1,4 @@
+import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { earliestClosingDate } from "@clearfile/rules";
 import type { ClockView } from "@clearfile/workflows";
 import { describe, expect, it } from "vitest";
@@ -47,6 +48,21 @@ describe("clockDays", () => {
     const days = clockDays("2026-12-16", "2026-12-17");
     expect(days.at(-1)?.iso).toBe("2026-12-19");
     expect(days.find((d) => d.iso === "2026-12-17")?.isClosing).toBe(true);
+  });
+});
+
+describe("buildClockModel with no closing date", () => {
+  it("shows the clock as not started and the closing day as words", () => {
+    const model = buildClockModel(
+      view({
+        status: "unknown",
+        earliestClosingDate: null,
+        closingDate: UNKNOWN_CLOSING_DATE,
+        reason: "The closing date is not set yet, so the clock cannot be checked.",
+      }),
+    );
+    expect(model).toMatchObject({ chip: "Not started", closing: "Not set yet", roomDays: null });
+    expect(model.days).toEqual([]);
   });
 });
 

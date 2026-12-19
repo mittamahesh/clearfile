@@ -1,6 +1,17 @@
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
 
+/**
+ * The closing date of a file nobody has settled yet. It is a placeholder, never a real day: no
+ * message, due date or ranking may be built from it. Ask `isUnknownClosing`, never compare to it.
+ */
+export const UNKNOWN_CLOSING_DATE = "2099-12-31";
+
+/** True when a file's closing date has not been settled yet. */
+export function isUnknownClosing(date: string): boolean {
+  return date === UNKNOWN_CLOSING_DATE;
+}
+
 /** True only for a real calendar date written YYYY-MM-DD. */
 export function isIsoDate(value: string): boolean {
   if (!ISO_DATE.test(value)) return false;

@@ -1,4 +1,4 @@
-import type { TitleFile } from "@clearfile/core";
+import { isUnknownClosing, type TitleFile } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
 import { formatLongDate, formatShortDate } from "../format";
 import { isHeld, stageIndexOf, TODAY } from "./basics";
@@ -37,6 +37,9 @@ function nowDetail(file: TitleFile, stageIndex: number): string {
     return "Your Closing Disclosure is being checked. You will get it at least three business days before closing.";
   }
   if (stageIndex >= 7) return "Your closing is complete. Thank you.";
+  if (isUnknownClosing(file.closingDate)) {
+    return "Your signing date is not set yet. We will tell you as soon as it is.";
+  }
   return `Your signing is set for ${formatLongDate(file.closingDate)}. Bring a photo ID.`;
 }
 

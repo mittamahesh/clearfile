@@ -6,6 +6,7 @@ import {
   checkCallBack,
   evaluateRelease,
   type GateCheck,
+  isUnknownClosing,
   lastFour,
   ok,
   type PaymentInstructions,
@@ -75,7 +76,8 @@ export function buildReleaseInput(ctx: WorkflowContext, fileId: string): Result<
       subLedgerCents: trust.clientTotalCents,
     },
     cdReceivedOn: ctx.ledger.facts[fileId]?.cdReceivedOn ?? null,
-    consummationOn: file.closingDate,
+    // No closing date yet: pass nothing, so the Closing Disclosure clock cannot pass on a placeholder.
+    consummationOn: isUnknownClosing(file.closingDate) ? null : file.closingDate,
     isHoliday: holiday,
   });
 }

@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { addDays, can, type User } from "@clearfile/core";
+import { addDays, can, isUnknownClosing, type User } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
 import { TODAY } from "./basics";
 
@@ -29,9 +29,9 @@ function secretFrom(env: Record<string, string | undefined>): string {
   return configured !== undefined && configured !== "" ? configured : processSecret();
 }
 
-/** Links last 30 days past the closing date. */
+/** Links last 30 days past the closing date, or 30 days from today while it is not set yet. */
 export function expiryFor(closingDate: string): string {
-  return addDays(closingDate, 30);
+  return addDays(isUnknownClosing(closingDate) ? TODAY : closingDate, 30);
 }
 
 export function makeStatusToken(

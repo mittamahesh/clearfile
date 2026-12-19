@@ -1,4 +1,4 @@
-import type { Role } from "@clearfile/core";
+import { isUnknownClosing, type Role } from "@clearfile/core";
 import {
   activityStamp,
   daysBetween,
@@ -32,7 +32,12 @@ export function isMine(item: QueueItem, role: Role): boolean {
 }
 
 function openFiles(files: readonly FileCard[], now: string): FileCard[] {
-  return files.filter((file) => daysBetween(now, file.closesOn) >= 0 && file.stageIndex < 7);
+  return files.filter(
+    (file) =>
+      !isUnknownClosing(file.closesOn) &&
+      daysBetween(now, file.closesOn) >= 0 &&
+      file.stageIndex < 7,
+  );
 }
 
 /** The next closings, soonest first. */

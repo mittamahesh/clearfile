@@ -1,3 +1,4 @@
+import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
 import {
   activityStamp,
@@ -51,6 +52,8 @@ describe("dates", () => {
     expect(formatShortDate("2026-12-22")).toBe("Dec 22");
     expect(formatDayDate("2026-12-22")).toBe("Tue, Dec 22");
     expect(formatDayDate("2027-01-08")).toBe("Fri, Jan 8");
+    // A closing date nobody has settled is shown as words, never as the placeholder day.
+    expect(formatDayDate(UNKNOWN_CLOSING_DATE)).toBe("Not set yet");
     expect(formatLongDate("2026-12-22")).toBe("Tuesday, December 22");
   });
 

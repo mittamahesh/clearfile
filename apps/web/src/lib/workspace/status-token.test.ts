@@ -1,5 +1,7 @@
+import { addDays, UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { createDemoRuntime } from "@clearfile/workflows";
 import { describe, expect, it } from "vitest";
+import { TODAY } from "./basics";
 import { buildFileDetail } from "./file-model";
 import {
   checkStatusToken,
@@ -11,6 +13,14 @@ import {
 
 const env = { CLEARFILE_LINK_SECRET: "test-secret" };
 const rt = () => createDemoRuntime({ env: {} });
+
+describe("a status link for a file with no closing date", () => {
+  it("expires 30 days from today, not decades after a placeholder", () => {
+    expect(expiryFor(UNKNOWN_CLOSING_DATE)).toBe(addDays(TODAY, 30));
+    expect(expiryFor(UNKNOWN_CLOSING_DATE).startsWith("2099")).toBe(false);
+    expect(expiryFor(UNKNOWN_CLOSING_DATE).startsWith("2100")).toBe(false);
+  });
+});
 
 describe("makeStatusToken and checkStatusToken", () => {
   it("opens the file it was made for, until 30 days after closing", () => {

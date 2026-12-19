@@ -4,14 +4,20 @@ import { Card, Skeleton } from "@clearfile/ui";
 import { useEffect, useReducer, useRef } from "react";
 import { type FormState, readSampleAction } from "../../app/actions";
 import { INITIAL_INTAKE, intakeReducer } from "../../lib/intake-flow";
+import type { IntakeMode } from "../../lib/intake-mode";
 import { PageHeader } from "../page-header";
 import { IntakeStart } from "./intake-start";
 
+const NOT_YET =
+  "Reading a contract with AI is not switched on in this version yet. Use the Type the details tab.";
+const WENT_WRONG = "Something went wrong, and nothing was kept. Try again, or type the details.";
+
 /**
- * First step: give the assistant a contract. A good file or pasted text starts the real read on
- * the server (which redirects to the result). Anything it cannot read is turned away here.
+ * First step: give the assistant a contract, or type the details. A good file or pasted text
+ * starts the real read on the server (which redirects to the result). Anything it cannot read
+ * is turned away here, in plain words.
  */
-export function IntakeFlow() {
+export function IntakeFlow({ mode, aiReads }: { mode: IntakeMode; aiReads: boolean }) {
   const [state, dispatch] = useReducer(intakeReducer, INITIAL_INTAKE);
   const started = useRef(false);
   const reading = state.phase === "reading";
@@ -19,28 +25,40 @@ export function IntakeFlow() {
   useEffect(() => {
     if (!reading || started.current) return;
     started.current = true;
-    readSampleAction()
+    // Until contracts are read for real, the demo reads its one sample, and a live workspace says so.
+    const run: Promise<FormState> =
+      mode === "demo" ? readSampleAction() : Promise.resolve({ ok: false, message: NOT_YET });
+    run
       .then((result: FormState) => {
         if (result && !result.ok) dispatch({ type: "failed", message: result.message });
       })
-      .catch(() => undefined)
+      .catch(() => dispatch({ type: "failed", message: WENT_WRONG }))
       .finally(() => {
         started.current = false;
       });
-  }, [reading]);
+  }, [reading, mode]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="New file"
         crumbs={[{ label: "Files", href: "/files" }, { label: "New file" }]}
-        subtitle="Drop in a contract. The assistant reads it, and you check what it found."
+        subtitle="Drop in a contract and check what the assistant found, or type the details yourself."
       />
       {state.phase === "idle" || state.phase === "error" ? (
         <IntakeStart
+          mode={mode}
+          aiReads={aiReads}
           problem={state.phase === "error" ? state.message : undefined}
-          onFile={(file) => dispatch({ type: "drop", fileName: file.name, size: file.size })}
-          onPaste={(text) => dispatch({ type: "paste", text })}
+          onSample={() => {
+            dispatch({ type: "drop", fileName: "Sample purchase agreement.pdf", size: 1_400_000 });
+          }}
+          onFile={(file) => {
+            dispatch({ type: "drop", fileName: file.name, size: file.size });
+          }}
+          onPaste={(text) => {
+            dispatch({ type: "paste", text });
+          }}
         />
       ) : (
         <Card padding="lg" className="max-w-3xl" aria-busy="true">

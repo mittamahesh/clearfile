@@ -12,6 +12,7 @@ export {
 export {
   applyDocuments,
   buildChecklist,
+  checklistSize,
   confirmRequirement,
   isResolved,
   type PracticeRules,
@@ -20,7 +21,15 @@ export {
   waiveRequirement,
 } from "./checklist";
 export { type Context, createContext } from "./context";
-export { addDays, dateOf, dayOfWeek, daysBetween, isIsoDate } from "./dates";
+export {
+  addDays,
+  dateOf,
+  dayOfWeek,
+  daysBetween,
+  isIsoDate,
+  isUnknownClosing,
+  UNKNOWN_CLOSING_DATE,
+} from "./dates";
 export { type Deps, fixedClock, sequentialIds, systemDeps, testDeps } from "./deps";
 export { checkExtraction, quoteIsOnPage } from "./documents";
 export type { DraftInput } from "./drafts";

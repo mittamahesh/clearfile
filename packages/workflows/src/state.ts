@@ -147,6 +147,8 @@ export interface FileFacts {
   credits: Credit[];
   /** Who signed off the settlement and when, or null while it is still open. */
   settlementSignoff: { userId: string; at: string } | null;
+  /** The purchase price a person typed in when the file was started by hand, in cents. */
+  purchasePriceCents?: number | null;
 }
 
 export interface TrustAccount {

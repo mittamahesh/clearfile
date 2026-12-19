@@ -10,6 +10,7 @@ import {
   type User,
 } from "@clearfile/core";
 import type { Attachment } from "./adapters";
+import { hasClosingDate } from "./new-file";
 import { syncQueue } from "./queue-sync";
 import { refreshRequirement } from "./requirements";
 import type { WorkflowContext } from "./state";
@@ -38,6 +39,11 @@ export function startFile(
   if (ctx.store.requirements.list(ctx.tenantId).some((r) => r.fileId === fileId)) {
     return refuse("The checklist is already built");
   }
+  if (!hasClosingDate(file)) return refuse("Add the closing date first.");
+  const missing = (["buyer", "seller"] as const).filter(
+    (role) => !file.parties.some((p) => p.role === role),
+  );
+  if (missing.length > 0) return refuse(`Add the ${missing.join(" and ")} name first`);
   const unsettled = unsettledContractFields(ctx, fileId);
   if (unsettled.length > 0) {
     return refuse(`Settle these contract fields first: ${unsettled.join(", ")}`);

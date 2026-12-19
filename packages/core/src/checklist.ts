@@ -1,4 +1,4 @@
-import { addDays } from "./dates";
+import { addDays, isUnknownClosing } from "./dates";
 import type {
   Document,
   DocumentKind,
@@ -132,8 +132,18 @@ function templatesFor(file: TitleFile): Template[] {
   return items;
 }
 
-/** The requirement list for a new file, by file type and state practice model. Ids are stable. */
+/** How many requirements a file will have once it starts. Needs no closing date. */
+export function checklistSize(file: TitleFile): number {
+  return templatesFor(file).length;
+}
+
+/**
+ * The requirement list for a new file, by file type and state practice model. Ids are stable.
+ * Due dates count back from the closing date, so a file whose closing date is not set yet gets no
+ * list at all: a due date made from a placeholder would be an invented date.
+ */
 export function buildChecklist(file: TitleFile): Requirement[] {
+  if (isUnknownClosing(file.closingDate)) return [];
   return templatesFor(file).map((t) => ({
     id: `${file.id}:${t.code}`,
     tenantId: file.tenantId,

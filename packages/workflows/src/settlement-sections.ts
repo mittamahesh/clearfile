@@ -1,9 +1,12 @@
-import type { TitleFile } from "@clearfile/core";
+import { isUnknownClosing, type TitleFile } from "@clearfile/core";
 import { payoffTotal, prorateAnnualPropertyTax, prorateHoaDues } from "@clearfile/rules";
 import { acceptedCents, acceptedValue } from "./document-checks";
 import { money } from "./format";
 import type { PayoffView, ProrationView } from "./settlement-types";
 import type { DocumentReading, FileFacts } from "./state";
+
+/** Why a figure that counts days to closing stays unknown until a person sets the date. */
+const NO_CLOSING_DATE = "The closing date is not set yet, so this cannot be worked out.";
 
 const NO_PAYOFF_DISPLAY = {
   quoted: "unknown",
@@ -41,6 +44,7 @@ export function payoffSection(
   if (!file.parties.some((p) => p.role === "payoffLender")) {
     return payoffUnknown("There is no loan to pay off on this file.", "not-applicable");
   }
+  if (isUnknownClosing(file.closingDate)) return payoffUnknown(NO_CLOSING_DATE);
   const quoted = reading ? acceptedCents(reading, "payoff_amount") : null;
   const perDiem = reading ? acceptedCents(reading, "per_diem") : null;
   const goodThrough = reading ? acceptedValue(reading, "good_through_date") : null;
@@ -123,6 +127,7 @@ export function taxSection(
   facts: FileFacts | undefined,
   reading: DocumentReading | undefined,
 ): ProrationView {
+  if (isUnknownClosing(file.closingDate)) return prorationUnknown(NO_CLOSING_DATE);
   const annual = reading ? acceptedCents(reading, "tax_amount") : null;
   if (annual === null || facts === undefined)
     return prorationUnknown("The tax bill has not been read.");
@@ -144,6 +149,7 @@ export function hoaSection(
   facts: FileFacts | undefined,
   reading: DocumentReading | undefined,
 ): ProrationView {
+  if (isUnknownClosing(file.closingDate)) return prorationUnknown(NO_CLOSING_DATE);
   const dues = reading ? acceptedCents(reading, "monthly_dues") : null;
   if (dues === null || facts === undefined)
     return prorationUnknown("The HOA statement has not been read.");

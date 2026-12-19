@@ -4,6 +4,7 @@ import {
   createDraft,
   type DraftMessage,
   daysBetween,
+  isUnknownClosing,
   markDraftSent,
   ok,
   type Requirement,
@@ -107,18 +108,24 @@ export function buildChaseContext(
   const prior = lastSent(ctx, ctx.ledger.chases[req.id] ?? []);
   const asked =
     prior === null ? [] : [`We first asked ${daysBetween(prior.day, day)} days ago (${prior.day})`];
+  // A closing date nobody has settled is a placeholder: never print it, say it is not set.
+  const closing = isUnknownClosing(file.closingDate) ? null : shortDate(file.closingDate);
   const facts = [
     `Property: ${file.address}`,
     `Needed: ${req.label}`,
     `Due: ${req.dueAt}`,
-    `Closing: ${file.closingDate}`,
+    `Closing: ${closing === null ? "not set yet" : file.closingDate}`,
     ...(late > 0 ? [`Days overdue: ${late}`] : []),
     ...asked,
   ];
   const ask = [
     `Please send the ${req.label.toLowerCase()} for ${file.address}. We need it by ${shortDate(req.dueAt)}.`,
-    `Second request: we still do not have the ${req.label.toLowerCase()} for ${file.address}. Closing is ${shortDate(file.closingDate)}, so please send it today.`,
-    `Escalation for the manager: ${req.label} for ${file.address} is ${late} days overdue after two requests, and closing is ${shortDate(file.closingDate)}. Please step in or call the other side.`,
+    closing === null
+      ? `Second request: we still do not have the ${req.label.toLowerCase()} for ${file.address}. The closing date is not set yet. Please send it today.`
+      : `Second request: we still do not have the ${req.label.toLowerCase()} for ${file.address}. Closing is ${closing}, so please send it today.`,
+    closing === null
+      ? `Escalation for the manager: ${req.label} for ${file.address} is ${late} days overdue after two requests, and the closing date is not set yet. Please step in or call the other side.`
+      : `Escalation for the manager: ${req.label} for ${file.address} is ${late} days overdue after two requests, and closing is ${closing}. Please step in or call the other side.`,
   ][level - 1] as string;
   return {
     fileId: file.id,

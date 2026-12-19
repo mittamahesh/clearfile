@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dateOf, dayOfWeek, daysBetween, isIsoDate } from "./dates";
+import {
+  addDays,
+  dateOf,
+  dayOfWeek,
+  daysBetween,
+  isIsoDate,
+  isUnknownClosing,
+  UNKNOWN_CLOSING_DATE,
+} from "./dates";
 
 describe("dates", () => {
   it("validates calendar dates", () => {
@@ -32,5 +40,17 @@ describe("dates", () => {
 
   it("takes the date part of a timestamp", () => {
     expect(dateOf("2026-03-02T09:00:00.000Z")).toBe("2026-03-02");
+  });
+});
+
+describe("the unknown closing date", () => {
+  it("is one placeholder, and only that placeholder counts as unknown", () => {
+    expect(isUnknownClosing(UNKNOWN_CLOSING_DATE)).toBe(true);
+    expect(isUnknownClosing("2026-12-22")).toBe(false);
+    expect(isUnknownClosing("")).toBe(false);
+  });
+
+  it("is a real calendar day, so a careless date sum would not throw", () => {
+    expect(isIsoDate(UNKNOWN_CLOSING_DATE)).toBe(true);
   });
 });

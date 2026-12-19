@@ -1,5 +1,5 @@
 import { isResolved } from "./checklist";
-import { addDays, dateOf, daysBetween } from "./dates";
+import { addDays, dateOf, daysBetween, isUnknownClosing } from "./dates";
 import type { ExtractedValue, QueueItem, Requirement, Severity, TitleFile } from "./schemas";
 import { SEVERITIES } from "./schemas";
 
@@ -61,10 +61,18 @@ const CRITICAL_WINDOW_DAYS = 3;
 /** Days ahead that count as "due soon". */
 const DUE_SOON_DAYS = 2;
 
+/** Closing within the critical window. A file with no closing date set is never "closing soon". */
+function isClosingSoon(file: TitleFile, today: string): boolean {
+  return (
+    !isUnknownClosing(file.closingDate) &&
+    daysBetween(today, file.closingDate) <= CRITICAL_WINDOW_DAYS
+  );
+}
+
 function requirementItem(file: TitleFile, req: Requirement, today: string): QueueItem | null {
   if (isResolved(req)) return null;
   const overdue = req.dueAt < today;
-  const closingSoon = daysBetween(today, file.closingDate) <= CRITICAL_WINDOW_DAYS;
+  const closingSoon = isClosingSoon(file, today);
   let severity: Severity = "low";
   if (overdue && closingSoon) severity = "critical";
   else if (overdue) severity = "high";
@@ -102,7 +110,7 @@ export function buildQueue(
     const item = requirementItem(file, req, today);
     if (item !== null) items.push(item);
   }
-  const closingSoon = daysBetween(today, file.closingDate) <= CRITICAL_WINDOW_DAYS;
+  const closingSoon = isClosingSoon(file, today);
   for (const c of conflicts.filter(mine)) {
     items.push({
       id: `queue:${c.id}`,

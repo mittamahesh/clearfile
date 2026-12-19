@@ -1,4 +1,4 @@
-import type { TitleFile } from "@clearfile/core";
+import { isUnknownClosing, type TitleFile } from "@clearfile/core";
 import {
   earliestClosingDate,
   evaluateTolerance,
@@ -99,6 +99,15 @@ export function feesSection(
 export function clockSection(file: TitleFile, facts: FileFacts | undefined): ClockView {
   const base = { closingDate: file.closingDate, restartedByCredit: false } as const;
   const received = facts?.cdReceivedOn ?? null;
+  if (isUnknownClosing(file.closingDate)) {
+    return {
+      ...base,
+      status: "unknown",
+      cdReceivedOn: received,
+      earliestClosingDate: null,
+      reason: "The closing date is not set yet, so the clock cannot be checked.",
+    };
+  }
   if (received === null) {
     return {
       ...base,

@@ -2,18 +2,26 @@ import { describe, expect, it } from "vitest";
 import {
   applyDocuments,
   buildChecklist,
+  checklistSize,
   confirmRequirement,
   isResolved,
   practiceModelForState,
   practiceRules,
   waiveRequirement,
 } from "./checklist";
+import { UNKNOWN_CLOSING_DATE } from "./dates";
 import type { Requirement } from "./schemas";
 import { makeDocument, makeFile } from "./testing";
 
 const codes = (file = makeFile()) => buildChecklist(file).map((r) => r.code);
 
 describe("buildChecklist", () => {
+  it("builds nothing while the closing date is unknown, so no due date is invented", () => {
+    const file = makeFile({ closingDate: UNKNOWN_CLOSING_DATE });
+    expect(buildChecklist(file)).toEqual([]);
+    expect(checklistSize(file)).toBe(buildChecklist(makeFile()).length);
+  });
+
   it("builds a purchase checklist with a payoff when a payoff lender is a party", () => {
     expect(codes()).toEqual([
       "purchase-contract",

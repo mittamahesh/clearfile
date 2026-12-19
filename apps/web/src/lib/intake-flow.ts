@@ -1,3 +1,5 @@
+import { intakeSizeProblem } from "./intake-limits";
+
 export type IntakeState =
   { phase: "idle" } | { phase: "reading"; fileName: string } | { phase: "error"; message: string };
 
@@ -26,7 +28,7 @@ export const INITIAL_INTAKE: IntakeState = { phase: "idle" };
 export function intakeReducer(_state: IntakeState, event: IntakeEvent): IntakeState {
   switch (event.type) {
     case "drop": {
-      const problem = validateUpload(event.fileName, event.size);
+      const problem = validateUpload(event.fileName, event.size) ?? intakeSizeProblem(event.size);
       return problem
         ? { phase: "error", message: problem }
         : { phase: "reading", fileName: event.fileName };

@@ -29,6 +29,7 @@ import { makePdf, ScriptedTransport, TAX_BILL_LINES } from "../lib/workspace/tes
 import {
   approveFollowUpAction,
   closeItemAction,
+  enterDetailsAction,
   markReviewedAction,
   readDocumentAction,
   readSampleAction,
@@ -146,6 +147,52 @@ describe("commands run as the person acting", () => {
     expect((await verifyAuditAction())?.message).toMatch(/intact/);
     jar.set(ACTOR_COOKIE, "processor");
     expect((await verifyAuditAction())?.ok).toBe(false);
+  });
+});
+
+describe("typing the details of a deal", () => {
+  const deal = {
+    address: "27 Willow Court",
+    buyer: "Priya Natarajan",
+    seller: "Tomas Brandvold",
+    price: "425000",
+    closingDate: "2027-02-12",
+  };
+
+  it("opens a new file and goes to it", async () => {
+    await expect(enterDetailsAction(null, form(deal))).rejects.toThrow(
+      /^redirect:\/files\/new\?file=file-new-/,
+    );
+    const rt = await getWorkspace();
+    expect(
+      rt.ctx.store.files.list(rt.ctx.tenantId).some((file) => file.address === "27 Willow Court"),
+    ).toBe(true);
+    expect(revalidate).toHaveBeenCalled();
+  });
+
+  it("answers each wrong box in plain words and opens nothing", async () => {
+    const rt = await getWorkspace();
+    const before = rt.ctx.store.files.list(rt.ctx.tenantId).length;
+    const result = await enterDetailsAction(null, form({ ...deal, address: "", price: "12.5" }));
+    expect(result).toMatchObject({
+      ok: false,
+      problems: { address: "Enter the property address." },
+    });
+    expect(rt.ctx.store.files.list(rt.ctx.tenantId)).toHaveLength(before);
+    expect(redirectTo).not.toHaveBeenCalled();
+  });
+
+  it("saves changes to a file already open without leaving the page", async () => {
+    await expect(enterDetailsAction(null, form({ ...deal, seller: "" }))).rejects.toThrow();
+    const rt = await getWorkspace();
+    const file = rt.ctx.store.files
+      .list(rt.ctx.tenantId)
+      .find((f) => f.address === "27 Willow Court");
+    redirectTo.mockClear();
+    const saved = await enterDetailsAction(null, form({ ...deal, fileId: file?.id ?? "" }));
+    expect(saved).toMatchObject({ ok: true });
+    expect(redirectTo).not.toHaveBeenCalled();
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, file?.id ?? "")?.parties).toHaveLength(2);
   });
 });
 

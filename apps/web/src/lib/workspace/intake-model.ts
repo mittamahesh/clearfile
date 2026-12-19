@@ -1,4 +1,4 @@
-import { buildChecklist, type TitleFile } from "@clearfile/core";
+import { checklistSize, type TitleFile } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
 import { documentsOf } from "./documents";
 import { buildReviewModel, type ReviewModel } from "./review-model";
@@ -29,7 +29,7 @@ export function intakeModel(ctx: WorkflowContext, fileId: string): IntakeModel |
   return {
     file: { id: file.id, address: file.address, closesOn: file.closingDate, stage: file.stage },
     review,
-    requirementsCount: buildChecklist(file).length,
+    requirementsCount: checklistSize(file),
     unresolved: review.fields.filter((f) => f.status !== "accepted").map((f) => f.label),
   };
 }

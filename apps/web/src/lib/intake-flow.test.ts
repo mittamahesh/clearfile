@@ -23,6 +23,21 @@ describe("intakeReducer", () => {
     });
   });
 
+  it("turns away a file the server cannot take yet, in plain words", () => {
+    const big = intakeReducer(INITIAL_INTAKE, { type: "drop", fileName: "a.pdf", size: 5_000_000 });
+    expect(big).toEqual({
+      phase: "error",
+      message: "That file is too big for this server. Use a PDF under 4 MB for now.",
+    });
+    // Over 25 MB keeps its own, older message.
+    const huge = intakeReducer(INITIAL_INTAKE, {
+      type: "drop",
+      fileName: "a.pdf",
+      size: MAX_BYTES + 1,
+    });
+    expect(huge.phase === "error" && huge.message).toMatch(/25 MB/);
+  });
+
   it("goes to an error with the reason for a bad file", () => {
     const next = intakeReducer(INITIAL_INTAKE, { type: "drop", fileName: "a.exe", size: 10 });
     expect(next.phase).toBe("error");

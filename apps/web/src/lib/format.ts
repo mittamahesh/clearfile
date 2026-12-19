@@ -1,3 +1,5 @@
+import { isUnknownClosing } from "@clearfile/core";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = [
   "January",
@@ -76,8 +78,9 @@ export function formatFullDate(value: string): string {
   return `${MONTHS[p.month - 1]} ${p.day}, ${p.year}`;
 }
 
-/** "Tue, Dec 22" */
+/** "Tue, Dec 22", or "Not set yet" for a file whose closing date nobody has settled. */
 export function formatDayDate(value: string): string {
+  if (isUnknownClosing(value)) return "Not set yet";
   const p = parseLocal(value);
   return `${DAYS[weekday(p)]}, ${MONTHS[p.month - 1]} ${p.day}`;
 }

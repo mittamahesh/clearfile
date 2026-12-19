@@ -74,7 +74,7 @@ test.describe("Type the details, saved in the office", () => {
     const entered = page.getByText(/Details entered by hand:/);
     await expect(entered).toContainText(`address ${address}`);
     await expect(entered).toContainText("price $425,000.00");
-    await expect(entered).toContainText("closing 2027-02-12");
+    await expect(entered).toContainText("closing Feb 12");
     await expect(entered).toContainText("(entered by Pat Example)");
     await expect(page.getByText("Opened the file.")).toBeVisible();
     await expect(page.getByText("0 on file")).toBeVisible();

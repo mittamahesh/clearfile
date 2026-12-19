@@ -1,5 +1,6 @@
 import { can } from "@clearfile/core";
-import { Card, Chip, ProgressStepper } from "@clearfile/ui";
+import { Callout, Card, Chip, ProgressStepper } from "@clearfile/ui";
+import { isNewFileId } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActivityCard } from "../../../../components/files/activity-card";
@@ -73,6 +74,17 @@ export default async function FilePage({ params, searchParams }: Props) {
           </>
         }
       />
+
+      {record.stage === "intake" && isNewFileId(record.id) ? (
+        <Callout tone="info" title="This file has not started yet">
+          <span className="flex flex-wrap items-center gap-3">
+            Check its details, then start it to build the checklist.
+            <LinkButton href={`/files/new?file=${record.id}`}>
+              Finish and start this file
+            </LinkButton>
+          </span>
+        </Callout>
+      ) : null}
 
       <Card as="section" aria-label="File stages" padding="lg">
         <ProgressStepper

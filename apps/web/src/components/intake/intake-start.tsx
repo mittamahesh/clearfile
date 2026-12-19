@@ -2,22 +2,36 @@
 
 import { Button, Callout, Card, cx, Icon, Tabs, Textarea } from "@clearfile/ui";
 import { type DragEvent, useState } from "react";
+import type { IntakeMode } from "../../lib/intake-mode";
+import { TypedDetailsForm } from "./typed-details-form";
 
 export type IntakeStartProps = {
-  onFile: (file: { name: string; size: number }) => void;
+  /** The demo has a sample contract to try. A live workspace has none. */
+  mode: IntakeMode;
+  /** True when the server can read a contract with AI. */
+  aiReads: boolean;
+  onFile: (file: File) => void;
+  onSample: () => void;
   onPaste: (text: string) => void;
   /** Shown above the choices when the last try failed. */
   problem?: string | undefined;
 };
 
-function Dropzone({ onFile }: Pick<IntakeStartProps, "onFile">) {
+const DEMO_NOTE =
+  "Demo mode: the recorded assistant has only seen one contract, the sample for 310 Birch Ln, so whatever you add, that is the one it reads. It is read three times for real, and nothing is sent to anyone.";
+
+function Dropzone({
+  onFile,
+  onSample,
+  mode,
+}: Pick<IntakeStartProps, "onFile" | "onSample" | "mode">) {
   const [dragging, setDragging] = useState(false);
 
   function onDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
     setDragging(false);
     const file = event.dataTransfer.files[0];
-    if (file) onFile({ name: file.name, size: file.size });
+    if (file) onFile(file);
   }
 
   return (
@@ -47,7 +61,7 @@ function Dropzone({ onFile }: Pick<IntakeStartProps, "onFile">) {
           className="sr-only"
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) onFile({ name: file.name, size: file.size });
+            if (file) onFile(file);
             event.target.value = "";
           }}
         />
@@ -55,16 +69,18 @@ function Dropzone({ onFile }: Pick<IntakeStartProps, "onFile">) {
           Choose a file
         </span>
       </label>
-      <p className="m-0 text-center text-sm text-muted">
-        No contract handy?{" "}
-        <button
-          type="button"
-          onClick={() => onFile({ name: "Sample purchase agreement.pdf", size: 1_400_000 })}
-          className="rounded-sm font-medium text-accent underline underline-offset-2"
-        >
-          Try the sample contract
-        </button>
-      </p>
+      {mode === "demo" ? (
+        <p className="m-0 text-center text-sm text-muted">
+          No contract handy?{" "}
+          <button
+            type="button"
+            onClick={onSample}
+            className="rounded-sm font-medium text-accent underline underline-offset-2"
+          >
+            Try the sample contract
+          </button>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -90,7 +106,14 @@ function PasteBox({ onPaste }: Pick<IntakeStartProps, "onPaste">) {
 }
 
 /** First step: give the assistant a contract. */
-export function IntakeStart({ onFile, onPaste, problem }: IntakeStartProps) {
+export function IntakeStart({
+  mode,
+  aiReads,
+  onFile,
+  onSample,
+  onPaste,
+  problem,
+}: IntakeStartProps) {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       {problem ? (
@@ -102,15 +125,22 @@ export function IntakeStart({ onFile, onPaste, problem }: IntakeStartProps) {
         <Tabs
           label="How to add the contract"
           tabs={[
-            { id: "upload", label: "Upload a file", content: <Dropzone onFile={onFile} /> },
+            {
+              id: "upload",
+              label: "Upload a file",
+              content: <Dropzone onFile={onFile} onSample={onSample} mode={mode} />,
+            },
             { id: "paste", label: "Paste text", content: <PasteBox onPaste={onPaste} /> },
+            { id: "type", label: "Type the details", content: <TypedDetailsForm /> },
           ]}
         />
       </Card>
       <Callout tone="neutral">
-        Demo mode: the recorded assistant has only seen one contract, the sample for 310 Birch Ln,
-        so whatever you add, that is the one it reads. It is read three times for real, and nothing
-        is sent to anyone.
+        {mode === "demo"
+          ? DEMO_NOTE
+          : aiReads
+            ? "The assistant reads your contract with AI. Every value comes with its quote and page, and anything it is not sure of is left for you."
+            : "Reading a contract with AI is not switched on for this workspace. Type the details of the deal instead. Every value is saved as entered by you."}
       </Callout>
     </div>
   );

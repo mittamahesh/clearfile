@@ -22,6 +22,7 @@ import {
   startFileNow,
   verifyAudit,
 } from "../lib/workspace/commands";
+import { enterDetailsNow, type TypedState, typedFromForm } from "../lib/workspace/new-file";
 import { uploadPdf } from "../lib/workspace/upload";
 
 /** What a form shows after it ran: null before the first try. */
@@ -130,6 +131,26 @@ export async function verifyAuditAction(): Promise<FormState> {
 export async function readSampleAction(): Promise<FormState> {
   const result = await run((rt, actor) => readSampleContract(rt, actor));
   if (result.ok) redirect(`/files/new?file=${SAMPLE_CONTRACT.fileId}`);
+  return result;
+}
+
+/**
+ * "Type the details": a person enters the deal themselves, so no AI is involved. With a `fileId`
+ * it completes a file still at intake; without one it opens a new file and goes to it.
+ */
+export async function enterDetailsAction(_: TypedState, data: FormData): Promise<TypedState> {
+  const fileId = text(data, "fileId");
+  const [rt, actor] = [await getWorkspace(), await getActor()];
+  const result = enterDetailsNow(
+    rt,
+    actor,
+    typedFromForm((key) => text(data, key)),
+    fileId === "" ? undefined : fileId,
+  );
+  revalidatePath("/", "layout");
+  if (result.ok && fileId === "" && result.fileId !== undefined) {
+    redirect(`/files/new?file=${result.fileId}`);
+  }
   return result;
 }
 

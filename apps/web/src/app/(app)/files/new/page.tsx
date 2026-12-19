@@ -1,12 +1,16 @@
 import { Chip } from "@clearfile/ui";
+import { isNewFileId } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActionForm, SubmitButton } from "../../../../components/action-form";
 import { IntakeFlow } from "../../../../components/intake/intake-flow";
+import { TypedFileView } from "../../../../components/intake/typed-file-view";
 import { PageHeader } from "../../../../components/page-header";
 import { ReviewPanel } from "../../../../components/review/review-panel";
+import { intakeMode } from "../../../../lib/intake-mode";
 import { getWorkspace } from "../../../../lib/runtime";
 import { intakeFiles, intakeModel } from "../../../../lib/workspace/intake-model";
+import { detailsOfFile, missingToStart } from "../../../../lib/workspace/new-file";
 import { startFileAction } from "../../../actions";
 
 export const metadata: Metadata = { title: "New file" };
@@ -23,7 +27,22 @@ export default async function NewFilePage({ searchParams }: Props) {
   const target =
     wanted ?? intakeFiles(rt.ctx).find((file) => intakeModel(rt.ctx, file.id) !== null)?.id ?? null;
   const model = target === null ? null : intakeModel(rt.ctx, target);
-  if (model === null) return <IntakeFlow />;
+  if (model === null) {
+    // A file a person typed in has no contract to review: show what they entered.
+    const details =
+      known?.stage === "intake" && isNewFileId(known.id) ? detailsOfFile(rt.ctx, known.id) : null;
+    if (known !== undefined && details !== null) {
+      return (
+        <TypedFileView
+          fileId={known.id}
+          title={known.address}
+          defaults={details}
+          missing={missingToStart(rt, known.id)}
+        />
+      );
+    }
+    return <IntakeFlow mode={intakeMode(process.env)} aiReads={rt.mode === "live"} />;
+  }
 
   const waiting = model.unresolved.length > 0;
   return (

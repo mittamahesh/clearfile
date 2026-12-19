@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ACTOR_COOKIE, parseActingRole } from "../lib/acting-user";
 import { getActor } from "../lib/actor";
+import { assertActAsAllowed, requireSession, signedInEmail } from "../lib/auth/current";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
 import {
   type ActionResult,
@@ -43,7 +44,9 @@ async function run(
   return result;
 }
 
+/** Local demo only. With sign-in on this refuses, so nobody can become a different role. */
 export async function setActAs(data: FormData): Promise<void> {
+  assertActAsAllowed();
   (await cookies()).set(ACTOR_COOKIE, parseActingRole(text(data, "role")), {
     path: "/",
     sameSite: "lax",
@@ -93,6 +96,8 @@ export async function simulateInboundAction(_: FormState, data: FormData): Promi
  * checked and read, and never written anywhere (docs/decisions/0008-uploaded-documents.md).
  */
 export async function uploadPdfAction(_: FormState, data: FormData): Promise<FormState> {
+  // Sign-in is checked first, so a request with no session is turned away before its file is read.
+  const person = await signedInEmail();
   const file = data.get("file");
   const chosen = file instanceof File ? file : null;
   const bytes = chosen === null ? new Uint8Array(0) : new Uint8Array(await chosen.arrayBuffer());
@@ -102,6 +107,7 @@ export async function uploadPdfAction(_: FormState, data: FormData): Promise<For
       kind: text(data, "kind"),
       fileName: chosen?.name ?? "",
       bytes,
+      person,
     }),
   );
 }
@@ -125,6 +131,10 @@ export async function startFileAction(_: FormState, data: FormData): Promise<For
 
 /** Throws away every change made in this session and plays the morning again from the seed. */
 export async function resetDemoAction(): Promise<FormState> {
+  const session = await requireSession();
+  if (session !== null && session.role !== "manager") {
+    return { ok: false, message: "Only a manager can start the demo over while sign-in is on." };
+  }
   resetRuntime();
   await getWorkspace();
   revalidatePath("/", "layout");

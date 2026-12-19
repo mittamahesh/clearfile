@@ -8,7 +8,6 @@ import {
   StatGroup,
 } from "@clearfile/ui";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { LinkButton } from "../../../components/link-button";
 import { PageHeader } from "../../../components/page-header";
 import { ResetDemo } from "../../../components/reset-demo";
@@ -18,7 +17,7 @@ import { ReleaseListCard } from "../../../features/money-gate/components/release
 import { LOCK_COPY } from "../../../features/money-gate/gate-copy";
 import { buildGateModel } from "../../../features/money-gate/gate-model";
 import { buildReleaseList, countReleases } from "../../../features/money-gate/release-list";
-import { ACTOR_COOKIE, parseActingRole } from "../../../lib/acting-user";
+import { getActingRole } from "../../../lib/auth/current";
 import { primeDemo } from "../../../lib/demo-prime";
 import { parseDemoState } from "../../../lib/demo-state";
 import { resolveFileId } from "../../../lib/file-resolve";
@@ -75,7 +74,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Search
 
   const rt = getRuntime();
   await primeDemo(rt);
-  const role = parseActingRole((await cookies()).get(ACTOR_COOKIE)?.value);
+  const role = await getActingRole();
   const rows = buildReleaseList(rt, role);
   const wanted = first(params.file);
   const chosen = wanted ? resolveFileId(rt.ctx, wanted) : null;

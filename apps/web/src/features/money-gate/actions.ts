@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { ACTOR_COOKIE, type ActingRole, parseActingRole } from "../../lib/acting-user";
+import { assertActAsAllowed, getActingRole } from "../../lib/auth/current";
 import { primeDemo } from "../../lib/demo-prime";
 import { resolveFileId } from "../../lib/file-resolve";
 import { getRuntime } from "../../lib/runtime";
@@ -22,9 +23,8 @@ const field = (data: FormData, name: string): string => {
   return typeof value === "string" ? value : "";
 };
 
-async function actingRole(): Promise<ActingRole> {
-  return parseActingRole((await cookies()).get(ACTOR_COOKIE)?.value);
-}
+/** Who is acting: the signed-in person's role, or (sign-in off, the local demo) the cookie's. */
+const actingRole = (): Promise<ActingRole> => getActingRole();
 
 function refresh(): void {
   revalidatePath("/money");
@@ -40,11 +40,12 @@ type Command = (
 
 /** Looks up the file and the person acting, runs one command, and refreshes the screens. */
 async function run(data: FormData, command: Command): Promise<ActionResult> {
+  const role = await actingRole();
   const rt = getRuntime();
   await primeDemo(rt);
   const fileId = resolveFileId(rt.ctx, field(data, "fileId"));
   if (fileId === null) return refused("That file could not be found.");
-  const result = command(rt, await actingRole(), fileId, data);
+  const result = command(rt, role, fileId, data);
   refresh();
   return result;
 }
@@ -81,6 +82,7 @@ export async function signOffAction(_: ActionResult | null, data: FormData) {
 
 /** Switches who the demo is acting as. It is remembered in a cookie for this browser. */
 export async function switchActorAction(data: FormData): Promise<void> {
+  assertActAsAllowed();
   (await cookies()).set(ACTOR_COOKIE, parseActingRole(field(data, "role")), {
     path: "/",
     sameSite: "lax",

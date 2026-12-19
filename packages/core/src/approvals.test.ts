@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordApproval, requestApproval, standingApprovals } from "./approvals";
+import { approvalBlocker, recordApproval, requestApproval, standingApprovals } from "./approvals";
 import type { User } from "./schemas";
 import { makeContext, makeUser, TENANT_A, TENANT_B } from "./testing";
 
@@ -281,5 +281,42 @@ describe("an approval tied to what was approved", () => {
           "{who} approved before approvals were tied to payment instructions, so it has to be given again",
       },
     ]);
+  });
+});
+
+describe("approvalBlocker", () => {
+  const draft = { type: "draft", id: "d1" } as const;
+  const client = makeUser({ id: "user-client", role: "client" });
+
+  it("says what would refuse the approval, in the words the steps use, and writes nothing", () => {
+    const ctx = makeContext();
+    expect(approvalBlocker(pat, cleo, draft.type)).toBeNull();
+    expect(approvalBlocker(pat, pat, draft.type)).toBe("You cannot approve your own request");
+    expect(approvalBlocker(client, cleo, draft.type)).toBe(
+      "A client cannot request approval of a draft",
+    );
+    expect(approvalBlocker(pat, client, draft.type)).toBe("A client cannot approve a draft");
+    // A subject only a closer may approve.
+    expect(approvalBlocker(pat, pat, "waiver")).toBe("A processor cannot approve a waiver");
+    expect(ctx.audit.list(TENANT_A)).toEqual([]);
+  });
+
+  it("agrees with what the steps then do", () => {
+    for (const requester of [pat, cleo, max, client]) {
+      for (const approver of [pat, cleo, max, client]) {
+        const ctx = officeWith(pat, cleo, max, client);
+        const blocked = approvalBlocker(requester, approver, draft.type);
+        const asked = requestApproval(ctx, requester, draft, 1);
+        if (!asked.ok) {
+          expect(blocked).toBe(asked.reason);
+          continue;
+        }
+        const recorded = recordApproval(ctx, approver, asked.value.id);
+        expect(blocked === null, `${requester.role} asks, ${approver.role} approves`).toBe(
+          recorded.ok,
+        );
+        if (!recorded.ok) expect(blocked).toBe(recorded.reason);
+      }
+    }
   });
 });

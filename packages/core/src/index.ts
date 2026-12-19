@@ -1,5 +1,6 @@
 export {
   type ApprovalStanding,
+  approvalBlocker,
   recordApproval,
   requestApproval,
   standingApprovals,

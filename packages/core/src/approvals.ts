@@ -68,6 +68,26 @@ function summary(a: Approval, counting: number): string {
   return `${a.status} ${counting}/${a.requiredApprovers}`;
 }
 
+/**
+ * Why `approver` could not approve a request `requester` opens for this kind of subject, or null
+ * when nothing stops them. It writes nothing. Run it before opening a request, so a refusal that
+ * is already certain never leaves a pending request or an audit entry behind.
+ */
+export function approvalBlocker(
+  requester: User,
+  approver: User,
+  subjectType: ApprovalSubject["type"],
+): string | null {
+  const actions = SUBJECT_ACTIONS[subjectType];
+  if (!can(requester, actions.request, { tenantId: requester.tenantId })) {
+    return `A ${requester.role} cannot request approval of a ${subjectType}`;
+  }
+  if (!can(approver, actions.approve, { tenantId: requester.tenantId })) {
+    return `A ${approver.role} cannot approve a ${subjectType}`;
+  }
+  return approver.id === requester.id ? "You cannot approve your own request" : null;
+}
+
 /** Opens an approval request. The requester can never be one of the approvers. */
 export function requestApproval(
   ctx: Context,

@@ -1,6 +1,8 @@
 import { type DraftContext, draftMessage, type ModelTransport } from "@clearfile/ai";
 import {
+  approvalBlocker,
   approveDraft,
+  can,
   createDraft,
   type DraftMessage,
   daysBetween,
@@ -256,6 +258,23 @@ export interface SendPeople {
 }
 
 /**
+ * What would refuse this approval, said before anything is written. The steps below each write
+ * to the store and the audit log, and the audit log can never be taken back, so a refusal that
+ * is already certain (the writer approving their own draft, a role that may not, a draft that is
+ * gone or no longer a draft) must not start them.
+ */
+function refusalBeforeApproving(
+  ctx: WorkflowContext,
+  draftId: string,
+  people: Pick<SendPeople, "requester" | "approver">,
+): string | null {
+  const draft = ctx.store.drafts.get(people.approver.tenantId, draftId);
+  if (draft === undefined) return "Draft not found";
+  if (draft.status !== "draft") return `Draft is already ${draft.status}`;
+  return approvalBlocker(people.requester, people.approver, "draft");
+}
+
+/**
  * Asks for the approval, records it and links it to the draft. The draft is then `approved` and
  * still not sent. Any refusal along the way stops the chain and the draft stays a draft.
  */
@@ -264,6 +283,8 @@ export function approveDraftOnly(
   draftId: string,
   people: Pick<SendPeople, "requester" | "approver">,
 ): Result<DraftMessage> {
+  const blocked = refusalBeforeApproving(ctx, draftId, people);
+  if (blocked !== null) return refuse(blocked);
   const asked = requestApproval(ctx, people.requester, { type: "draft", id: draftId }, 1);
   if (!asked.ok) return refuse(asked.reason);
   const approved = recordApproval(ctx, people.approver, asked.value.id);
@@ -282,6 +303,13 @@ export async function approveAndMarkSent(
   people: SendPeople,
   sender: Sender,
 ): Promise<Result<DraftMessage>> {
+  // Everything that can be known to fail is checked before the first write, so a refusal at the
+  // end (a sender who may not send) cannot leave an approval and its audit entries behind.
+  const blocked = refusalBeforeApproving(ctx, draftId, people);
+  if (blocked !== null) return refuse(blocked);
+  if (!can(people.sender, "draft:send", { tenantId: people.sender.tenantId })) {
+    return refuse(`A ${people.sender.role} cannot send`);
+  }
   const linked = approveDraftOnly(ctx, draftId, people);
   if (!linked.ok) return refuse(linked.reason);
   const sent = markDraftSent(ctx, people.sender, draftId);

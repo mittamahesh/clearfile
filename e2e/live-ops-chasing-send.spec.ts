@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
 import {
   dayIn,
+  savedApprovalTrail,
   savedDrafts,
   seedContact,
   signInOn,
@@ -48,12 +49,16 @@ test("will not tell the person who wrote a draft to switch who they act as", asy
   await signInOn(page, stack, "processor", `/files/${fileId}`);
   await page.getByRole("button", { name: "Run chasing now" }).click();
   await expect(page.getByText(/Drafted 1 follow-up/)).toBeVisible();
+  const before = await savedApprovalTrail(stack);
   await page
     .getByRole("region", { name: "Follow-ups" })
     .getByRole("button", { name: /Approve and send/ })
     .click();
   const refusal = page.getByText(/Pat Example wrote this draft, so someone else has to approve it/);
   await expect(refusal).toBeVisible();
+  // A refusal leaves nothing half-written: no pending approval request and no audit entry for one.
+  expect(await savedApprovalTrail(stack)).toEqual(before);
+  expect(await savedDrafts(stack)).toMatchObject([{ status: "draft" }]);
   // In a live office nobody can switch who they act as: they sign in as themselves.
   await expect(page.getByText(/Switch the person you are acting as/)).toHaveCount(0);
 });

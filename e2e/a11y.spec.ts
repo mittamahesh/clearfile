@@ -114,6 +114,8 @@ test("axe: intake after reading, with a choice still to make", async ({ page }) 
   await page.getByRole("button", { name: "Try the sample contract" }).click();
   await page.getByRole("button", { name: /Closing date/ }).click();
   await expect(page.getByRole("button", { name: "Use this value" })).toBeVisible();
+  // The sample contract arrives by a soft navigation; axe must not run before the title is set.
+  await expect(page).toHaveTitle(/Clearfile/);
   await expectNoViolations(page);
 });
 

@@ -7,11 +7,13 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { Command } from "../lib/command-search";
 import { isPaletteShortcut } from "../lib/command-search";
 import { activeNavId, MOBILE_NAV_IDS, type NavCounts, navEntries } from "../lib/navigation";
+import type { Theme } from "../lib/theme";
 import type { StaffRole } from "../lib/workspace/act-as";
 import { ActAsSwitcher } from "./act-as";
 import { CommandPalette } from "./command-palette";
 import { LinkButton } from "./link-button";
 import { SignedInPanel } from "./sign-out";
+import { ThemeMenu } from "./theme-menu";
 import { ToastProvider } from "./toast";
 
 export type ShellProps = {
@@ -21,6 +23,8 @@ export type ShellProps = {
   actor: { name: string; role: StaffRole; label: string };
   /** True when sign-in is on: the Act as switcher gives way to the person's name and Sign out. */
   signedIn: boolean;
+  /** The colour theme this browser chose. */
+  theme: Theme;
   counts: NavCounts;
   fileCommands: Command[];
 };
@@ -41,7 +45,15 @@ function SearchTrigger({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Sidebar on wide screens, tab bar on phones, and the search palette everywhere. */
-export function AppShell({ children, tenant, actor, signedIn, counts, fileCommands }: ShellProps) {
+export function AppShell({
+  children,
+  tenant,
+  actor,
+  signedIn,
+  theme,
+  counts,
+  fileCommands,
+}: ShellProps) {
   const pathname = usePathname();
   const activeId = activeNavId(pathname);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -95,10 +107,16 @@ export function AppShell({ children, tenant, actor, signedIn, counts, fileComman
           )}
         </aside>
         <div className="flex min-w-0 flex-col">
-          <MobileHeader onSearch={() => setPaletteOpen(true)} actor={actor} signedIn={signedIn} />
+          <MobileHeader
+            onSearch={() => setPaletteOpen(true)}
+            actor={actor}
+            signedIn={signedIn}
+            theme={theme}
+          />
           <div className="hidden items-center gap-4 px-8 pt-6 md:flex">
             <SearchTrigger onOpen={() => setPaletteOpen(true)} />
             <div className="flex-1" />
+            <ThemeMenu theme={theme} />
             <LinkButton href="/files/new">
               <Icon name="plus" size={16} />
               New file
@@ -129,10 +147,12 @@ function MobileHeader({
   onSearch,
   actor,
   signedIn,
+  theme,
 }: {
   onSearch: () => void;
   actor: ShellProps["actor"];
   signedIn: boolean;
+  theme: Theme;
 }) {
   return (
     <header className="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5 md:hidden">
@@ -141,6 +161,7 @@ function MobileHeader({
       <Button size="icon" aria-label="Search files and screens" onClick={onSearch}>
         <Icon name="search" />
       </Button>
+      <ThemeMenu theme={theme} />
       <details className="relative">
         <summary
           aria-label={

@@ -11,7 +11,7 @@ export type MobileTabBarProps = {
 
 const DefaultLink: LinkComponent = (props) => <a {...props} />;
 
-const badgeTones = { info: "bg-indigo-600 text-white", danger: "bg-held-fg text-white" };
+const badgeTones = { info: "bg-indigo-600 text-white", danger: "bg-badge-danger text-white" };
 
 /** Bottom tab bar for phones. Every tab is at least 48px tall. */
 export function MobileTabBar({

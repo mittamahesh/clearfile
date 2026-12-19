@@ -9,7 +9,7 @@ const buttonBase =
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: "border-indigo-600 bg-indigo-600 text-white hover:border-indigo-700 hover:bg-indigo-700",
   secondary:
-    "border-line-control bg-surface text-ink hover:bg-hover aria-pressed:border-indigo-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800",
+    "border-line-control bg-surface text-ink hover:bg-hover aria-pressed:border-accent aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800",
   danger: "border-line-control bg-surface text-held-fg hover:bg-hover",
   ghost: "border-transparent bg-transparent text-muted hover:bg-hover",
 };

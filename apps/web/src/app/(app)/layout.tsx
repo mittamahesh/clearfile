@@ -4,6 +4,7 @@ import { parseActingRole } from "../../lib/acting-user";
 import { getActor } from "../../lib/actor";
 import { actAsAvailable } from "../../lib/auth/current";
 import { getWorkspace } from "../../lib/runtime";
+import { getTheme } from "../../lib/theme-server";
 import { fileCommands, navBadges } from "../../lib/workspace/nav-model";
 import { ROLE_LABEL } from "../../lib/workspace/team";
 
@@ -11,12 +12,13 @@ import { ROLE_LABEL } from "../../lib/workspace/team";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const [rt, actor] = [await getWorkspace(), await getActor()];
+  const [rt, actor, theme] = [await getWorkspace(), await getActor(), await getTheme()];
   return (
     <AppShell
       tenant={rt.ctx.store.tenants.get(rt.ctx.tenantId)?.name ?? "Clearfile"}
       actor={{ name: actor.name, role: parseActingRole(actor.role), label: ROLE_LABEL[actor.role] }}
       signedIn={!actAsAvailable()}
+      theme={theme}
       counts={navBadges(rt.ctx)}
       fileCommands={fileCommands(rt.ctx)}
     >

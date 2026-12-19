@@ -55,6 +55,8 @@ test.describe("Command palette", () => {
   test("opens with the shortcut, finds a real file and goes there", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "phone", "Shortcut is for desktop; phones use the button.");
     await page.goto("/");
+    // The shortcut is listened for once the page's scripts have started; wait for them.
+    await page.waitForLoadState("networkidle");
     await page.keyboard.press("ControlOrMeta+k");
     const box = page.getByRole("combobox", { name: "Search files and screens" });
     await expect(box).toBeFocused();
@@ -429,5 +431,97 @@ test.describe("Phone layout", () => {
     await page.getByRole("button", { name: "Manager" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Good morning, Max");
     await actAs(page, "Closer");
+  });
+});
+
+test.describe("theme", () => {
+  test.afterEach(async ({ page }) => {
+    await page.context().clearCookies();
+  });
+
+  test("Dark from Settings turns every screen dark, and keeps it across pages and visits", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/settings");
+    const bg = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    expect(await bg()).toBe("rgb(246, 247, 251)");
+    const appearance = page.getByRole("region", { name: "Appearance" });
+    await expect(appearance.getByRole("button", { name: "System" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await appearance.getByRole("button", { name: "Dark" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await bg()).toBe("rgb(14, 16, 32)");
+    await expect(appearance.getByRole("button", { name: "Dark" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.goto("/files");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await bg()).toBe("rgb(14, 16, 32)");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  test("Light wins over a dark device, and System hands the choice back to the device", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/settings");
+    const bg = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    expect(await bg()).toBe("rgb(14, 16, 32)");
+    const appearance = page.getByRole("region", { name: "Appearance" });
+    await appearance.getByRole("button", { name: "Light" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    expect(await bg()).toBe("rgb(246, 247, 251)");
+    await appearance.getByRole("button", { name: "System" }).click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+    expect(await bg()).toBe("rgb(14, 16, 32)");
+  });
+
+  test("the theme icon in the top bar shows the choice and opens a menu of three", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    const icon = page.getByRole("button", { name: /^Theme: System/ });
+    await expect(icon).toBeVisible();
+    // Closed, the menu is not on offer.
+    await expect(page.getByRole("button", { name: "Dark", exact: true })).toHaveCount(0);
+    await icon.click();
+    await expect(page.getByRole("button", { name: "Light", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "System", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // The menu closes on its own, and the icon now says Dark.
+    await expect(page.getByRole("button", { name: /^Theme: Dark/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Light", exact: true })).toHaveCount(0);
+  });
+
+  test("Escape closes the menu and gives focus back to the icon", async ({ page }) => {
+    await page.goto("/");
+    const icon = page.getByRole("button", { name: /^Theme:/ });
+    await icon.click();
+    await expect(icon).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(icon).toHaveAttribute("aria-expanded", "false");
+    await expect(icon).toBeFocused();
+  });
+
+  test("pressing elsewhere closes the menu", async ({ page }) => {
+    await page.goto("/");
+    const icon = page.getByRole("button", { name: /^Theme:/ });
+    await icon.click();
+    await expect(icon).toHaveAttribute("aria-expanded", "true");
+    // The top-left corner of the heading is clear of the menu, which hangs from the right.
+    await page.getByRole("heading", { level: 1 }).click({ position: { x: 4, y: 4 } });
+    await expect(icon).toHaveAttribute("aria-expanded", "false");
   });
 });

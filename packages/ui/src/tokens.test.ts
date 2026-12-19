@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "./contrast";
-import { colors } from "./tokens";
+import { colors, darkColors, type Palette } from "./tokens";
 
 describe("contrastRatio", () => {
   it("is 21 for black on white and 1 for the same color", () => {
@@ -9,60 +9,111 @@ describe("contrastRatio", () => {
   });
 });
 
-const { callout, status } = colors;
+const WHITE = "#FFFFFF";
 
-describe("Indigo tokens meet the 4.5:1 text standard", () => {
-  const pairs: Array<[string, string, string]> = [
-    ["ink on canvas", colors.ink, colors.canvas],
-    ["ink on white", colors.ink, colors.surface],
-    ["muted on white", colors.muted, colors.surface],
-    ["muted on canvas", colors.muted, colors.canvas],
-    ["muted on row hover", colors.muted, colors.rowHover],
-    ["muted on hover", colors.muted, colors.hover],
-    ["muted on attention", colors.muted, colors.attention],
-    ["ink on selected row", colors.ink, colors.selected],
-    ["white on indigo 600", colors.surface, colors.indigo600],
-    ["white on indigo 700 (button hover)", colors.surface, colors.indigo700],
-    ["indigo 600 on white (links)", colors.indigo600, colors.surface],
-    ["indigo 800 on indigo 50", colors.indigo800, colors.indigo50],
-    ["indigo 800 on white (active tab)", colors.indigo800, colors.surface],
-    ["indigo 800 on hover (active filter)", colors.indigo800, colors.indigo50],
-    ["held text on white (reject button)", status.held.text, colors.surface],
-    ["held text on hover", status.held.text, colors.hover],
-    ["review text on white (good-through date)", status.review.text, colors.surface],
-    ["waiting text on white (nav)", status.waiting.text, colors.surface],
-    ["waiting text on hover (nav hover)", status.waiting.text, colors.hover],
-    ["white on held (badge on the phone tab bar)", colors.surface, status.held.text],
-    ["highlight text on marker", colors.highlight.text, colors.highlight.background],
-    ["white on ink (toast)", colors.surface, colors.ink],
-    ...Object.entries(status).map(([name, c]): [string, string, string] => [
-      `${name} chip`,
-      c.text,
-      c.background,
-    ]),
-    ...Object.entries(callout).map(([name, c]): [string, string, string] => [
-      `${name} callout`,
-      c.text,
-      c.background,
-    ]),
+describe.each([
+  ["light", colors],
+  ["dark", darkColors],
+] as Array<[string, Palette]>)("%s theme", (_theme, palette) => {
+  const { callout, status } = palette;
+  const surfaces = [
+    palette.canvas,
+    palette.surface,
+    palette.hover,
+    palette.rowHover,
+    palette.selected,
+    palette.attention,
   ];
 
-  it.each(pairs)("%s", (_name, fg, bg) => {
-    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
-  });
-});
+  describe("meets the 4.5:1 text standard", () => {
+    const pairs: Array<[string, string, string]> = [
+      ["ink on canvas", palette.ink, palette.canvas],
+      ["ink on surface", palette.ink, palette.surface],
+      ["muted on surface", palette.muted, palette.surface],
+      ["muted on canvas", palette.muted, palette.canvas],
+      ["muted on row hover", palette.muted, palette.rowHover],
+      ["muted on hover", palette.muted, palette.hover],
+      ["muted on attention", palette.muted, palette.attention],
+      ["ink on selected row", palette.ink, palette.selected],
+      ["white on indigo 600 (primary button)", WHITE, palette.indigo600],
+      ["white on indigo 700 (button hover)", WHITE, palette.indigo700],
+      ["accent on surface (links)", palette.accent, palette.surface],
+      ["accent on canvas", palette.accent, palette.canvas],
+      ["accent on indigo 50", palette.accent, palette.indigo50],
+      ["indigo 800 on indigo 50", palette.indigo800, palette.indigo50],
+      ["indigo 800 on surface (active tab)", palette.indigo800, palette.surface],
+      ["held text on surface (reject button)", status.held.text, palette.surface],
+      ["held text on hover", status.held.text, palette.hover],
+      ["review text on surface (good-through date)", status.review.text, palette.surface],
+      ["waiting text on surface (nav)", status.waiting.text, palette.surface],
+      ["waiting text on hover (nav hover)", status.waiting.text, palette.hover],
+      ["white on the danger badge (phone tab bar)", WHITE, palette.badgeDanger],
+      ["highlight text on marker", palette.highlight.text, palette.highlight.background],
+      ["message text on the toast", palette.toast.text, palette.toast.background],
+      ...Object.entries(status).map(([name, c]): [string, string, string] => [
+        `${name} chip`,
+        c.text,
+        c.background,
+      ]),
+      ...Object.entries(callout).map(([name, c]): [string, string, string] => [
+        `${name} callout`,
+        c.text,
+        c.background,
+      ]),
+    ];
 
-describe("Non-text contrast (3:1)", () => {
-  it("focus ring is visible on canvas and surface", () => {
-    expect(contrastRatio(colors.indigo600, colors.canvas)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(colors.indigo600, colors.surface)).toBeGreaterThanOrEqual(3);
+    it.each(pairs)("%s", (_name, fg, bg) => {
+      expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    });
   });
 
-  it("status text colours stay readable on every row surface they can sit on", () => {
-    for (const surface of [colors.surface, colors.rowHover, colors.selected, colors.attention]) {
+  describe("non-text contrast (3:1)", () => {
+    it("the focus ring is visible on canvas and surface", () => {
+      expect(contrastRatio(palette.accent, palette.canvas)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(palette.accent, palette.surface)).toBeGreaterThanOrEqual(3);
+    });
+
+    it("the status dots are visible on the surface", () => {
+      for (const dot of Object.values(palette.dot)) {
+        expect(contrastRatio(dot, palette.surface)).toBeGreaterThanOrEqual(3);
+      }
+    });
+  });
+
+  it("keeps ink and muted readable on every surface a row can sit on", () => {
+    for (const surface of surfaces) {
+      expect(contrastRatio(palette.ink, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.muted, surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps status text readable on every row surface it can sit on", () => {
+    for (const surface of surfaces) {
       for (const c of Object.values(status)) {
         expect(contrastRatio(c.text, surface)).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+});
+
+describe("the dark theme", () => {
+  it("is darker than the light one where it matters", () => {
+    expect(contrastRatio(darkColors.canvas, "#000000")).toBeLessThan(
+      contrastRatio(colors.canvas, "#000000"),
+    );
+    expect(contrastRatio(darkColors.ink, "#000000")).toBeGreaterThan(
+      contrastRatio(colors.ink, "#000000"),
+    );
+  });
+
+  it("keeps the indigo fills, and the white text on them, the same", () => {
+    expect(darkColors.indigo600).toBe(colors.indigo600);
+    expect(darkColors.indigo700).toBe(colors.indigo700);
+  });
+
+  it("steps up from the canvas to the surface", () => {
+    expect(contrastRatio(darkColors.surface, "#000000")).toBeGreaterThan(
+      contrastRatio(darkColors.canvas, "#000000"),
+    );
   });
 });

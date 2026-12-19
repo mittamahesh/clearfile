@@ -55,10 +55,7 @@ export function SignOffCard({
               className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-5 py-3"
             >
               <p className="m-0 min-w-0 flex-1 basis-60 text-sm">{blocker.text}</p>
-              <Link
-                href={blocker.href}
-                className="text-[13px] font-medium text-indigo-700 underline"
-              >
+              <Link href={blocker.href} className="text-[13px] font-medium text-accent underline">
                 {blocker.action}
               </Link>
             </li>

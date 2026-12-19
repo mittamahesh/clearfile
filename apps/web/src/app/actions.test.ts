@@ -24,6 +24,7 @@ vi.mock("next/navigation", () => ({ redirect: redirectTo }));
 
 import { ACTOR_COOKIE } from "../lib/acting-user";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
+import { THEME_COOKIE } from "../lib/theme";
 import { makePdf, ScriptedTransport, TAX_BILL_LINES } from "../lib/workspace/test-pdf";
 import {
   approveFollowUpAction,
@@ -35,6 +36,7 @@ import {
   resolveFieldAction,
   runChasingAction,
   setActAs,
+  setTheme,
   simulateInboundAction,
   startFileAction,
   uploadPdfAction,
@@ -71,6 +73,30 @@ describe("setActAs", () => {
     expect(set).toHaveBeenCalledWith(ACTOR_COOKIE, "closer", expect.anything());
     await setActAs(new FormData());
     expect(set).toHaveBeenLastCalledWith(ACTOR_COOKIE, "closer", expect.anything());
+  });
+});
+
+describe("setTheme", () => {
+  it("saves the chosen theme for a year and draws every screen again", async () => {
+    await setTheme(form({ theme: "dark" }));
+    expect(set).toHaveBeenCalledWith(
+      THEME_COOKIE,
+      "dark",
+      expect.objectContaining({ path: "/", sameSite: "lax", maxAge: 31_536_000 }),
+    );
+    expect(revalidate).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("saves System for a theme it does not offer, or none at all", async () => {
+    await setTheme(form({ theme: "purple" }));
+    expect(set).toHaveBeenLastCalledWith(THEME_COOKIE, "system", expect.anything());
+    await setTheme(new FormData());
+    expect(set).toHaveBeenLastCalledWith(THEME_COOKIE, "system", expect.anything());
+  });
+
+  it("needs no role: a preference only changes colours", async () => {
+    jar.delete(ACTOR_COOKIE);
+    await expect(setTheme(form({ theme: "light" }))).resolves.toBeUndefined();
   });
 });
 

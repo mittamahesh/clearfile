@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {message ? (
           <p
             key={message.id}
-            className="pointer-events-auto m-0 max-w-md rounded-control bg-ink px-4 py-3 text-[13px] text-white"
+            className="pointer-events-auto m-0 max-w-md rounded-control border border-line-control bg-toast-bg px-4 py-3 text-[13px] text-toast-fg"
           >
             {message.text}
           </p>

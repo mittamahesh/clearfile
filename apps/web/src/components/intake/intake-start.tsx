@@ -30,9 +30,9 @@ function Dropzone({ onFile }: Pick<IntakeStartProps, "onFile">) {
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cx(
-          "flex cursor-pointer flex-col items-center gap-3 rounded-card border-2 border-dashed px-6 py-12 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-indigo-600",
+          "flex cursor-pointer flex-col items-center gap-3 rounded-card border-2 border-dashed px-6 py-12 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
           dragging
-            ? "border-indigo-600 bg-indigo-50"
+            ? "border-accent bg-indigo-50"
             : "border-line-control bg-row-hover hover:bg-hover",
         )}
       >
@@ -62,7 +62,7 @@ function Dropzone({ onFile }: Pick<IntakeStartProps, "onFile">) {
         <button
           type="button"
           onClick={() => onFile({ name: "Sample purchase agreement.pdf", size: 1_400_000 })}
-          className="rounded-sm font-medium text-indigo-600 underline underline-offset-2"
+          className="rounded-sm font-medium text-accent underline underline-offset-2"
         >
           Try the sample contract
         </button>

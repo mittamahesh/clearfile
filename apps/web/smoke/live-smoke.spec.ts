@@ -192,9 +192,15 @@ test("live smoke test", async ({ browser }) => {
       await tab.goto("/");
       const title = tab.getByRole("heading", { level: 1 });
       await expect(title).toHaveText(GREETINGS);
-      await expect.poll(async () => (await title.innerText()).startsWith("Hello")).toBe(false);
-      const shown = (await title.innerText()).split(",")[0] ?? "";
-      expect([before, greetingFor(zone, new Date())]).toContain(shown);
+      // The cookie copied from the first browser makes the server say that browser's greeting for a
+      // moment; the page then takes the emulated zone's hour. Wait for that, not the first paint.
+      const shownNow = async () => ((await title.innerText()).split(",")[0] ?? "").trim();
+      await expect
+        .poll(async () => [before, greetingFor(zone, new Date())].includes(await shownNow()), {
+          timeout: 15_000,
+        })
+        .toBe(true);
+      const shown = await shownNow();
       return `"${shown}" for ${zone}`;
     } finally {
       await other.close();

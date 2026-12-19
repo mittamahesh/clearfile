@@ -1,6 +1,7 @@
 import type { ExtractedValue as AiValue } from "@clearfile/ai";
 import { verifyChain } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
+import { deriveFingerprintKey } from "./account-fingerprint";
 import { evaluateFileRelease, recordCallBack, verifyNewInstructions } from "./money";
 import { enterFileDetails } from "./new-file";
 import { enterPayoffAmount, enterPayoffLender, PAYOFF_ENTRY_REFUSAL } from "./payoff-details";
@@ -14,6 +15,7 @@ import { createDemoRuntime } from "./runtime";
 import type { DocumentReading } from "./state";
 
 /** Made-up. The routing numbers pass the check digit; no account number here is real. */
+const KEY = deriveFingerprintKey("synthetic-secret-for-fingerprints-0123456789");
 const ROUTING = "135792461";
 const OTHER_ROUTING = "021000021";
 const LENDER = {
@@ -160,13 +162,13 @@ describe("enterPayoffLender", () => {
   it("puts the file on the money screen's list with the phone the gate counts for call-backs", () => {
     const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, LENDER);
-    enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     // A call to the number on file, made after the instructions arrived by someone else, counts.
     recordCallBack(rt.ctx, max, id, "(555) 010-0188");
     expect(gateStatus(rt, id, "call-back-verified")).toBe("pass");
     const wrong = typedFile();
     enterPayoffLender(wrong.rt.ctx, wrong.cleo, wrong.id, LENDER);
-    enterPaymentInstructions(wrong.rt.ctx, wrong.cleo, wrong.id, WIRE);
+    enterPaymentInstructions(wrong.rt.ctx, wrong.cleo, wrong.id, WIRE, KEY);
     // The phone printed on the instructions is not a phone on file.
     recordCallBack(wrong.rt.ctx, wrong.max, wrong.id, WIRE.phone);
     expect(gateStatus(wrong.rt, wrong.id, "call-back-verified")).toBe("fail");
@@ -227,7 +229,7 @@ describe("enterPayoffAmount", () => {
 describe("enterPaymentInstructions", () => {
   it("arrive pending: requested, never verified, with only the last four of the account", () => {
     const { rt, cleo, id } = typedFile();
-    const done = enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    const done = enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     expect(done).toEqual({ ok: true, value: { outcome: "needs-verifying" } });
     const state = rt.ctx.ledger.instructions[id];
     expect(state).toMatchObject({
@@ -255,7 +257,7 @@ describe("enterPaymentInstructions", () => {
   it("never lets the whole account number reach the saved workspace, the audit trail or the queue", () => {
     const { rt, cleo, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, LENDER);
-    enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     const everything = JSON.stringify({
       ledger: rt.ctx.ledger,
       audit: rt.ctx.audit.list(rt.ctx.tenantId),
@@ -274,7 +276,7 @@ describe("enterPaymentInstructions", () => {
   it("verifies only after a call to a number on file, and then a changed account is held again", () => {
     const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, LENDER);
-    enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     expect(verifyNewInstructions(rt.ctx, cleo, id).ok).toBe(false);
     recordCallBack(rt.ctx, max, id, LENDER.phone);
     const verified = verifyNewInstructions(rt.ctx, max, id);
@@ -283,10 +285,16 @@ describe("enterPaymentInstructions", () => {
     expect(gateStatus(rt, id, "instructions-unchanged")).toBe("pass");
 
     // The account changes: same path, so the gate's change logic engages and the old call is stale.
-    const changed = enterPaymentInstructions(rt.ctx, cleo, id, {
-      ...WIRE,
-      account: "000999908888",
-    });
+    const changed = enterPaymentInstructions(
+      rt.ctx,
+      cleo,
+      id,
+      {
+        ...WIRE,
+        account: "000999908888",
+      },
+      KEY,
+    );
     expect(changed).toEqual({ ok: true, value: { outcome: "change-held" } });
     expect(rt.ctx.ledger.instructions[id]).toMatchObject({
       changePending: true,
@@ -321,12 +329,12 @@ describe("enterPaymentInstructions", () => {
 
   it("raises one item for a change, not one for each edit while it is still pending", () => {
     const { rt, cleo, max, id } = typedFile();
-    enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     enterPayoffLender(rt.ctx, cleo, id, LENDER);
     recordCallBack(rt.ctx, max, id, LENDER.phone);
     verifyNewInstructions(rt.ctx, max, id);
-    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, account: "000999908888" });
-    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, account: "000999907777" });
+    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, account: "000999908888" }, KEY);
+    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, account: "000999907777" }, KEY);
     const items = openQueue(rt.ctx).filter((i) => i.id.startsWith("queue:instructions-changed:"));
     expect(items).toHaveLength(1);
   });
@@ -334,15 +342,21 @@ describe("enterPaymentInstructions", () => {
   it("puts the verified instructions back when the same ones are entered again", () => {
     const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, LENDER);
-    enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     recordCallBack(rt.ctx, max, id, LENDER.phone);
     verifyNewInstructions(rt.ctx, max, id);
-    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, routing: OTHER_ROUTING });
+    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, routing: OTHER_ROUTING }, KEY);
     expect(gateStatus(rt, id, "instructions-locked")).toBe("held");
-    const back = enterPaymentInstructions(rt.ctx, cleo, id, {
-      ...WIRE,
-      beneficiary: " harbor example SERVICING ",
-    });
+    const back = enterPaymentInstructions(
+      rt.ctx,
+      cleo,
+      id,
+      {
+        ...WIRE,
+        beneficiary: " harbor example SERVICING ",
+      },
+      KEY,
+    );
     expect(back).toEqual({ ok: true, value: { outcome: "matches-verified" } });
     expect(rt.ctx.ledger.instructions[id]).toMatchObject({ changePending: false, changedAt: null });
     expect(gateStatus(rt, id, "instructions-locked")).toBe("pass");
@@ -356,11 +370,11 @@ describe("enterPaymentInstructions", () => {
 
   it("refuses a bad routing number without saving anything, and a processor", () => {
     const { rt, cleo, pat, id } = typedFile();
-    const bad = enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, routing: "123456789" });
+    const bad = enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, routing: "123456789" }, KEY);
     expect(bad.ok).toBe(false);
     expect(!bad.ok && bad.problems.routing).toMatch(/check digit/);
     expect(rt.ctx.ledger.instructions[id]).toBeUndefined();
-    expect(enterPaymentInstructions(rt.ctx, pat, id, WIRE)).toMatchObject({
+    expect(enterPaymentInstructions(rt.ctx, pat, id, WIRE, KEY)).toMatchObject({
       ok: false,
       reason: PAYOFF_ENTRY_REFUSAL,
     });
@@ -413,7 +427,7 @@ describe("acceptReadInstructions", () => {
   it("treats a read change after verification like any other change", () => {
     const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, LENDER);
-    enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     recordCallBack(rt.ctx, max, id, LENDER.phone);
     verifyNewInstructions(rt.ctx, max, id);
     rt.ctx.ledger.readings[`doc-wire-${id}`] = wireReading(id, { account_last_four: "6060" });
@@ -431,7 +445,7 @@ describe("who may make the call-back", () => {
   const setup = () => {
     const f = typedFile();
     enterPayoffLender(f.rt.ctx, f.cleo, f.id, LENDER);
-    enterPaymentInstructions(f.rt.ctx, f.cleo, f.id, WIRE);
+    enterPaymentInstructions(f.rt.ctx, f.cleo, f.id, WIRE, KEY);
     return f;
   };
   const SAME_PERSON =
@@ -454,7 +468,7 @@ describe("who may make the call-back", () => {
   it("refuses a call from the person who entered only the instructions, or only the number", () => {
     const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, LENDER);
-    enterPaymentInstructions(rt.ctx, max, id, WIRE);
+    enterPaymentInstructions(rt.ctx, max, id, WIRE, KEY);
     // Cleo entered the number, Max entered the instructions: neither may call.
     expect(recordCallBack(rt.ctx, cleo, id, LENDER.phone)).toEqual({
       ok: false,
@@ -471,7 +485,7 @@ describe("who may make the call-back", () => {
     recordCallBack(rt.ctx, max, id, LENDER.phone);
     verifyNewInstructions(rt.ctx, max, id);
     // Max types the new account. Max entered it, so Max cannot call about it, and the gate says so.
-    enterPaymentInstructions(rt.ctx, max, id, CHANGED);
+    enterPaymentInstructions(rt.ctx, max, id, CHANGED, KEY);
     expect(recordCallBack(rt.ctx, max, id, LENDER.phone)).toEqual({
       ok: false,
       reason: SAME_PERSON,

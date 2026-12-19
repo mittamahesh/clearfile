@@ -1,9 +1,11 @@
 import { lastFour, type PaymentInstructions, type User } from "@clearfile/core";
+import { accountFingerprint } from "./account-fingerprint";
 import { acceptedValue } from "./document-checks";
 import { type CleanInstructions, checkInstructions, type InstructionsInput } from "./payoff-checks";
 import { type EntryResult, entered, refused, whyNotPayoff } from "./payoff-details";
 import { openQueue, raiseItem, resolveItem } from "./queue-sync";
 import {
+  type Fingerprinted,
   type InstructionDetails,
   type InstructionsState,
   instructionsFor,
@@ -16,17 +18,40 @@ import {
  * read in a wire document. Either way they arrive as the *requested* instructions and wait for a
  * phone check: nothing here verifies anything (that is `verifyNewInstructions`, after a call-back).
  *
- * Only the last four digits of the account number are ever kept. The full number is checked for
- * its shape and then dropped, so it is never saved, logged, shown or put in an address.
+ * Only the last four digits of the account number are ever kept, with a keyed fingerprint of the
+ * whole number (account-fingerprint.ts). The full number is checked for its shape and then dropped,
+ * so it is never saved, logged, shown or put in an address. An account that ends in the same four
+ * digits as the verified one is still a change, because its fingerprint differs.
  */
+
+type Instructions = PaymentInstructions & Fingerprinted;
+
+/** Said to a person when this server has no secret to make account fingerprints with. */
+export const NO_FINGERPRINT_KEY_MESSAGE =
+  "Payment instructions cannot be entered because this server has no secret to protect account numbers with.";
 
 /** Queue items for changed instructions are closed by `verifyNewInstructions` through this prefix. */
 const CHANGED_ITEM_PREFIX = "queue:instructions-changed:";
 
-const same = (a: PaymentInstructions, b: PaymentInstructions): boolean =>
-  a.payeeName.trim().toLowerCase() === b.payeeName.trim().toLowerCase() &&
-  a.routingNumber === b.routingNumber &&
-  a.accountNumber === b.accountNumber;
+/**
+ * Whether `next` is the same payee, routing and account as the `verified` ones. When both have a
+ * fingerprint of the whole account, the fingerprints decide. When only the older side has none
+ * (older or demo data), the last four digits are all there is to compare. When the verified side has
+ * a fingerprint and the new side does not (a document that shows only the last four), it cannot be
+ * shown to be the same account, so it counts as different.
+ */
+const same = (verified: Instructions, next: Instructions): boolean => {
+  if (
+    verified.payeeName.trim().toLowerCase() !== next.payeeName.trim().toLowerCase() ||
+    verified.routingNumber !== next.routingNumber
+  ) {
+    return false;
+  }
+  if (verified.fingerprint === undefined) {
+    return next.fingerprint === undefined || verified.accountNumber === next.accountNumber;
+  }
+  return verified.fingerprint === next.fingerprint;
+};
 
 const describe = (i: PaymentInstructions): string =>
   `${i.payeeName}, routing ending ${lastFour(i.routingNumber)}, account ending ${lastFour(i.accountNumber)}`;
@@ -44,7 +69,7 @@ function applyInstructions(
   ctx: WorkflowContext,
   user: User,
   fileId: string,
-  next: PaymentInstructions,
+  next: Instructions,
   details: InstructionDetails,
   auditAction: string,
   verb: string,
@@ -105,16 +130,20 @@ export function enterPaymentInstructions(
   user: User,
   fileId: string,
   input: InstructionsInput,
+  key: Buffer | null,
 ): EntryResult<{ outcome: InstructionsOutcome }> {
   const why = whyNotPayoff(ctx, user, fileId);
   if (why !== null) return refused(why);
+  // Without a key the account cannot be told apart from another that ends the same: fail closed.
+  if (key === null) return refused(NO_FINGERPRINT_KEY_MESSAGE);
   const checked = checkInstructions(input);
   if (!checked.ok) return refused("Check the details marked below.", checked.problems);
   const clean: CleanInstructions = checked.value;
-  const next: PaymentInstructions = {
+  const next: Instructions = {
     payeeName: clean.beneficiary,
     routingNumber: clean.routing,
     accountNumber: `****${clean.accountLastFour}`,
+    fingerprint: accountFingerprint(key, clean.routing, input.account),
   };
   const outcome = applyInstructions(
     ctx,

@@ -5,6 +5,7 @@ import { getActor } from "../../../../lib/actor";
 import { requireSession } from "../../../../lib/auth/current";
 import { isLiveMode } from "../../../../lib/live-mode";
 import { withWorkspace } from "../../../../lib/with-workspace";
+import { accountFingerprintKey } from "../../../../lib/workspace/account-key";
 import {
   acceptRead,
   instructionsFromForm,
@@ -19,7 +20,7 @@ import {
  * The "Payoff and payment details" forms. Each one runs as the signed-in person, on a fresh copy of
  * the saved office, and the role is checked again here in the workflow (a closer or a manager).
  * Nothing in a form post is kept except what the workflow saves: the account number is cut to its
- * last four digits before anything is written, and nothing here logs or returns what was typed.
+ * last four digits, with a keyed fingerprint of the whole number, before anything is written, and nothing here logs or returns what was typed.
  * A demo workspace has none of this: its files come with their payoff details.
  */
 
@@ -67,7 +68,9 @@ export async function savePaymentInstructionsAction(
   data: FormData,
 ): Promise<PayoffState> {
   const read = (key: string) => text(data, key);
-  return run(data, (rt, actor, id) => saveInstructions(rt, actor, id, instructionsFromForm(read)));
+  return run(data, (rt, actor, id) =>
+    saveInstructions(rt, actor, id, instructionsFromForm(read), accountFingerprintKey()),
+  );
 }
 
 export async function acceptReadInstructionsAction(

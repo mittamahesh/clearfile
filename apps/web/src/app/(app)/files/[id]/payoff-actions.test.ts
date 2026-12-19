@@ -138,6 +138,46 @@ describe("the payoff forms in a live workspace", () => {
     err.mockRestore();
   });
 
+  it("keep a fingerprint of the whole account next to the last four, never the number", async () => {
+    await savePaymentInstructionsAction(null, form(WIRE));
+    await restart();
+    const { ctx } = await getWorkspace();
+    const requested = ctx.ledger.instructions["file-1"]?.requested;
+    expect(requested?.accountNumber).toBe("****4417");
+    expect(requested?.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(await everything()).not.toContain("0123454417");
+    expect(JSON.stringify(ctx.store.audit.list("office"))).not.toContain(requested?.fingerprint);
+  });
+
+  it("hold a different account that ends in the same four digits, as a change", async () => {
+    await savePayoffLenderAction(null, form(LENDER));
+    await savePaymentInstructionsAction(null, form(WIRE));
+    await withWorkspace((rt) => {
+      const state = rt.ctx.ledger.instructions["file-1"];
+      if (state?.requested == null) throw new Error("fixture");
+      state.verified = { ...state.requested, verifiedAt: "2026-12-01T09:00:00.000Z" };
+      state.changePending = false;
+      state.changedAt = null;
+    });
+    const same = await savePaymentInstructionsAction(null, form(WIRE));
+    expect(same).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("same as the verified"),
+    });
+    const swapped = await savePaymentInstructionsAction(
+      null,
+      form({ ...WIRE, account: "000999904417" }),
+    );
+    expect(swapped).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("Saved as a change"),
+    });
+    await restart();
+    const state = (await getWorkspace()).ctx.ledger.instructions["file-1"];
+    expect(state?.changePending).toBe(true);
+    expect(state?.requested?.accountNumber).toBe(state?.verified?.accountNumber);
+  });
+
   it("refuse a processor on every form, and save nothing", async () => {
     signInAs(pat);
     const before = (await getWorkspace()).ctx.store.audit.list("office").length;

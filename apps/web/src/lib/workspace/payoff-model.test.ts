@@ -1,7 +1,9 @@
 import type { ExtractedValue as AiValue } from "@clearfile/ai";
 import {
+  acceptReadInstructions,
   createDemoRuntime,
   type DemoRuntime,
+  deriveFingerprintKey,
   enterFileDetails,
   enterPaymentInstructions,
   enterPayoffAmount,
@@ -12,6 +14,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { buildPayoffSection } from "./payoff-model";
 
+const KEY = deriveFingerprintKey("synthetic-secret-for-fingerprints-0123456789");
 const WIRE = {
   beneficiary: "Harbor Example Servicing",
   bankName: "First Example Bank",
@@ -175,7 +178,7 @@ describe("buildPayoffSection", () => {
 
   it("shows typed instructions as needing verification, masked, never the account number", () => {
     const { rt, cleo, id } = typedFile();
-    enterPaymentInstructions(rt.ctx, cleo, id, WIRE);
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
     const model = buildPayoffSection(rt.ctx, id, cleo);
     expect(model?.instructions).toMatchObject({
       label: "Needs verifying",
@@ -200,6 +203,24 @@ describe("buildPayoffSection", () => {
     });
   });
 
+  it("flags a document read that gave only the last four digits after typed ones were verified", () => {
+    const { rt, cleo, max, id } = typedFile();
+    enterPayoffLender(rt.ctx, cleo, id, {
+      name: "Harbor",
+      phone: "555-010-0188",
+      phoneSource: "Website",
+    });
+    enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
+    recordCallBack(rt.ctx, max, id, "555-010-0188");
+    verifyNewInstructions(rt.ctx, max, id);
+    expect(buildPayoffSection(rt.ctx, id, cleo)?.instructions?.partial).toBeNull();
+    wireReading(rt, id);
+    acceptReadInstructions(rt.ctx, cleo, id);
+    const model = buildPayoffSection(rt.ctx, id, cleo)?.instructions;
+    expect(model).toMatchObject({ label: "Change held, needs verifying" });
+    expect(model?.partial).toMatch(/Type the full account number/);
+  });
+
   it("walks through verified, and then a held change", () => {
     const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, {
@@ -207,13 +228,13 @@ describe("buildPayoffSection", () => {
       phone: "555-010-0188",
       phoneSource: "Website",
     });
-    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, bankName: "", phone: "" });
+    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, bankName: "", phone: "" }, KEY);
     recordCallBack(rt.ctx, max, id, "555-010-0188");
     verifyNewInstructions(rt.ctx, max, id);
     const verified = buildPayoffSection(rt.ctx, id, cleo)?.instructions;
     expect(verified).toMatchObject({ label: "Verified by phone", tone: "clear" });
     expect(verified?.rows.map((r) => r.label)).toEqual(["Beneficiary", "Routing", "Account"]);
-    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, account: "000999908888" });
+    enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, account: "000999908888" }, KEY);
     expect(buildPayoffSection(rt.ctx, id, cleo)?.instructions).toMatchObject({
       label: "Change held, needs verifying",
       tone: "held",

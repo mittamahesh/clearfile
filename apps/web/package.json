@@ -7,8 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "next typegen && tsc --noEmit",
-    "users:hash": "node scripts/users-hash.mjs"
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p smoke",
+    "users:hash": "node scripts/users-hash.mjs",
+    "smoke": "node smoke/run.ts"
   },
   "dependencies": {
     "@clearfile/ai": "workspace:*",

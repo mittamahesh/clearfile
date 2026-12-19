@@ -13,6 +13,19 @@ export const colors = {
   indigo800: "#3730A3",
   /** Indigo for text, borders and the focus ring (the fills above stay the same in both themes). */
   accent: "#4F46E5",
+  /**
+   * The Lavender family. `fill` is a soft pastel with `onFill` (dark) text on it: primary buttons,
+   * the logo tile, a finished step. `tint` is the quiet wash behind the selected item, with
+   * `onTint` text. `panel` is the brand panel on the sign-in page, with `onPanel` text. The same
+   * pastel fill is used in both themes; only the surfaces around it flip.
+   */
+  fill: "#CFC9FF",
+  fillHover: "#BDB5FF",
+  onFill: "#2A2370",
+  tint: "#EDE9FF",
+  onTint: "#3B2FA0",
+  panel: "#DCD7FF",
+  onPanel: "#2A2370",
   /** Quiet hover and selection surfaces. */
   hover: "#F3F4FA",
   rowHover: "#FAFAFE",
@@ -71,6 +84,13 @@ export const darkColors: Palette = {
   indigo50: "#23264F",
   indigo800: "#CBCEFF",
   accent: "#9A95FF",
+  fill: "#CFC9FF",
+  fillHover: "#DDD8FF",
+  onFill: "#241D63",
+  tint: "#2B2655",
+  onTint: "#DDD8FF",
+  panel: "#2B2655",
+  onPanel: "#EEEBFF",
   hover: "#20233A",
   rowHover: "#1B1E32",
   selected: "#212449",

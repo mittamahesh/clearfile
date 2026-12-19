@@ -55,6 +55,8 @@ test.describe("Command palette", () => {
   test("opens with the shortcut, finds a real file and goes there", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "phone", "Shortcut is for desktop; phones use the button.");
     await page.goto("/");
+    // The shortcut is listened for once the page's scripts have started; wait for them.
+    await page.waitForLoadState("networkidle");
     await page.keyboard.press("ControlOrMeta+k");
     const box = page.getByRole("combobox", { name: "Search files and screens" });
     await expect(box).toBeFocused();

@@ -11,6 +11,11 @@
     "@clearfile/ai": "workspace:*",
     "@clearfile/core": "workspace:*",
     "@clearfile/fixtures": "workspace:*",
-    "@clearfile/rules": "workspace:*"
+    "@clearfile/rules": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@clearfile/db": "workspace:*",
+    "@electric-sql/pglite": "^0.6.3"
   }
 }

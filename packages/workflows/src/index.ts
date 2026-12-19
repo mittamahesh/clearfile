@@ -6,6 +6,14 @@ export { createDemoTransport } from "./demo-recordings";
 export { PAYOFF_VARIANCE_LIMIT_CENTS, PER_DIEM_TOLERANCE_CENTS } from "./document-checks";
 export { money, shortDate } from "./format";
 export { startFile, uploadDocument } from "./intake";
+export type { LivePerson } from "./live";
+export {
+  createLiveWorkspace,
+  LIVE_TENANT_ID,
+  liveCodec,
+  livePersonId,
+  syncPeople,
+} from "./live";
 export type { FileRelease } from "./money";
 export {
   approveRelease,
@@ -31,6 +39,15 @@ export { OutboxSender } from "./sender";
 export { addCureCredit, buildSettlement } from "./settlement";
 export type * from "./settlement-types";
 export { isSettlementSignedOff, signOffSettlement } from "./signoff";
+export type { WorkspaceSnapshot } from "./snapshot";
+export {
+  exportWorkspace,
+  importWorkspace,
+  SNAPSHOT_SCHEMA,
+  SnapshotFormatError,
+  SUPPORTED_SNAPSHOT_SCHEMAS,
+} from "./snapshot";
+export { SnapshotEncodeError } from "./snapshot-codec";
 export type * from "./state";
 export { SYSTEM_ACTOR, UNFILED } from "./state";
 export type { UploadedPdf } from "./uploads";

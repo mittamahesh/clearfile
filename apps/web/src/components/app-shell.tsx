@@ -84,6 +84,7 @@ export function AppShell({ children, tenant, actor, signedIn, counts, fileComman
             <SignedInPanel
               name={actor.name}
               label={actor.label}
+              showWho={false}
               className="border-r border-line bg-surface px-3.5 pt-1 pb-5"
             />
           ) : (

@@ -14,23 +14,13 @@ import { LinkButton } from "../../../../../../components/link-button";
 import { addCreditAction } from "../../../../../../features/money-gate/actions";
 import { ActionForm } from "../../../../../../features/money-gate/components/action-form";
 import { SubmitButton } from "../../../../../../features/money-gate/components/submit-button";
-import { MONEY_OFF_MESSAGE } from "../../../../../../lib/live-mode";
 import type { FeesModel } from "../../../../../../lib/settlement-fees";
 
 const th = "max-md:px-2";
 const td = "max-md:px-2 max-md:py-3";
 
 /** Every fee against its limit, grouped the way the rules group them. A credit button cures an overage. */
-export function FeesCard({
-  fees,
-  fileId,
-  actionsOff = false,
-}: {
-  fees: FeesModel;
-  fileId: string;
-  /** True in a live workspace, where money actions are not switched on yet. */
-  actionsOff?: boolean;
-}) {
+export function FeesCard({ fees, fileId }: { fees: FeesModel; fileId: string }) {
   return (
     <Card
       as="section"
@@ -112,9 +102,7 @@ export function FeesCard({
             <DemoButton note="Asking the lender to reissue the Closing Disclosure is not built yet. Use the credit to keep the date.">
               Ask lender to update the CD
             </DemoButton>
-            {fees.canAddCredit && actionsOff ? (
-              <p className="m-0 text-[13px] text-muted">{MONEY_OFF_MESSAGE}</p>
-            ) : fees.canAddCredit ? (
+            {fees.canAddCredit ? (
               <ActionForm action={addCreditAction} fileId={fileId}>
                 <SubmitButton variant="primary">Add {fees.owed} credit</SubmitButton>
               </ActionForm>

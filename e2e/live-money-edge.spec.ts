@@ -10,6 +10,7 @@ import {
   HELD_WIRE,
   LENDER_PHONE,
   mainText,
+  OTHER_PHONE,
   openRelease,
   PAYOFF_TOTAL,
   personSession,
@@ -83,6 +84,88 @@ async function captureAction(page: Page, press: () => Promise<void>) {
     };
   };
 }
+
+test.describe("a payee that was never verified", () => {
+  test("is verified by a call to a number on file, and then can reach seven of seven on the screen", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Sycamore", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/money"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    const fileId = await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE });
+    // A first payoff letter was read: instructions are asked for, and nobody has ever verified any.
+    await seedRelease(fileId, {
+      ...HELD_WIRE,
+      verified: null,
+      requested: HELD_WIRE.requested,
+      changePending: false,
+    });
+
+    await openRelease(cleo.page, address);
+    const compare = cleo.page.getByRole("region", { name: "Compare the instructions" });
+    await expect(compare).toContainText("None verified");
+    await expect(compare).toContainText("•••4417");
+    await expect(cleo.page.getByText("3 of 7 passed")).toBeVisible();
+    await expect(cleo.page.getByRole("button", { name: "Authorise release" })).toBeDisabled();
+
+    // A call to a number that is not on file does not unlock anything.
+    await cleo.page.getByLabel("Number you dialled").fill(OTHER_PHONE);
+    await cleo.page.getByRole("button", { name: "Record the call" }).click();
+    await expect(refusal(cleo.page, "does not count yet")).toBeVisible();
+    await expect(
+      cleo.page.getByRole("button", { name: "Verify the new instructions" }),
+    ).toHaveCount(0);
+
+    // A call to the number on file does: the first instructions can now be verified.
+    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await cleo.page.getByRole("button", { name: "Record the call" }).click();
+    const verify = cleo.page.getByRole("button", { name: "Verify the new instructions" });
+    await expect(verify).toBeEnabled();
+    await verify.click();
+    await expect(cleo.page.getByText("6 of 7 passed")).toBeVisible();
+    await expect(compare).not.toContainText("None verified");
+    await expect(compare).toContainText("•••4417");
+
+    // The rest of the release is unchanged: Pat asks, Cleo and Max approve, and it opens.
+    await openRelease(pat.page, address);
+    await pat.page.getByRole("button", { name: "Ask for the release" }).click();
+    await expect(pat.page.getByText("Asked by Pat Example")).toBeVisible();
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await openRelease(max.page, address);
+    await max.page.getByRole("button", { name: "Approve as Max" }).click();
+    await expect(max.page.getByText("7 of 7 passed")).toBeVisible();
+    await expect(max.page.getByRole("button", { name: "Authorise release" })).toBeEnabled();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+
+  test("stays held until it is verified: asking for the release is refused before the call", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Tupelo", testInfo);
+    const cleo = await personSession(browser, testInfo, "closer", "/files/new");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), {
+      ...HELD_WIRE,
+      verified: null,
+      requested: HELD_WIRE.requested,
+      changePending: false,
+    });
+    await openRelease(cleo.page, address);
+    await expect(cleo.page.getByRole("button", { name: "Ask for the release" })).toHaveCount(0);
+    await expect(cleo.page.getByText("Release is locked until the checks pass.")).toBeVisible();
+    await forcePress(cleo.page, "Authorise release");
+    await expect(
+      refusal(cleo.page, "Every check has to pass before a release can be authorised"),
+    ).toBeVisible();
+    await cleo.context.close();
+  });
+});
 
 test.describe("a change of wire instructions", () => {
   test("after the phone check it holds the release again, and the old call does not count", async ({

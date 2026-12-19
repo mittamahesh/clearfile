@@ -191,6 +191,52 @@ describe("the held First Bank wire on 123 Maple St", () => {
   });
 });
 
+describe("a payee that was never verified (the first instructions we ever hold)", () => {
+  /** The first payoff letter was read: instructions are requested, nothing has ever been verified. */
+  function firstTime(): void {
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (state === undefined) throw new Error("no instructions on the demo file");
+    state.verified = null;
+    state.changePending = false;
+    state.changedAt = null;
+    state.callBack = null;
+  }
+
+  it("can be verified once a call to a number on file is recorded, and not before", () => {
+    firstTime();
+    expect(model(MAPLE).actor.verify).toEqual({
+      enabled: false,
+      reason: "Record a call to a number on file first.",
+    });
+    recordCall(rt, "closer", MAPLE, "555-010-9999", "");
+    expect(model(MAPLE).actor.verify.enabled).toBe(false);
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    expect(model(MAPLE).actor.verify).toEqual({ enabled: true, reason: null });
+    expect(verifyInstructions(rt, "closer", MAPLE)).toMatchObject({ ok: true });
+    const after = model(MAPLE);
+    expect(after.checks.filter((c) => c.status === "pass")).toHaveLength(6);
+    expect(after.actor.verify.reason).toBe("No new instructions are waiting to be verified.");
+  });
+
+  it("stays blocked until it is verified", () => {
+    firstTime();
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    const held = model(MAPLE);
+    expect(held.canRelease).toBe(false);
+    expect(held.checks.find((c) => c.id === "instructions-locked")?.status).toBe("held");
+  });
+
+  it("cannot be verified when no instructions were read at all", () => {
+    firstTime();
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (state) state.requested = null;
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    expect(model(MAPLE).actor.verify.reason).toBe(
+      "No new instructions are waiting to be verified.",
+    );
+  });
+});
+
 describe("files with no instructions, and ones the gate cannot read", () => {
   it("waits for instructions on a payoff that has none", () => {
     const m = model("file-77-elm");

@@ -24,6 +24,7 @@ export type ActorInput = {
   approval: Approval | undefined;
   gate: FileRelease;
   authorised: boolean;
+  /** Instructions are waiting for a phone check: a change is pending, or none were ever verified. */
   pending: boolean;
   can: (user: User, action: Action) => boolean;
 };

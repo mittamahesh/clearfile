@@ -1,6 +1,7 @@
 import type { Document, DocumentKind } from "@clearfile/core";
 import type { ReviewFlag, WorkflowContext } from "@clearfile/workflows";
 import { plural } from "../format";
+import { wallTime } from "./basics";
 import type { DocumentRow } from "./types";
 
 const KIND_NAME: Partial<Record<DocumentKind, string>> = {
@@ -95,7 +96,8 @@ export function documentRow(ctx: WorkflowContext, doc: Document): DocumentRow {
     name: documentTitle(ctx, doc),
     from: email?.fromAddress ?? (meta === undefined ? "From the order" : "Added by staff"),
     pages: doc.pages.length,
-    receivedOn: (meta?.receivedAt ?? opened).slice(0, 10),
+    // Saved as a real instant: the day is the one on the viewer's clock, not UTC's.
+    receivedOn: wallTime(meta?.receivedAt ?? opened).slice(0, 10),
     status: statusOf(ctx, doc),
     readable: isReadable(doc) && needsPerson === null,
     note: needsPerson,

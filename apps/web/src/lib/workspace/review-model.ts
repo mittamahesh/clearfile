@@ -2,8 +2,9 @@ import { FIELDS_BY_KIND, type FieldDef, type FieldType } from "@clearfile/ai";
 import type { Document } from "@clearfile/core";
 import { parseMoney } from "@clearfile/rules";
 import { buildSettlement, type FieldReading, type WorkflowContext } from "@clearfile/workflows";
-import { formatCents, formatFullDate, plural } from "../format";
+import { formatCents, formatFullDate } from "../format";
 import { datesInText } from "../highlight";
+import { wallTime } from "./basics";
 import { choiceLabel } from "./choice-labels";
 import { documentTitle, flagQueueItemId, flagsOn } from "./documents";
 import { actorName } from "./team";
@@ -190,7 +191,7 @@ function fieldRow(
     resolved: read.resolvedBy
       ? {
           by: actorName(ctx, read.resolvedBy.userId),
-          at: read.resolvedBy.at,
+          at: wallTime(read.resolvedBy.at),
           note: read.resolvedBy.note,
         }
       : null,
@@ -279,11 +280,4 @@ export function buildReviewModel(ctx: WorkflowContext, documentId: string): Revi
   };
 }
 
-export function reviewHeadline(model: ReviewModel): string {
-  if (!model.read) return "Not read yet";
-  const open = model.flags.filter((flag) => flag.open).length;
-  const parts = [`${model.counts.accepted} of ${model.fields.length} values accepted`];
-  if (model.counts.needsPerson > 0) parts.push(`${model.counts.needsPerson} for a person`);
-  if (open > 0) parts.push(plural(open, "check"));
-  return parts.join(" · ");
-}
+export { reviewHeadline } from "./review-headline";

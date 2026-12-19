@@ -1,6 +1,7 @@
 import { livePersonId } from "@clearfile/workflows";
 import { personFor } from "../acting-person";
 import { withWorkspace } from "../with-workspace";
+import { wallTime } from "../workspace/basics";
 import type { PeopleEvent } from "./service";
 
 /**
@@ -59,5 +60,5 @@ export async function recentPeopleChanges(
     .filter((event) => event.action.startsWith("people."))
     .reverse()
     .slice(0, limit)
-    .map((event) => ({ id: event.id, at: event.at, text: event.after ?? "" }));
+    .map((event) => ({ id: event.id, at: wallTime(event.at), text: event.after ?? "" }));
 }

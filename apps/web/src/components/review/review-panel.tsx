@@ -3,7 +3,8 @@
 import { Card, CardHeader, Chip } from "@clearfile/ui";
 import { type ReactNode, useState } from "react";
 import { plural } from "../../lib/format";
-import { type Focus, type ReviewModel, reviewHeadline } from "../../lib/workspace/review-model";
+import { reviewHeadline } from "../../lib/workspace/review-headline";
+import type { Focus, ReviewModel } from "../../lib/workspace/review-model";
 import { FlagCard } from "./flag-card";
 import { PayoffBlock } from "./payoff-block";
 import { ReviewFields, type Selection } from "./review-fields";

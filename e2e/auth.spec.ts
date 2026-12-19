@@ -255,6 +255,9 @@ test.describe("accessibility", () => {
 
   test("the signed-in settings page has no violations", async ({ page }) => {
     await signIn(page, "manager", "/settings");
+    // The title streams in after the page body. Audit the finished page, not a half-loaded one.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+    await expect(page).toHaveTitle(/Settings/);
     const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(
       results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`),

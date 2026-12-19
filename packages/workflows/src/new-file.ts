@@ -236,7 +236,12 @@ export function enterFileDetails(
   ctx.store.files.put(ctx.tenantId, {
     ...file,
     address: details.address,
-    parties: partiesOf(details.buyer, details.seller),
+    // Only the buyer and the seller are on this form. Anyone else on the file (a payoff lender with
+    // the phone number kept for call-backs, an agent) was added somewhere else and stays as it was.
+    parties: [
+      ...partiesOf(details.buyer, details.seller),
+      ...file.parties.filter((p) => p.role !== "buyer" && p.role !== "seller"),
+    ],
     closingDate: details.closingDate ?? UNKNOWN_CLOSING_DATE,
   });
   const facts = ctx.ledger.facts[fileId];

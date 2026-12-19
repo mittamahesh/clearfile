@@ -188,6 +188,7 @@ test.describe("a file in the office", () => {
     page,
   }) => {
     await signInOn(page, stack, "closer");
+    await page.waitForLoadState("networkidle");
     await page.keyboard.press("ControlOrMeta+k");
     const dialog = page.getByRole("dialog", { name: "Search files and screens" });
     await expect(dialog.getByRole("combobox")).toHaveAttribute(

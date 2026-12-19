@@ -64,6 +64,8 @@ test("the command palette finds a person who was added, and stops finding them o
   await addPerson(page, { name: "Pal Example", email, role: "Closer" });
   const search = async () => {
     await page.goto(`${stack.url}/`);
+    // The shortcut is listened for once the page's scripts have started; wait for them.
+    await page.waitForLoadState("networkidle");
     await page.keyboard.press("ControlOrMeta+k");
     const dialog = page.getByRole("dialog", { name: "Search files and screens" });
     await dialog.getByRole("combobox").fill("Pal Example");

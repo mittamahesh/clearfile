@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 import { hashPassword } from "../apps/web/src/lib/auth/password.ts";
 import { AUTH_PASSWORD, AUTH_PEOPLE, AUTH_PORT } from "./auth-fixtures";
+import { GATEWAY_KEY, GATEWAY_URL } from "./gateway-fixtures";
 import { E2E_DATABASE_PORT, E2E_DATABASE_URL, PEOPLE_PORT } from "./people-fixtures";
 
 const PORT = 3100;
@@ -33,9 +34,16 @@ const authUsers = JSON.stringify(
  * Run `pnpm test:e2e` (builds nothing: run `pnpm --filter @clearfile/web build` first,
  * or start `pnpm --filter @clearfile/web dev -p 3100` yourself).
  */
+// The checks that need the live workspace and the scripted AI gateway are in files named
+// `live-*.spec.ts`. CI runs them as their own job (E2E_SUITE=live) next to the rest (E2E_SUITE=core),
+// so neither job outgrows its time limit. With nothing set, everything runs (the local default).
+const LIVE_SPECS = "**/live-*.spec.ts";
+const SUITE = process.env.E2E_SUITE;
+
 export default defineConfig({
   testDir: ".",
-  testMatch: "**/*.spec.ts",
+  testMatch: SUITE === "live" ? LIVE_SPECS : "**/*.spec.ts",
+  ...(SUITE === "core" ? { testIgnore: LIVE_SPECS } : {}),
   // The demo workspace lives in the server's memory and is shared by every test, so tests that
   // change it run one at a time and put the morning back first (see helpers.ts).
   fullyParallel: false,
@@ -110,8 +118,18 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
+      // A scripted stand-in for the AI gateway (e2e/fake-gateway.ts): the live workspace below
+      // reads documents through it, so every answer, and every failure, is chosen by the test.
+      command: "node fake-gateway.ts",
+      url: `${GATEWAY_URL}/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
       // A live workspace on that database, with sign-in on and the three made-up people. People
-      // added in the app are saved in it. AI stays in recorded mode, so nothing leaves the machine.
+      // added in the app are saved in it. AI is on, and its gateway is the scripted stand-in above
+      // (a made-up key, an address on this machine), so nothing leaves the machine. The daily
+      // limits are high so a long run is never stopped by them; a test of the limit starts its own copy.
       command: `pnpm --filter @clearfile/web exec next start -p ${PEOPLE_PORT}`,
       url: `http://localhost:${PEOPLE_PORT}/login`,
       reuseExistingServer: !process.env.CI,
@@ -123,6 +141,10 @@ export default defineConfig({
         CLEARFILE_USERS: authUsers,
         DATABASE_URL: E2E_DATABASE_URL,
         OFFICE_NAME: "Example Title Office",
+        MODELGATE_API_KEY: GATEWAY_KEY,
+        AI_BASE_URL: GATEWAY_URL,
+        AI_UPLOADS_PER_USER_PER_DAY: "10000",
+        AI_UPLOADS_PER_DAY: "10000",
       },
     },
   ],

@@ -49,10 +49,22 @@ describe("attemptLogin", () => {
       return performance.now() - start;
     };
     await attempt({ email: "nobody@example.test" }); // warm up
-    const wrong = await time(() => attempt({ password: "not the password at all" }));
-    const unknown = await time(() =>
-      attempt({ email: "nobody@example.test", password: "not the password at all" }),
-    );
+    // One reading can be thrown off by a busy machine (a pause lands on one side only), so take
+    // several, alternating, and compare their medians. A real difference (an unknown email that
+    // skips the password check and answers at once) shows in every reading, so it still fails.
+    const wrongRuns: number[] = [];
+    const unknownRuns: number[] = [];
+    for (let round = 0; round < 7; round += 1) {
+      wrongRuns.push(await time(() => attempt({ password: "not the password at all" })));
+      unknownRuns.push(
+        await time(() =>
+          attempt({ email: "nobody@example.test", password: "not the password at all" }),
+        ),
+      );
+    }
+    const median = (values: number[]): number =>
+      [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+    const [wrong, unknown] = [median(wrongRuns), median(unknownRuns)];
     expect(unknown).toBeGreaterThan(wrong / 4);
     expect(unknown).toBeLessThan(wrong * 4);
   });

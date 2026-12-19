@@ -9,7 +9,7 @@ import {
 } from "@clearfile/workflows";
 import { cache } from "react";
 import { primeDemo } from "./demo-prime";
-import { isLiveMode, MONEY_OFF_MESSAGE } from "./live-mode";
+import { isLiveMode } from "./live-mode";
 import { openLive } from "./live-workspace";
 
 /**
@@ -23,22 +23,14 @@ type Holder = { [KEY]?: DemoRuntime; [READY]?: Promise<DemoRuntime> };
 
 /**
  * The demo's shared workspace, as a plain synchronous call. A live workspace is a fresh copy per
- * request and needs the database, so it cannot be had this way: the one caller that still does
- * (the money actions) is refused, which keeps money out of a live workspace until it is reviewed.
+ * request and needs the database, so it cannot be had this way: asking for it throws, so nothing
+ * can use the demo's memory by mistake in a live workspace. Use getWorkspace or withWorkspace.
  */
 export function getRuntime(): DemoRuntime {
-  if (isLiveMode()) throw new LiveMoneyOffError();
+  if (isLiveMode()) throw new Error("The demo workspace is not available in a live workspace.");
   const holder = globalThis as Holder;
   holder[KEY] ??= createDemoRuntime({ env: process.env });
   return holder[KEY];
-}
-
-/** Money actions are off in a live workspace. Thrown by {@link getRuntime}, so nothing runs. */
-export class LiveMoneyOffError extends Error {
-  constructor() {
-    super(MONEY_OFF_MESSAGE);
-    this.name = "LiveMoneyOffError";
-  }
 }
 
 /** The mail that "arrived overnight", and the one document read from it. The rest is for the demo. */
@@ -99,7 +91,7 @@ export function getWorkspace(): Promise<DemoRuntime> {
 
 /**
  * What the money screens read. Demo: the shared workspace, primed for the money story, exactly as
- * before. Live: the saved office, for reading only (money actions are off).
+ * before. Live: the saved office.
  */
 export async function getMoneyWorkspace(): Promise<DemoRuntime> {
   if (isLiveMode()) return getWorkspace();

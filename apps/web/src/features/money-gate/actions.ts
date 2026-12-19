@@ -1,12 +1,14 @@
 "use server";
 
+import type { DemoRuntime } from "@clearfile/workflows";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { actingAs } from "../../lib/acting-person";
 import { ACTOR_COOKIE, type ActingRole, parseActingRole } from "../../lib/acting-user";
+import { getActor } from "../../lib/actor";
 import { assertActAsAllowed, getActingRole } from "../../lib/auth/current";
-import { primeDemo } from "../../lib/demo-prime";
 import { resolveFileId } from "../../lib/file-resolve";
-import { getRuntime } from "../../lib/runtime";
+import { withWorkspace } from "../../lib/with-workspace";
 import { addCredit } from "./credit-command";
 import {
   approveAsActor,
@@ -31,21 +33,24 @@ function refresh(): void {
   revalidatePath("/files/[id]/settlement", "page");
 }
 
-type Command = (
-  rt: ReturnType<typeof getRuntime>,
-  role: ActingRole,
-  fileId: string,
-  data: FormData,
-) => ActionResult;
+type Command = (rt: DemoRuntime, role: ActingRole, fileId: string, data: FormData) => ActionResult;
 
-/** Looks up the file and the person acting, runs one command, and refreshes the screens. */
+/**
+ * Looks up the file and the person acting, runs one command, saves what it changed (a live
+ * workspace; a lost race answers with a plain sentence and keeps none of it), and refreshes the
+ * screens.
+ */
 async function run(data: FormData, command: Command): Promise<ActionResult> {
   const role = await actingRole();
-  const rt = getRuntime();
-  await primeDemo(rt);
-  const fileId = resolveFileId(rt.ctx, field(data, "fileId"));
-  if (fileId === null) return refused("That file could not be found.");
-  const result = command(rt, role, fileId, data);
+  const result = await withWorkspace(
+    async (rt) => {
+      const fileId = resolveFileId(rt.ctx, field(data, "fileId"));
+      return fileId === null
+        ? refused("That file could not be found.")
+        : command(actingAs(rt, await getActor(rt)), role, fileId, data);
+    },
+    { onConflict: (message) => refused(message) },
+  );
   refresh();
   return result;
 }

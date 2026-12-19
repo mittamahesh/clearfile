@@ -9,6 +9,19 @@ vi.mock("next/headers", () => ({
     set: (name: string, value: string) => void store.set(name, value),
   }),
 }));
+// A lost race can only happen in a live workspace; here it is made to happen on demand, and every
+// other call is the real helper.
+const race = { lost: false };
+vi.mock("../../lib/with-workspace", async (original) => {
+  const real = await original<typeof import("../../lib/with-workspace")>();
+  return {
+    ...real,
+    withWorkspace: (fn: never, options: { onConflict?: (message: string) => unknown }) =>
+      race.lost && options.onConflict
+        ? options.onConflict("Someone else changed this file a moment ago. Reload and try again.")
+        : real.withWorkspace(fn, options as never),
+  };
+});
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string, type?: string) => void revalidated.push([path, type]),
 }));
@@ -34,6 +47,7 @@ const form = (values: Record<string, string>): FormData => {
 const as = (role: string) => void store.set(ACTOR_COOKIE, role);
 
 beforeEach(() => {
+  race.lost = false;
   resetRuntime();
   store.clear();
   revalidated.length = 0;
@@ -84,6 +98,18 @@ describe("the money gate actions", () => {
     expect((await recordCallAction(null, form({ fileId: "123-maple-st" }))).message).toBe(
       "Enter the number you dialled.",
     );
+  });
+});
+
+describe("a lost race", () => {
+  it("is answered as a refusal with the plain sentence, and the screens are still refreshed", async () => {
+    race.lost = true;
+    expect(await verifyAction(null, form({ fileId: "123-maple-st" }))).toEqual({
+      ok: false,
+      tone: "error",
+      message: "Someone else changed this file a moment ago. Reload and try again.",
+    });
+    expect(revalidated).toContainEqual(["/money", undefined]);
   });
 });
 

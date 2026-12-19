@@ -87,10 +87,9 @@ office is never open to anyone who finds the address.
 ### What works in live mode, and what does not
 
 - Works: sign-in and sign-out (both audited, with a retry), the inbox, files, queue, reviews, follow-up
-  drafts and their approval (two people), uploaded PDFs (read and dropped, text kept), reports.
-- **Money actions are off** until a person has reviewed their change: the money gate and settlement
-  sign-off and credit show the sentence "Money actions are not switched on for live workspaces yet."
-  and do nothing. The screens still read.
+  drafts and their approval (two people), uploaded PDFs (read and dropped, text kept), reports, and
+  the money gate and settlement sign-off. Each money action is saved as the signed-in person, so the
+  rule that two different people must approve holds even when two people share a role.
 - **Demo tools are off**: the sample contract, the sample inbound mail and "Start the demo over" say so
   and change nothing.
 - **Nothing is sent.** The outbox is the demo's, and is not saved. Approving a follow-up marks it sent

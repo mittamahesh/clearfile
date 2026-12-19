@@ -14,7 +14,6 @@ import { LinkButton } from "../../../../../components/link-button";
 import { PageHeader } from "../../../../../components/page-header";
 import { ScrollToHash } from "../../../../../components/scroll-to-hash";
 import { parseDemoState } from "../../../../../lib/demo-state";
-import { isLiveMode } from "../../../../../lib/live-mode";
 import { getMoneyWorkspace } from "../../../../../lib/runtime";
 import { loadSettlementPage } from "../../../../../lib/settlement-page";
 import type { SettlementModel } from "../../../../../lib/settlement-view";
@@ -136,9 +135,8 @@ export default async function SettlementPage({ params, searchParams }: Props) {
         canSignOff={model.canSignOff}
         signedOff={model.signedOff}
         fileId={model.fileId}
-        actionsOff={isLiveMode()}
       />
-      <FeesCard fees={model.fees} fileId={model.fileId} actionsOff={isLiveMode()} />
+      <FeesCard fees={model.fees} fileId={model.fileId} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <ClockCard clock={model.clock} />
         <ProrationsCard rows={model.prorations} />

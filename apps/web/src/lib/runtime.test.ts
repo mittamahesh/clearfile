@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { primeDemo } from "./demo-prime";
-import { LIVE_NOT_READY_MESSAGE, MONEY_OFF_MESSAGE } from "./live-mode";
+import { LIVE_NOT_READY_MESSAGE } from "./live-mode";
 import { resetLive } from "./live-workspace";
 import {
   getMoneyWorkspace,
   getRuntime,
   getWorkspace,
-  LiveMoneyOffError,
   MORNING_MAIL,
   playMorning,
   resetRuntime,
@@ -122,11 +121,9 @@ describe("mode selection", () => {
     expect(a.ctx).not.toBe(b.ctx);
   });
 
-  it("refuses the money actions' synchronous workspace in live mode, and says why", () => {
+  it("refuses the demo's synchronous workspace in live mode, so its memory is never used by mistake", () => {
     goLive();
-    expect(() => getRuntime()).toThrow(LiveMoneyOffError);
-    expect(() => getRuntime()).toThrow(MONEY_OFF_MESSAGE);
-    expect(MONEY_OFF_MESSAGE).toBe("Money actions are not switched on for live workspaces yet.");
+    expect(() => getRuntime()).toThrow("The demo workspace is not available in a live workspace.");
   });
 
   it("gives the money screens the primed demo, or in live mode the saved office to read", async () => {

@@ -26,7 +26,8 @@ export type ShellProps = {
   /** The colour theme this browser chose. */
   theme: Theme;
   counts: NavCounts;
-  fileCommands: Command[];
+  /** Every file, person and document the search can open (see lib/workspace/nav-model.ts). */
+  commands: Command[];
 };
 
 function SearchTrigger({ onOpen }: { onOpen: () => void }) {
@@ -52,7 +53,7 @@ export function AppShell({
   signedIn,
   theme,
   counts,
-  fileCommands,
+  commands,
 }: ShellProps) {
   const pathname = usePathname();
   const activeId = activeNavId(pathname);
@@ -137,7 +138,7 @@ export function AppShell({
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        fileCommands={fileCommands}
+        commands={commands}
       />
     </ToastProvider>
   );

@@ -66,6 +66,22 @@ test.describe("Command palette", () => {
     await expect(page).toHaveURL(/\/files\/file-48-oak$/);
   });
 
+  test("finds a person and a document, as its placeholder says", async ({ page }) => {
+    await page.goto("/files");
+    await page
+      .getByRole("button", { name: /Search files/ })
+      .first()
+      .click();
+    const box = page.getByRole("combobox", { name: "Search files and screens" });
+    await expect(box).toHaveAttribute("placeholder", "Search files, people, documents or screens");
+    await box.fill("cleo");
+    await expect(page.getByRole("option", { name: /Cleo Closer/ })).toContainText("Person");
+    await box.fill("payoff letter");
+    await expect(page.getByRole("option", { name: /Payoff letter/ }).first()).toContainText(
+      "Document",
+    );
+  });
+
   test("closes with Escape and explains when nothing matches", async ({ page }) => {
     await page.goto("/files");
     await page

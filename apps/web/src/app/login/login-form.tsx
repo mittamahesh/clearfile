@@ -4,6 +4,7 @@ import { Button, Input } from "@clearfile/ui";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { type LoginState, loginAction } from "./actions";
+import { PasswordField } from "./password-field";
 
 function SignInButton() {
   const { pending } = useFormStatus();
@@ -37,13 +38,7 @@ export function LoginForm({ next }: { next: string }) {
         required
         defaultValue={state?.email ?? ""}
       />
-      <Input
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-      />
+      <PasswordField />
       {state === null ? null : (
         <p
           role="alert"

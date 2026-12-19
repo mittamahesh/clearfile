@@ -21,7 +21,7 @@ export const emailOf = (role: AuthPerson): string =>
 /** Fills in the sign-in form and submits it. */
 export async function fillLogin(page: Page, email: string, password: string): Promise<void> {
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 

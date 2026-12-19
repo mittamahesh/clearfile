@@ -97,7 +97,7 @@ describe("the Birch contract, where the reads cannot settle the closing date", (
     });
     expect(closing?.focus?.page).toBe(2);
     expect(closing?.suggestions.map((s) => s.label)).toEqual(["Jan 8, 2027", "Jan 11, 2027"]);
-    expect(model && reviewHeadline(model)).toBe("2 of 3 values accepted · 1 for a person");
+    expect(model && reviewHeadline(model)).toBe("6 of 7 values accepted · 1 for a person");
   });
 
   it("builds the intake screen's model and lists what is left to choose", async () => {

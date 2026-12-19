@@ -25,6 +25,7 @@ import {
   reviewDocumentId,
 } from "../../../../lib/workspace/file-extras";
 import { buildFileDetail } from "../../../../lib/workspace/file-model";
+import { intakeModel } from "../../../../lib/workspace/intake-model";
 import { buildReviewModel } from "../../../../lib/workspace/review-model";
 import { makeStatusToken } from "../../../../lib/workspace/status-token";
 
@@ -75,7 +76,7 @@ export default async function FilePage({ params, searchParams }: Props) {
         }
       />
 
-      {record.stage === "intake" && isNewFileId(record.id) ? (
+      {record.stage === "intake" && (isNewFileId(record.id) || intakeModel(rt.ctx, id) !== null) ? (
         <Callout tone="info" title="This file has not started yet">
           <span className="flex flex-wrap items-center gap-3">
             Check its details, then start it to build the checklist.

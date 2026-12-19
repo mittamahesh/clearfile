@@ -23,12 +23,27 @@ export function validateUpload(fileName: string, size: number): string | null {
   return null;
 }
 
+export const WORD_NOT_READ_MESSAGE =
+  "Word files are not read yet. Save the contract as a PDF, paste its text, or type the details.";
+export const PHOTO_NOT_READ_MESSAGE =
+  "Photos are not read yet. Upload a PDF, paste the text, or type the details.";
+
+/** Word files and photos are accepted as files but cannot be read yet. Null for a PDF. */
+export function notReadYetProblem(fileName: string): string | null {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".doc") || lower.endsWith(".docx")) return WORD_NOT_READ_MESSAGE;
+  return /\.(png|jpe?g|tiff?)$/.test(lower) ? PHOTO_NOT_READ_MESSAGE : null;
+}
+
 export const INITIAL_INTAKE: IntakeState = { phase: "idle" };
 
 export function intakeReducer(_state: IntakeState, event: IntakeEvent): IntakeState {
   switch (event.type) {
     case "drop": {
-      const problem = validateUpload(event.fileName, event.size) ?? intakeSizeProblem(event.size);
+      const problem =
+        validateUpload(event.fileName, event.size) ??
+        notReadYetProblem(event.fileName) ??
+        intakeSizeProblem(event.size);
       return problem
         ? { phase: "error", message: problem }
         : { phase: "reading", fileName: event.fileName };

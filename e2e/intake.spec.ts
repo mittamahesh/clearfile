@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { resetDemo } from "./helpers";
 
 // New file: the demo and the live workspace say different things, and "Type the details" makes a
@@ -95,4 +96,134 @@ test.describe("Type the details", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Start the file" })).toBeDisabled();
   });
+});
+
+/** A made-up contract with a text layer, so it is read as text and never drawn as a picture. */
+async function contractPdf(): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([612, 792]);
+  for (const [i, text] of [
+    "Residential Purchase Contract (made up for tests)",
+    "Property address: 27 Willow Court, Round Rock, TX 78664",
+    "Buyer: Priya Natarajan and Tomas Whitfield",
+    "Seller: Marguerite Oyelaran",
+    "Purchase price: $389,500.00",
+    "Closing date: January 29, 2027.",
+  ].entries()) {
+    page.drawText(text, { x: 50, y: 700 - i * 24, size: 12, font });
+  }
+  return Buffer.from(await doc.save());
+}
+
+const NOT_READ_NOTE = "The document is kept, but nothing was read";
+
+async function expectSafeFailure(page: Page, title: string): Promise<void> {
+  await expect(page).toHaveURL(/\/files\/new\?file=file-new-/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New file (address to confirm)");
+  await expect(page.getByText(NOT_READ_NOTE)).toBeVisible();
+  await expect(page.getByText("Nothing could be read from this document.")).toBeVisible();
+  // Every value is unknown and the file cannot start until a person settles them.
+  await expect(page.getByRole("button", { name: /Property address/ })).toContainText("Unknown");
+  await expect(page.getByRole("button", { name: /Purchase price/ })).toContainText("Unknown");
+  await expect(page.getByRole("button", { name: "Confirm and start file" })).toBeDisabled();
+  await expect(page.getByText(title).first()).toBeVisible();
+  await expect(page).toHaveTitle(/Clearfile/);
+  const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+}
+
+test.describe("reading a contract on a live workspace whose model does not answer", () => {
+  test("an uploaded PDF makes a file that waits for a person, with the document kept", async ({
+    page,
+  }, testInfo) => {
+    await page.goto(`${LIVE}/files/new`);
+    await page.waitForLoadState("networkidle");
+    const name = `willow-${testInfo.project.name}-${Date.now()}.pdf`;
+    await page.locator('input[type="file"]').setInputFiles({
+      name,
+      mimeType: "application/pdf",
+      buffer: await contractPdf(),
+    });
+    await expectSafeFailure(page, name);
+  });
+
+  test("pasted text does the same, and invents no value", async ({ page }) => {
+    await page.goto(`${LIVE}/files/new`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("tab", { name: "Paste text" }).click();
+    await page
+      .getByLabel("Contract text")
+      .fill(
+        "Residential Purchase Contract (made up for tests)\nProperty address: 5 Alder Row, Cedar Park, TX 78613\nBuyer: Imani Okonkwo-Reyes\nSeller: Dmitri Valcourt\nPurchase price: $275,000.00",
+      );
+    await page.getByRole("button", { name: "Read it" }).click();
+    await expectSafeFailure(page, "Pasted text");
+    await expect(page.getByText("5 Alder Row")).toHaveCount(0);
+  });
+
+  test("a person can then settle a value, and the file takes it", async ({ page }) => {
+    await page.goto(`${LIVE}/files/new`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("tab", { name: "Paste text" }).click();
+    await page
+      .getByLabel("Contract text")
+      .fill(
+        "Residential Purchase Contract (made up for tests)\nProperty address: 9 Birchwood Bend\nBuyer: Nia Okafor-Lindqvist",
+      );
+    await page.getByRole("button", { name: "Read it" }).click();
+    await page.getByRole("button", { name: /Property address/ }).click();
+    await page.getByLabel(/Why this value/).fill("Typed from the cover sheet");
+    await page.getByLabel("Type the value").fill("9 Birchwood Bend, Austin, TX 78702");
+    await page.getByRole("button", { name: "Use this value" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "9 Birchwood Bend, Austin, TX 78702",
+    );
+  });
+
+  test("Word files and photos are refused in plain words, before anything is sent", async ({
+    page,
+  }) => {
+    await page.goto(`${LIVE}/files/new`);
+    await page.waitForLoadState("networkidle");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "deal.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: Buffer.from("not really word"),
+    });
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Word files are not read yet." }),
+    ).toBeVisible();
+  });
+
+  test("a file over the server's size limit gets the plain message", async ({ page }) => {
+    await page.goto(`${LIVE}/files/new`);
+    await page.waitForLoadState("networkidle");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "big.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(4 * 1024 * 1024 + 1),
+    });
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "That file is too big for this server. Use a PDF under 4 MB for now." }),
+    ).toBeVisible();
+  });
+});
+
+test("the demo says live AI is off for a real PDF, and keeps the sample", async ({ page }) => {
+  await page.goto("/files/new");
+  await page.waitForLoadState("networkidle");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "willow.pdf",
+    mimeType: "application/pdf",
+    buffer: await contractPdf(),
+  });
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Live AI is off, so this demo can only read its sample" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try the sample contract" })).toBeVisible();
 });

@@ -32,7 +32,9 @@ import {
   enterDetailsAction,
   markReviewedAction,
   readDocumentAction,
+  readPastedContractAction,
   readSampleAction,
+  readUploadedContractAction,
   resetDemoAction,
   resolveFieldAction,
   runChasingAction,
@@ -236,6 +238,78 @@ describe("resetDemoAction", () => {
     expect(again).not.toBe(rt);
     expect(again.ctx.ledger.inbox["email-elm-payoff"]).toBeUndefined();
     expect(again.ctx.ledger.inbox["email-maple-payoff"]).toBeDefined();
+  });
+});
+
+describe("reading a contract on New file", () => {
+  const WILLOW = {
+    property_address: {
+      value: "27 Willow Court",
+      quote: "Property address: 27 Willow Court",
+      page: 1,
+    },
+  };
+  const contractFile = async (name = "willow.pdf") =>
+    new File([await makePdf([["Property address: 27 Willow Court", "Buyer: A. Buyer"]])], name, {
+      type: "application/pdf",
+    });
+
+  it("makes a new file from an uploaded PDF and goes to its review", async () => {
+    const rt = await getWorkspace();
+    Object.assign(rt, {
+      mode: "live",
+      transport: new ScriptedTransport(() => WILLOW, { kind: "purchase-contract" }),
+    });
+    const data = new FormData();
+    data.set("file", await contractFile());
+    await expect(readUploadedContractAction(data)).rejects.toThrow(
+      /^redirect:\/files\/new\?file=file-new-/,
+    );
+    const made = rt.ctx.store.files
+      .list(rt.ctx.tenantId)
+      .find((f) => f.address === "27 Willow Court");
+    expect(made?.stage).toBe("intake");
+    expect(revalidate).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("makes a new file from pasted text", async () => {
+    const rt = await getWorkspace();
+    Object.assign(rt, {
+      mode: "live",
+      transport: new ScriptedTransport(() => WILLOW, { kind: "purchase-contract" }),
+    });
+    const text = "Residential contract\nProperty address: 27 Willow Court\nBuyer: A. Buyer";
+    await expect(readPastedContractAction(form({ text }))).rejects.toThrow(
+      /^redirect:\/files\/new\?file=/,
+    );
+  });
+
+  it("answers with a plain message, and no file, when the demo cannot read it", async () => {
+    const rt = await getWorkspace();
+    const before = rt.ctx.store.files.list(rt.ctx.tenantId).length;
+    const data = new FormData();
+    data.set("file", await contractFile());
+    const result = await readUploadedContractAction(data);
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("Live AI is off") });
+    expect(await readPastedContractAction(form({ text: "short" }))).toEqual({
+      ok: false,
+      message: "That is too short to be a contract. Paste more of the text.",
+    });
+    expect(rt.ctx.store.files.list(rt.ctx.tenantId)).toHaveLength(before);
+    expect(redirectTo).not.toHaveBeenCalled();
+  });
+
+  it("stops a file over the server limit before reading it, with the plain message", async () => {
+    const big = new File([new Uint8Array(4 * 1024 * 1024 + 1)], "big.pdf", {
+      type: "application/pdf",
+    });
+    const data = new FormData();
+    data.set("file", big);
+    expect(await readUploadedContractAction(data)).toEqual({
+      ok: false,
+      message: "That file is too big for this server. Use a PDF under 4 MB for now.",
+    });
+    expect(await readUploadedContractAction(new FormData())).toMatchObject({ ok: false });
   });
 });
 

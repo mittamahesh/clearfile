@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_INTAKE, intakeReducer, MAX_BYTES, validateUpload } from "./intake-flow";
+import {
+  INITIAL_INTAKE,
+  intakeReducer,
+  MAX_BYTES,
+  notReadYetProblem,
+  validateUpload,
+} from "./intake-flow";
 
 describe("validateUpload", () => {
   it("accepts contracts and photos", () => {
@@ -21,6 +27,19 @@ describe("intakeReducer", () => {
       phase: "reading",
       fileName: "a.pdf",
     });
+  });
+
+  it("says plainly that Word files and photos are not read yet", () => {
+    for (const [fileName, message] of [
+      ["deal.docx", /^Word files are not read yet\./],
+      ["Deal.DOC", /^Word files are not read yet\./],
+      ["scan.JPG", /^Photos are not read yet\./],
+      ["page.tiff", /^Photos are not read yet\./],
+    ] as const) {
+      const next = intakeReducer(INITIAL_INTAKE, { type: "drop", fileName, size: 100 });
+      expect(next.phase === "error" && next.message).toMatch(message);
+    }
+    expect(notReadYetProblem("a.pdf")).toBeNull();
   });
 
   it("turns away a file the server cannot take yet, in plain words", () => {

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { ACTOR_COOKIE, parseActingRole } from "../lib/acting-user";
 import { getActor } from "../lib/actor";
 import { assertActAsAllowed, requireSession, signedInEmail } from "../lib/auth/current";
+import { INTAKE_TOO_BIG_MESSAGE, intakeSizeProblem } from "../lib/intake-limits";
 import { isLiveMode } from "../lib/live-mode";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
 import { parseTheme, THEME_COOKIE } from "../lib/theme";
@@ -25,6 +26,8 @@ import {
   verifyAudit,
 } from "../lib/workspace/commands";
 import { enterDetailsNow, type TypedState, typedFromForm } from "../lib/workspace/new-file";
+import type { StartResult } from "../lib/workspace/new-file-read";
+import { startFileFromText, startFileFromUpload } from "../lib/workspace/new-file-read";
 import { uploadPdf } from "../lib/workspace/upload";
 
 /** What a form shows after it ran: null before the first try. */
@@ -46,6 +49,21 @@ async function run(
     actor: Awaited<ReturnType<typeof getActor>>,
   ) => ActionResult | Promise<ActionResult>,
 ): Promise<ActionResult> {
+  await requireSession();
+  const result = await withWorkspace(async (rt) => command(rt, await getActor(rt)), {
+    onConflict: (message) => ({ ok: false, message }),
+  });
+  revalidatePath("/", "layout");
+  return result;
+}
+
+/** Like `run`, for a command that makes a file and says which one. */
+async function runStart(
+  command: (
+    rt: Awaited<ReturnType<typeof getWorkspace>>,
+    actor: Awaited<ReturnType<typeof getActor>>,
+  ) => Promise<StartResult>,
+): Promise<StartResult> {
   await requireSession();
   const result = await withWorkspace(async (rt) => command(rt, await getActor(rt)), {
     onConflict: (message) => ({ ok: false, message }),
@@ -148,17 +166,43 @@ export async function readSampleAction(): Promise<FormState> {
  */
 export async function enterDetailsAction(_: TypedState, data: FormData): Promise<TypedState> {
   const fileId = text(data, "fileId");
-  const [rt, actor] = [await getWorkspace(), await getActor()];
-  const result = enterDetailsNow(
-    rt,
-    actor,
-    typedFromForm((key) => text(data, key)),
-    fileId === "" ? undefined : fileId,
+  await requireSession();
+  const typed = typedFromForm((key) => text(data, key));
+  const result = await withWorkspace(
+    async (rt) =>
+      enterDetailsNow(rt, await getActor(rt), typed, fileId === "" ? undefined : fileId),
+    { onConflict: (message): TypedState => ({ ok: false, message }) },
   );
   revalidatePath("/", "layout");
   if (result.ok && fileId === "" && result.fileId !== undefined) {
     redirect(`/files/new?file=${result.fileId}`);
   }
+  return result;
+}
+
+/** "New file" from a PDF: the contract is read, and a new file is made from what it proves. */
+export async function readUploadedContractAction(data: FormData): Promise<FormState> {
+  const person = await signedInEmail();
+  const file = data.get("file");
+  const chosen = file instanceof File ? file : null;
+  // Checked before the bytes are read, so an oversized body never costs memory or a model call.
+  const tooBig = chosen === null ? null : intakeSizeProblem(chosen.size);
+  if (tooBig !== null) return { ok: false, message: INTAKE_TOO_BIG_MESSAGE };
+  const bytes = chosen === null ? new Uint8Array(0) : new Uint8Array(await chosen.arrayBuffer());
+  const result = await runStart((rt, actor) =>
+    startFileFromUpload(rt, actor, { fileName: chosen?.name ?? "", bytes, person }),
+  );
+  if (result.ok && result.fileId !== undefined) redirect(`/files/new?file=${result.fileId}`);
+  return result;
+}
+
+/** "New file" from pasted contract text. */
+export async function readPastedContractAction(data: FormData): Promise<FormState> {
+  const person = await signedInEmail();
+  const result = await runStart((rt, actor) =>
+    startFileFromText(rt, actor, { text: text(data, "text"), person }),
+  );
+  if (result.ok && result.fileId !== undefined) redirect(`/files/new?file=${result.fileId}`);
   return result;
 }
 

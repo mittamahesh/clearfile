@@ -209,6 +209,68 @@ test.describe("a change of wire instructions", () => {
     for (const session of [cleo, pat, max]) await session.context.close();
   });
 
+  test("a new account that is called about and verified voids both approvals: they have to be given again", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Hawthorn", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/money"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    const fileId = await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE });
+    await seedRelease(fileId, VERIFIED);
+    await askedForRelease(cleo, pat, address);
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await openRelease(max.page, address);
+    await max.page.getByRole("button", { name: "Approve as Max" }).click();
+    await expect(max.page.getByText("7 of 7 passed")).toBeVisible();
+    await expect(max.page.getByText("2 of 2 approved.")).toBeVisible();
+
+    // A new account arrives, a person phones the number on file, and the new account is verified.
+    await wireChangeArrives(fileId, { routing: "135792461", last4: "7731" });
+    await openRelease(cleo.page, address);
+    await expect(cleo.page.getByText("4 of 7 passed")).toBeVisible();
+    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await cleo.page.getByRole("button", { name: "Record the call" }).click();
+    await cleo.page.getByRole("button", { name: "Verify the new instructions" }).click();
+
+    // Every other check passes again, but the two approvals were for the old account. They do not come back.
+    await expect(cleo.page.getByText("6 of 7 passed")).toBeVisible();
+    await expect(cleo.page.getByText("0 of 2 approved.")).toBeVisible();
+    await expect(
+      cleo.page.getByText(
+        "Cleo Example's approval no longer counts: Cleo approved different payment instructions, not the ones verified now.",
+      ),
+    ).toBeVisible();
+    await expect(
+      cleo.page.getByText(
+        "Max Example's approval no longer counts: Max approved different payment instructions, not the ones verified now.",
+      ),
+    ).toBeVisible();
+    await expect(cleo.page.getByRole("button", { name: "Authorise release" })).toBeDisabled();
+    await forcePress(cleo.page, "Authorise release");
+    await expect(
+      refusal(cleo.page, "Every check has to pass before a release can be authorised"),
+    ).toBeVisible();
+    await expect(cleo.page.getByText("Release authorised.")).toHaveCount(0);
+
+    // Fresh approvals, for the new account, open it again.
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await expect(cleo.page.getByText("1 of 2 approved.")).toBeVisible();
+    await expect(cleo.page.getByText("6 of 7 passed")).toBeVisible();
+    await openRelease(max.page, address);
+    await max.page.getByRole("button", { name: "Approve as Max" }).click();
+    await expect(max.page.getByText("7 of 7 passed")).toBeVisible();
+    await expect(max.page.getByText("2 of 2 approved.")).toBeVisible();
+    await expect(max.page.getByRole("button", { name: "Authorise release" })).toBeEnabled();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+
   test("a routing number that fails its check digit is reported, never repaired, and blocks the request", async ({
     browser,
   }, testInfo) => {

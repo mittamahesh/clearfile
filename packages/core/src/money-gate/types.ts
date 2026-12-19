@@ -18,6 +18,13 @@ export interface CallBackRecord {
   at: string;
 }
 
+/** One person's approval of a release, and the verified instructions it was given for. */
+export interface ReleaseApproval {
+  userId: string;
+  /** What `instructionsKey` said of the verified instructions when the person approved. */
+  instructions: string;
+}
+
 /** The three balances of a three-way reconciliation, in whole cents. Null means unknown. */
 export interface ReconciliationTotals {
   bankCents: number | null;
@@ -36,7 +43,12 @@ export interface ReleaseInput {
   phonesOnFile: readonly string[];
   callBack: CallBackRecord | null;
   preparedBy: string;
-  approvedBy: readonly string[];
+  /**
+   * Who approved, and for which verified instructions (see `instructionsKey`). An approval counts
+   * only when it was given for exactly the verified instructions in this input, so a changed
+   * account makes every earlier approval stop counting.
+   */
+  approvals: readonly ReleaseApproval[];
   reconciliation: ReconciliationTotals;
   /** YYYY-MM-DD, or null if unknown. */
   cdReceivedOn: string | null;

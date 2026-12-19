@@ -5,6 +5,7 @@ import {
   evaluateFileRelease,
   type FileRelease,
   recordCallBack,
+  releaseBinding,
   requestRelease,
   verifyNewInstructions,
 } from "@clearfile/workflows";
@@ -101,7 +102,13 @@ export function approveAsActor(rt: Runtime, role: ActingRole, fileId: string): A
   if (!approved.ok) return refused(approved.reason);
   const { requiredApprovers } = approved.value;
   // Count the approvals that still count, not everything ever given.
-  const counting = standingApprovals(rt.ctx, approved.value).counting.length;
+  const counting = standingApprovals(
+    rt.ctx,
+    approved.value,
+    releaseBinding(
+      present(rt.ctx.ledger.instructions[fileId], "The payment instructions").verified,
+    ),
+  ).counting.length;
   return done(
     counting >= requiredApprovers
       ? `${user.name} approved. Both approvals are in.`

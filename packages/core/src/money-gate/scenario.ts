@@ -1,4 +1,5 @@
-import type { ReleaseInput } from "./types";
+import { instructionsKey } from "./instructions";
+import type { ReleaseInput, VerifiedInstructions } from "./types";
 
 /** A known-good routing number for tests (passes the check digit). Synthetic, not a real bank's. */
 export const VALID_ROUTING = "123456780";
@@ -7,23 +8,35 @@ export const VALID_ROUTING = "123456780";
 export const HOLIDAYS = new Set(["2026-01-01", "2026-05-25", "2026-07-03", "2026-12-25"]);
 export const isHoliday = (date: string): boolean => HOLIDAYS.has(date);
 
+/** The verified instructions of {@link cleanRelease}. */
+export const CLEAN_VERIFIED: VerifiedInstructions = {
+  payeeName: "First Bank",
+  routingNumber: VALID_ROUTING,
+  accountNumber: "5550019082",
+  verifiedAt: "2026-03-10T15:00:00.000Z",
+};
+
+/** Approvals by these people, each given for exactly these verified instructions. */
+export function approvalsFor(
+  verified: VerifiedInstructions,
+  userIds: readonly string[],
+): ReleaseInput["approvals"] {
+  return userIds.map((userId) => ({ userId, instructions: instructionsKey(verified) }));
+}
+
 /**
  * Everything is in order: verified instructions match, call-back done, two approvers,
  * books balance, the CD clock is met. Tests change one thing at a time.
  */
 export function cleanRelease(): ReleaseInput {
+  const verified = CLEAN_VERIFIED;
   return {
     requested: {
       payeeName: "First Bank",
       routingNumber: VALID_ROUTING,
       accountNumber: "5550019082",
     },
-    verified: {
-      payeeName: "First Bank",
-      routingNumber: VALID_ROUTING,
-      accountNumber: "5550019082",
-      verifiedAt: "2026-03-10T15:00:00.000Z",
-    },
+    verified,
     instructionsChangedAt: null,
     phonesOnFile: ["555-010-3000"],
     callBack: {
@@ -32,7 +45,7 @@ export function cleanRelease(): ReleaseInput {
       at: "2026-03-10T15:00:00.000Z",
     },
     preparedBy: "user-pat",
-    approvedBy: ["user-cleo", "user-max"],
+    approvals: approvalsFor(verified, ["user-cleo", "user-max"]),
     reconciliation: { bankCents: 20_190_018, bookCents: 20_190_018, subLedgerCents: 20_190_018 },
     cdReceivedOn: "2026-03-11",
     consummationOn: "2026-03-16",

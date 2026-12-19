@@ -6,6 +6,7 @@ import {
   checkCallBack,
   evaluateRelease,
   type GateCheck,
+  instructionsKey,
   isUnknownClosing,
   lastFour,
   ok,
@@ -44,6 +45,23 @@ const holiday = (date: string): boolean => {
   return !result.ok || result.value;
 };
 
+/** What an approval of a release is tied to: the verified instructions, or nothing that can match. */
+export const releaseBinding = (verified: VerifiedInstructions | null): string =>
+  verified === null ? "" : instructionsKey(verified);
+
+/** The approvals of a release that count now, each with the instructions it was given for. */
+function countingApprovals(
+  ctx: WorkflowContext,
+  approval: Approval | undefined,
+  verified: VerifiedInstructions | null,
+): ReleaseInput["approvals"] {
+  if (approval === undefined) return [];
+  return standingApprovals(ctx, approval, releaseBinding(verified)).counting.map((a) => ({
+    userId: a.userId,
+    instructions: a.instructions ?? "",
+  }));
+}
+
 /**
  * Gathers what the money gate looks at for one file. Instructions that were reported changed but
  * could not be read (a smudged digit) are passed on blank, so the gate fails instead of guessing.
@@ -71,9 +89,9 @@ export function buildReleaseInput(ctx: WorkflowContext, fileId: string): Result<
     phonesOnFile: phonesOnFile(ctx, fileId),
     callBack: state.callBack,
     preparedBy: approval?.requestedBy ?? NOT_REQUESTED,
-    // Only people still in the office who may still approve: a removed person's yes is not passed on.
-    approvedBy:
-      approval === undefined ? [] : standingApprovals(ctx, approval).counting.map((a) => a.userId),
+    // Only approvals that count: from people still in the office who may still approve, and given
+    // for exactly the instructions verified now. Anything else is not passed on to the gate.
+    approvals: countingApprovals(ctx, approval, verified),
     reconciliation: {
       bankCents: trust.adjustedBankCents,
       bookCents: trust.bookCents,
@@ -221,6 +239,10 @@ export function approveRelease(
   approver: User,
   fileId: string,
 ): Result<Approval> {
-  const id = ctx.ledger.instructions[fileId]?.releaseApprovalId;
-  return id == null ? refuse("No release has been requested") : recordApproval(ctx, approver, id);
+  const state = ctx.ledger.instructions[fileId];
+  const id = state?.releaseApprovalId;
+  if (state === undefined || id == null) return refuse("No release has been requested");
+  // An approval is for the instructions verified now. With none verified there is nothing to approve.
+  if (state.verified === null) return refuse("No payment instructions are verified yet");
+  return recordApproval(ctx, approver, id, releaseBinding(state.verified));
 }

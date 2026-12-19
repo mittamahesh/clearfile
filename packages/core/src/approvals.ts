@@ -14,7 +14,7 @@ const SUBJECT_ACTIONS: Record<ApprovalSubject["type"], { request: Action; approv
 /** One approval that was given but no longer counts, and why. */
 export interface VoidedApproval {
   userId: string;
-  /** Plain language, no full stop, for example "no longer in the office". */
+  /** One clause in plain language, no full stop. `{who}` stands for the person who approved. */
   reason: string;
 }
 
@@ -29,8 +29,17 @@ export interface ApprovalStanding {
  * while that person is still in the office and their role may still approve this kind of request.
  * A removed person, or one whose role changed, no longer counts, and nothing is repaired: someone
  * else has to approve. Everything that decides on approvals must use this and never the raw list.
+ *
+ * `boundTo` is for a request about one fixed thing: only an approval given for exactly that thing
+ * counts (a money release: the verified payment instructions). Change the thing and every earlier
+ * approval stops counting, one that carries no record of what it approved included. Left out, an
+ * approval is not tied to anything.
  */
-export function standingApprovals(ctx: Context, approval: Approval): ApprovalStanding {
+export function standingApprovals(
+  ctx: Context,
+  approval: Approval,
+  boundTo?: string,
+): ApprovalStanding {
   const counting: Approval["approvals"] = [];
   const voided: VoidedApproval[] = [];
   for (const given of approval.approvals) {
@@ -38,15 +47,18 @@ export function standingApprovals(ctx: Context, approval: Approval): ApprovalSta
       ctx.presentPeople === undefined
         ? ctx.store.users.get(approval.tenantId, given.userId)
         : ctx.presentPeople.get(given.userId);
-    if (person === undefined) {
-      voided.push({ userId: given.userId, reason: "no longer in the office" });
-    } else if (
+    const drop = (reason: string) => voided.push({ userId: given.userId, reason });
+    if (person === undefined) drop("{who} is no longer in the office");
+    else if (
       !can(person, SUBJECT_ACTIONS[approval.subject.type].approve, { tenantId: approval.tenantId })
     ) {
-      voided.push({
-        userId: given.userId,
-        reason: `now a ${person.role}, and a ${person.role} cannot approve this`,
-      });
+      drop(`{who} is now a ${person.role}, and a ${person.role} cannot approve this`);
+    } else if (boundTo !== undefined && given.instructions === undefined) {
+      drop(
+        "{who} approved before approvals were tied to payment instructions, so it has to be given again",
+      );
+    } else if (boundTo !== undefined && given.instructions !== boundTo) {
+      drop("{who} approved different payment instructions, not the ones verified now");
     } else counting.push(given);
   }
   return { counting, voided };
@@ -91,7 +103,12 @@ export function requestApproval(
 }
 
 /** Records one approver. Refuses the requester, a repeat approver, or a role without the right. */
-export function recordApproval(ctx: Context, approver: User, approvalId: string): Result<Approval> {
+export function recordApproval(
+  ctx: Context,
+  approver: User,
+  approvalId: string,
+  boundTo?: string,
+): Result<Approval> {
   const current = ctx.store.approvals.get(approver.tenantId, approvalId);
   if (current === undefined) return refuse("Approval request not found");
   if (
@@ -99,13 +116,22 @@ export function recordApproval(ctx: Context, approver: User, approvalId: string)
   ) {
     return refuse(`A ${approver.role} cannot approve a ${current.subject.type}`);
   }
-  const before = standingApprovals(ctx, current).counting.length;
+  const standing = standingApprovals(ctx, current, boundTo).counting;
+  const before = standing.length;
   if (before >= current.requiredApprovers) return refuse("Already approved");
   if (approver.id === current.requestedBy) return refuse("You cannot approve your own request");
-  if (current.approvals.some((a) => a.userId === approver.id)) {
+  if (standing.some((a) => a.userId === approver.id)) {
     return refuse("You have already approved this");
   }
-  const approvals = [...current.approvals, { userId: approver.id, at: ctx.deps.now() }];
+  // An earlier approval by the same person that no longer counts is replaced by this one.
+  const approvals = [
+    ...current.approvals.filter((a) => a.userId !== approver.id),
+    {
+      userId: approver.id,
+      at: ctx.deps.now(),
+      ...(boundTo === undefined ? {} : { instructions: boundTo }),
+    },
+  ];
   const status = before + 1 >= current.requiredApprovers ? "approved" : "pending";
   const next: Approval = { ...current, approvals, status };
   ctx.store.approvals.put(approver.tenantId, next);

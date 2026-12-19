@@ -4,6 +4,7 @@ import { isNewFileId } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActivityCard } from "../../../../components/files/activity-card";
+import { ContactsCard } from "../../../../components/files/contacts-card";
 import { DocumentsCard } from "../../../../components/files/documents-card";
 import { FollowUpsCard } from "../../../../components/files/follow-ups-card";
 import { OpenItemsCard } from "../../../../components/files/open-items-card";
@@ -21,6 +22,7 @@ import { getWorkspace } from "../../../../lib/runtime";
 import { STAGE_STEPS } from "../../../../lib/stages";
 import { fileActivity } from "../../../../lib/workspace/activity";
 import { nowLocal } from "../../../../lib/workspace/basics";
+import { CONTACT_CHOICES, contactRows } from "../../../../lib/workspace/contact-commands";
 import {
   followUpsFor,
   openItemsFor,
@@ -117,6 +119,14 @@ export default async function FilePage({ params, searchParams }: Props) {
             upload={mayUpload ? { liveAi: rt.mode === "live" } : null}
           />
           <FollowUpsCard rows={followUps} />
+          {isLiveMode() ? (
+            <ContactsCard
+              fileId={file.id}
+              rows={contactRows(rt.ctx, id)}
+              choices={CONTACT_CHOICES}
+              mayEnter={can(actor, "file:advance", { tenantId: rt.ctx.tenantId, fileId: id })}
+            />
+          ) : null}
         </div>
       </div>
 

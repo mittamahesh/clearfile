@@ -8,6 +8,8 @@ export {
   openDrafts,
   runChasing,
 } from "./chasing";
+export type { ContactInput, ContactProblems, ContactResult } from "./contacts";
+export { CONTACT_KEYS, CONTACT_LABELS, checkContact, enterContact } from "./contacts";
 export { createDemoTransport } from "./demo-recordings";
 export { PAYOFF_VARIANCE_LIMIT_CENTS, PER_DIEM_TOLERANCE_CENTS } from "./document-checks";
 export { money, shortDate } from "./format";

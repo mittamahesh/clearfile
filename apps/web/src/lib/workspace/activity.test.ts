@@ -141,6 +141,9 @@ describe("describeEvent and eventFileId", () => {
         "Payment instructions. account ending 4417.",
       );
     }
+    expect(
+      say({ action: "contact.entered", after: "HOA manager: Hana <h@x.example> (entered by Pat)" }),
+    ).toBe("Contact: HOA manager: Hana <h@x.example> (entered by Pat).");
     expect(say({ action: "something.new-thing" })).toBe("something new thing on 123 Maple St.");
     expect(say({ action: "something.else", subject: { type: "tenant", id: "t" } })).toBe(
       "something else on no file.",

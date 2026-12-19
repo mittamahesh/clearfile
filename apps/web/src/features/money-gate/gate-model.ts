@@ -1,9 +1,11 @@
 import {
+  type Approval,
   type CheckName,
   type CheckStatus,
   can,
   lastFour,
   type PaymentInstructions,
+  standingApprovals,
   type TitleFile,
   type User,
 } from "@clearfile/core";
@@ -62,7 +64,14 @@ export type GateModel = {
   phones: Array<{ name: string; phone: string }>;
   callBack: { by: string; phone: string; counts: boolean } | null;
   checks: CheckRow[];
-  approvals: { requestedBy: string | null; required: number; approvers: string[] };
+  approvals: {
+    requestedBy: string | null;
+    required: number;
+    /** Only approvals that count: the person is still in the office and may still approve. */
+    approvers: string[];
+    /** Approvals that were given and no longer count, with the reason, in plain language. */
+    voided: string[];
+  };
   actor: ActorModel;
   steps: StepModel[];
 };
@@ -144,6 +153,17 @@ function statusOf(
   };
 }
 
+/** The approval as it stands now: only the approvals that count, and the ones that no longer do. */
+function countedApproval(ctx: WorkflowContext, approval: Approval) {
+  const { counting, voided } = standingApprovals(ctx, approval);
+  const counted: Approval = {
+    ...approval,
+    approvals: counting,
+    status: counting.length >= approval.requiredApprovers ? "approved" : "pending",
+  };
+  return { counted, voided };
+}
+
 function phonesOnFile(file: TitleFile) {
   return file.parties.flatMap((p) =>
     (p.role === "payoffLender" || p.role === "lender") && p.phone !== undefined
@@ -196,11 +216,19 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
     detail: check.detail,
     nextStep: gate.value.open.find((o) => o.check.name === check.name)?.nextStep ?? null,
   }));
-  const approvers = approval?.approvals.map((a) => nameOf(a.userId)) ?? [];
+  // The raw list is never read below: a removed person's approval, or one whose role can no longer
+  // approve, does not count, and the screen says so.
+  const view = approval === undefined ? undefined : countedApproval(ctx, approval);
+  const approvers = view?.counted.approvals.map((a) => nameOf(a.userId)) ?? [];
+  const voided = (view?.voided ?? []).map((v) =>
+    users.some((u) => u.id === v.userId)
+      ? `${nameOf(v.userId)}'s approval no longer counts: ${nameOf(v.userId).replace(/ .*/, "")} is ${v.reason}.`
+      : `An approval no longer counts: the person who gave it is ${v.reason}.`,
+  );
   const actor = buildActor({
     user: person,
     users,
-    approval,
+    approval: view?.counted,
     gate: gate.value,
     authorised,
     pending: awaitingVerification,
@@ -261,11 +289,12 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
         requestedBy: approval === undefined ? null : nameOf(approval.requestedBy),
         required: approval?.requiredApprovers ?? 2,
         approvers,
+        voided,
       },
       actor,
       steps: buildSteps({
         checks,
-        approval,
+        approval: view?.counted,
         authorised,
         callBack: state.callBack,
         pending,

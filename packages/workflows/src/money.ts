@@ -16,6 +16,7 @@ import {
   recordApproval,
   refuse,
   requestApproval,
+  standingApprovals,
   type User,
   type VerifiedInstructions,
 } from "@clearfile/core";
@@ -69,7 +70,9 @@ export function buildReleaseInput(ctx: WorkflowContext, fileId: string): Result<
     phonesOnFile: phonesOnFile(ctx, fileId),
     callBack: state.callBack,
     preparedBy: approval?.requestedBy ?? NOT_REQUESTED,
-    approvedBy: approval?.approvals.map((a) => a.userId) ?? [],
+    // Only people still in the office who may still approve: a removed person's yes is not passed on.
+    approvedBy:
+      approval === undefined ? [] : standingApprovals(ctx, approval).counting.map((a) => a.userId),
     reconciliation: {
       bankCents: trust.adjustedBankCents,
       bookCents: trust.bookCents,

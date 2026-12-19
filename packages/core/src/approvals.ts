@@ -11,8 +11,49 @@ const SUBJECT_ACTIONS: Record<ApprovalSubject["type"], { request: Action; approv
   "money-release": { request: "money:prepare", approve: "money:approve" },
 };
 
-function summary(a: Approval): string {
-  return `${a.status} ${a.approvals.length}/${a.requiredApprovers}`;
+/** One approval that was given but no longer counts, and why. */
+export interface VoidedApproval {
+  userId: string;
+  /** Plain language, no full stop, for example "no longer in the office". */
+  reason: string;
+}
+
+export interface ApprovalStanding {
+  /** Approvals by people who are in the office now and are still allowed to approve this. */
+  counting: Approval["approvals"];
+  voided: VoidedApproval[];
+}
+
+/**
+ * Which approvals count right now. An approval is a person's yes at one moment, so it only counts
+ * while that person is still in the office and their role may still approve this kind of request.
+ * A removed person, or one whose role changed, no longer counts, and nothing is repaired: someone
+ * else has to approve. Everything that decides on approvals must use this and never the raw list.
+ */
+export function standingApprovals(ctx: Context, approval: Approval): ApprovalStanding {
+  const counting: Approval["approvals"] = [];
+  const voided: VoidedApproval[] = [];
+  for (const given of approval.approvals) {
+    const person =
+      ctx.presentPeople === undefined
+        ? ctx.store.users.get(approval.tenantId, given.userId)
+        : ctx.presentPeople.get(given.userId);
+    if (person === undefined) {
+      voided.push({ userId: given.userId, reason: "no longer in the office" });
+    } else if (
+      !can(person, SUBJECT_ACTIONS[approval.subject.type].approve, { tenantId: approval.tenantId })
+    ) {
+      voided.push({
+        userId: given.userId,
+        reason: `now a ${person.role}, and a ${person.role} cannot approve this`,
+      });
+    } else counting.push(given);
+  }
+  return { counting, voided };
+}
+
+function summary(a: Approval, counting: number): string {
+  return `${a.status} ${counting}/${a.requiredApprovers}`;
 }
 
 /** Opens an approval request. The requester can never be one of the approvers. */
@@ -44,7 +85,7 @@ export function requestApproval(
     action: "approval.requested",
     subject: { type: "approval", id: approval.id },
     before: null,
-    after: `${subject.type} ${subject.id}: ${summary(approval)}`,
+    after: `${subject.type} ${subject.id}: ${summary(approval, 0)}`,
   });
   return ok(approval);
 }
@@ -58,13 +99,14 @@ export function recordApproval(ctx: Context, approver: User, approvalId: string)
   ) {
     return refuse(`A ${approver.role} cannot approve a ${current.subject.type}`);
   }
-  if (current.status === "approved") return refuse("Already approved");
+  const before = standingApprovals(ctx, current).counting.length;
+  if (before >= current.requiredApprovers) return refuse("Already approved");
   if (approver.id === current.requestedBy) return refuse("You cannot approve your own request");
   if (current.approvals.some((a) => a.userId === approver.id)) {
     return refuse("You have already approved this");
   }
   const approvals = [...current.approvals, { userId: approver.id, at: ctx.deps.now() }];
-  const status = approvals.length >= current.requiredApprovers ? "approved" : "pending";
+  const status = before + 1 >= current.requiredApprovers ? "approved" : "pending";
   const next: Approval = { ...current, approvals, status };
   ctx.store.approvals.put(approver.tenantId, next);
   ctx.audit.record({
@@ -72,8 +114,8 @@ export function recordApproval(ctx: Context, approver: User, approvalId: string)
     actorId: approver.id,
     action: "approval.recorded",
     subject: { type: "approval", id: next.id },
-    before: summary(current),
-    after: summary(next),
+    before: summary(current, before),
+    after: summary(next, before + 1),
   });
   return ok(next);
 }

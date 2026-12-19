@@ -1,5 +1,6 @@
-import { SnapshotFormatError } from "@clearfile/workflows";
+import { livePersonId, SnapshotFormatError } from "@clearfile/workflows";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { liveUsers } from "./live-db";
 import { LiveUnavailableError } from "./live-mode";
 import { databaseStatus, openLive, resetLive } from "./live-workspace";
 import { freshDatabase, liveEnv, testDb } from "./test-support/live-db";
@@ -42,6 +43,40 @@ describe("openLive", () => {
     expect((await openLive(liveEnv({ OFFICE_NAME: "First Office" }))).rt.workspace).toBe("live");
     const renamed = await openLive(liveEnv({ OFFICE_NAME: "Second Office" }));
     expect(renamed.rt.ctx.store.tenants.get("office")?.name).toBe("Second Office");
+  });
+
+  it("knows who may act right now: the environment's people and the ones added in the app, not removed ones", async () => {
+    const env = liveEnv();
+    const people = async () => [...((await openLive(env)).rt.ctx.presentPeople?.values() ?? [])];
+    expect((await people()).map((p) => p.name).sort()).toEqual([
+      "Cleo Example",
+      "Max Example",
+      "Pat Example",
+    ]);
+    const added = { email: "ada@example.test", name: "Ada Example", role: "closer", hash: "x" };
+    await (await liveUsers(env)).add({ ...added, role: "closer", createdBy: "max", createdAt: 1 });
+    expect(await people()).toContainEqual({
+      id: livePersonId("ada@example.test"),
+      tenantId: "office",
+      name: "Ada Example",
+      role: "closer",
+    });
+    // Removed from the sign-in list: gone from who may act, though the saved office could still name her.
+    await (await liveUsers(env)).remove("ada@example.test", 1);
+    expect((await people()).map((p) => p.name)).not.toContain("Ada Example");
+    // A saved row with an environment person's email never overrides the environment.
+    await (await liveUsers(env)).add({
+      email: "pat@example.test",
+      name: "Pat Changed",
+      role: "manager",
+      hash: "x",
+      createdBy: "max",
+      createdAt: 1,
+    });
+    expect((await people()).find((p) => p.id === livePersonId("pat@example.test"))).toMatchObject({
+      name: "Pat Example",
+      role: "processor",
+    });
   });
 
   it("says the workspace is not set up, never connecting, when the address is missing", async () => {

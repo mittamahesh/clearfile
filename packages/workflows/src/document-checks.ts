@@ -1,3 +1,4 @@
+import { isUnknownClosing } from "@clearfile/core";
 import {
   checkRoutingNumber,
   daysBetween,
@@ -68,7 +69,11 @@ function payoffFlags(
     }
   }
   const goodThrough = acceptedValue(reading, "good_through_date");
-  const stale = goodThrough === null ? null : isPayoffStale(goodThrough, closingDate);
+  // With no closing date there is nothing to compare the payoff with: never against the stand-in.
+  const stale =
+    goodThrough === null || isUnknownClosing(closingDate)
+      ? null
+      : isPayoffStale(goodThrough, closingDate);
   if (goodThrough !== null && stale?.ok && stale.value) {
     const days = daysBetween(goodThrough, closingDate);
     const late = days.ok ? days.value : 0;
@@ -107,7 +112,13 @@ export function reviewFlagsFor(
   }
   if (reading.aiKind === "wire-instructions") return routingFlags(reading);
   const date = acceptedValue(reading, "closing_date");
-  if (reading.aiKind === "purchase-contract" && date !== null && date !== closingDate) {
+  // A file with no closing date yet takes the contract's date (contract-sync), so nothing differs.
+  if (
+    reading.aiKind === "purchase-contract" &&
+    date !== null &&
+    date !== closingDate &&
+    !isUnknownClosing(closingDate)
+  ) {
     return [
       {
         code: "closing-date-differs",

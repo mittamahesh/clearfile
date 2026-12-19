@@ -134,8 +134,7 @@ describe("createFileFromContract", () => {
     );
     const raised = Object.values(rt.ctx.ledger.flags).filter((f) => f.fileId === made.value.fileId);
     expect(raised.map((f) => f.code)).not.toContain("closing-date-differs");
-    expect(JSON.stringify(rt.ctx.ledger.flags)).not.toContain("2099");
-    expect(JSON.stringify(rt.ctx.ledger.queue)).not.toContain("2099");
+    expect(JSON.stringify(rt.ctx.ledger)).not.toContain("2099");
   });
 
   it("makes two different files from two different contracts, each with its own values", async () => {

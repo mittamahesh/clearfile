@@ -20,7 +20,6 @@ import { buildReleaseList, countReleases } from "../../../features/money-gate/re
 import { getActingRole } from "../../../lib/auth/current";
 import { parseDemoState } from "../../../lib/demo-state";
 import { resolveFileId } from "../../../lib/file-resolve";
-import { isLiveMode, MONEY_OFF_MESSAGE } from "../../../lib/live-mode";
 import { getMoneyWorkspace } from "../../../lib/runtime";
 
 export const metadata: Metadata = { title: "Money gate" };
@@ -73,7 +72,6 @@ export default async function MoneyPage({ searchParams }: { searchParams: Search
   if (state !== "ready") return <Preview state={state} />;
 
   const rt = await getMoneyWorkspace();
-  const live = isLiveMode();
   const role = await getActingRole();
   const rows = buildReleaseList(rt, role);
   const wanted = first(params.file);
@@ -107,22 +105,14 @@ export default async function MoneyPage({ searchParams }: { searchParams: Search
             <Stat label="Ready" value={counts.ready} hint="Every check passes" />
           </StatGroup>
           <ReleaseListCard rows={rows} selected={gate.ok ? gate.model.fileId : (fileId ?? "")} />
-          {live ? (
-            <Card padding="none">
-              <EmptyState icon="money" title="Money actions are off">
-                {MONEY_OFF_MESSAGE}
-              </EmptyState>
-            </Card>
-          ) : gate.ok ? (
+          {gate.ok ? (
             <GateDetail model={gate.model} />
           ) : (
             <Card padding="none">
               <ErrorState title="This release could not be checked">{gate.reason}</ErrorState>
             </Card>
           )}
-          {live ? null : (
-            <ResetDemo note="This is a demo workspace. Nothing here is sent to a bank, and starting over only restores the sample files." />
-          )}
+          <ResetDemo note="This is a demo workspace. Nothing here is sent to a bank, and starting over only restores the sample files." />
         </>
       )}
     </div>

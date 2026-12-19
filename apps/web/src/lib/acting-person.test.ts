@@ -5,7 +5,7 @@ import {
   livePersonId,
 } from "@clearfile/workflows";
 import { describe, expect, it } from "vitest";
-import { personFor } from "./acting-person";
+import { actingAs, personFor } from "./acting-person";
 
 describe("personFor", () => {
   it("is the demo's person for the role, because the demo has one person per role", () => {
@@ -30,5 +30,32 @@ describe("personFor", () => {
     expect(personFor(rt, { email: "pat@example.test", role: "processor" }).name).toBe(
       "Pat Example",
     );
+  });
+});
+
+describe("actingAs", () => {
+  const ctx = createLiveWorkspace({
+    officeName: "Example Office",
+    people: [
+      { email: "cleo@example.test", name: "Cleo Example", role: "closer" },
+      { email: "cass@example.test", name: "Cass Example", role: "closer" },
+      { email: "max@example.test", name: "Max Example", role: "manager" },
+    ],
+  });
+  const rt = createLiveRuntime(ctx);
+
+  it("hands back the person who is acting for their own role, not the first with that role", () => {
+    const cass = personFor(rt, { email: "cass@example.test", role: "closer" });
+    expect(rt.actAs("closer").name).toBe("Cleo Example");
+    const acting = actingAs(rt, cass);
+    expect(acting.actAs("closer")).toBe(cass);
+  });
+
+  it("leaves every other role, and everything else about the workspace, as it was", () => {
+    const cass = personFor(rt, { email: "cass@example.test", role: "closer" });
+    const acting = actingAs(rt, cass);
+    expect(acting.actAs("manager")).toEqual(rt.actAs("manager"));
+    expect(acting.ctx).toBe(rt.ctx);
+    expect(acting.outbox).toBe(rt.outbox);
   });
 });

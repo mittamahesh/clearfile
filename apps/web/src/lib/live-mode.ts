@@ -6,8 +6,6 @@ import { readAuthConfig } from "./auth/config";
 export const LIVE_NOT_READY_MESSAGE = "Live mode is on but the database is not set up.";
 export const LIVE_NEEDS_SIGN_IN_MESSAGE = "Live mode is on but sign-in is not turned on.";
 export const LIVE_MODE_UNKNOWN_MESSAGE = "The workspace mode is not one this server knows.";
-/** Money actions stay off in a live workspace until their change is reviewed (docs/deploy-vercel.md). */
-export const MONEY_OFF_MESSAGE = "Money actions are not switched on for live workspaces yet.";
 /** Shown when the database cannot be reached after start. No driver text, no address. */
 export const DATABASE_UNREACHABLE_MESSAGE =
   "The workspace database could not be reached. Nothing was changed. Try again in a moment.";

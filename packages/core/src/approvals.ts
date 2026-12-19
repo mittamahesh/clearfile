@@ -24,6 +24,41 @@ export interface ApprovalStanding {
   voided: VoidedApproval[];
 }
 
+/** The person is a different stay in the office from the one the record was made in. */
+function joinedAgain(person: User & { memberSince?: number }, then: number | undefined): boolean {
+  return person.memberSince !== then;
+}
+
+/** A field that is only there when there is a time to record. */
+const since = <K extends string>(key: K, at: number | undefined): { [P in K]?: number } =>
+  at === undefined ? {} : ({ [key]: at } as { [P in K]?: number });
+
+/** The time a person was last added to the office, as far as this office tracks it. */
+export function memberSinceOf(ctx: Context, userId: string): number | undefined {
+  return ctx.presentPeople?.get(userId)?.memberSince;
+}
+
+/**
+ * Whether the person who asked for an approval is still the person who asked: in the office now,
+ * and not removed and added again since. A request from someone who is gone is not finished by
+ * others: it has to be asked for again, so the person who prepares a release is always someone the
+ * office still has. `reason` is a clause with `{who}` for the requester's name.
+ */
+export function requestStanding(
+  ctx: Context,
+  approval: Approval,
+): { stands: true } | { stands: false; reason: string } {
+  const person =
+    ctx.presentPeople === undefined
+      ? ctx.store.users.get(approval.tenantId, approval.requestedBy)
+      : ctx.presentPeople.get(approval.requestedBy);
+  if (person === undefined) return { stands: false, reason: "{who} is no longer in the office" };
+  if (ctx.presentPeople !== undefined && joinedAgain(person, approval.requestedBySince)) {
+    return { stands: false, reason: "{who} was removed and added again since asking" };
+  }
+  return { stands: true };
+}
+
 /**
  * Which approvals count right now. An approval is a person's yes at one moment, so it only counts
  * while that person is still in the office and their role may still approve this kind of request.
@@ -49,7 +84,9 @@ export function standingApprovals(
         : ctx.presentPeople.get(given.userId);
     const drop = (reason: string) => voided.push({ userId: given.userId, reason });
     if (person === undefined) drop("{who} is no longer in the office");
-    else if (
+    else if (ctx.presentPeople !== undefined && joinedAgain(person, given.memberSince)) {
+      drop("{who} was removed and added again since approving, so it has to be given again");
+    } else if (
       !can(person, SUBJECT_ACTIONS[approval.subject.type].approve, { tenantId: approval.tenantId })
     ) {
       drop(`{who} is now a ${person.role}, and a ${person.role} cannot approve this`);
@@ -106,6 +143,7 @@ export function requestApproval(
     tenantId: requester.tenantId,
     subject,
     requestedBy: requester.id,
+    ...since("requestedBySince", memberSinceOf(ctx, requester.id)),
     requiredApprovers,
     approvals: [],
     status: "pending",
@@ -150,6 +188,7 @@ export function recordApproval(
       userId: approver.id,
       at: ctx.deps.now(),
       ...(boundTo === undefined ? {} : { instructions: boundTo }),
+      ...since("memberSince", memberSinceOf(ctx, approver.id)),
     },
   ];
   const status = before + 1 >= current.requiredApprovers ? "approved" : "pending";

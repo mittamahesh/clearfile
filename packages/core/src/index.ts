@@ -3,6 +3,7 @@ export {
   approvalBlocker,
   recordApproval,
   requestApproval,
+  requestStanding,
   standingApprovals,
   type VoidedApproval,
 } from "./approvals";
@@ -27,7 +28,7 @@ export {
   practiceRules,
   waiveRequirement,
 } from "./checklist";
-export { type Context, createContext } from "./context";
+export { type Context, createContext, type PresentPerson } from "./context";
 export {
   addDays,
   dateOf,

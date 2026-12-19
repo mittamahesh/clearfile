@@ -5,6 +5,7 @@ import {
   can,
   lastFour,
   type PaymentInstructions,
+  requestStanding,
   standingApprovals,
   type TitleFile,
   type User,
@@ -73,6 +74,8 @@ export type GateModel = {
     approvers: string[];
     /** Approvals that were given and no longer count, with the reason, in plain language. */
     voided: string[];
+    /** Why an earlier release request no longer stands (its preparer is gone), or null. */
+    requestGone: string | null;
   };
   actor: ActorModel;
   steps: StepModel[];
@@ -198,10 +201,13 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
   const file = present(ctx.store.files.get(ctx.tenantId, fileId), "The file");
   const input = unwrap(buildReleaseInput(ctx, fileId));
   const state = present(ctx.ledger.instructions[fileId], "The payment instructions");
-  const approval =
+  const asked =
     state.releaseApprovalId === null
       ? undefined
       : ctx.store.approvals.get(ctx.tenantId, state.releaseApprovalId);
+  // A request from someone who is gone is not shown as a request: it has to be asked for again.
+  const standing = asked === undefined ? null : requestStanding(ctx, asked);
+  const approval = standing?.stands ? asked : undefined;
   const users = ctx.store.users.list(ctx.tenantId);
   const nameOf = (id: string): string => users.find((u) => u.id === id)?.name ?? "Someone";
   const authorised = isAuthorised(rt, fileId);
@@ -227,6 +233,13 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
   // approve, does not count, and the screen says so.
   const view = approval === undefined ? undefined : countedApproval(ctx, approval, input.verified);
   const approvers = view?.counted.approvals.map((a) => nameOf(a.userId)) ?? [];
+  const requestGone =
+    asked === undefined || standing === null || standing.stands
+      ? null
+      : `The release request from ${nameOf(asked.requestedBy)} no longer counts: ${standing.reason.replace(
+          "{who}",
+          nameOf(asked.requestedBy).replace(/ .*/, ""),
+        )}, so the release has to be asked for again.`;
   const voided = (view?.voided ?? []).map((v) => {
     const known = users.find((u) => u.id === v.userId);
     const first = known?.name.replace(/ .*/, "") ?? "the person who gave it";
@@ -298,6 +311,7 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
         required: approval?.requiredApprovers ?? 2,
         approvers,
         voided,
+        requestGone,
       },
       actor,
       steps: buildSteps({

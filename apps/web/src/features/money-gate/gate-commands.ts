@@ -1,4 +1,4 @@
-import { can, lastFour, standingApprovals, type User } from "@clearfile/core";
+import { can, lastFour, requestStanding, standingApprovals, type User } from "@clearfile/core";
 import {
   approveRelease,
   type DemoRuntime,
@@ -26,9 +26,12 @@ function gateOf(rt: Runtime, fileId: string): FileRelease | null {
   return gate.ok ? gate.value : null;
 }
 
+/** The release request, if the person who asked for it is still in the office. */
 function approvalOf(rt: Runtime, fileId: string) {
-  const id = rt.ctx.ledger.instructions[fileId]?.releaseApprovalId ?? null;
-  return id === null ? undefined : rt.ctx.store.approvals.get(rt.ctx.tenantId, id);
+  const state = rt.ctx.ledger.instructions[fileId];
+  const id = state?.releaseApprovalId ?? null;
+  const asked = id === null ? undefined : rt.ctx.store.approvals.get(rt.ctx.tenantId, id);
+  return asked !== undefined && requestStanding(rt.ctx, asked).stands ? asked : undefined;
 }
 
 /** True once a person has authorised this file's release. It is read from the audit trail. */

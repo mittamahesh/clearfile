@@ -18,6 +18,7 @@ import {
   recordApproval,
   refuse,
   requestApproval,
+  requestStanding,
   separationProblem,
   standingApprovals,
   type User,
@@ -67,6 +68,22 @@ const holiday = (date: string): boolean => {
   return !result.ok || result.value;
 };
 
+/**
+ * The release request of a file, when the person who asked for it is still in the office. A request
+ * from someone who has been removed (or removed and added again) is not finished by others: it
+ * is not passed on at all, so the gate sees no request and it has to be asked for again.
+ */
+export function standingRequest(
+  ctx: WorkflowContext,
+  state: InstructionsState,
+): Approval | undefined {
+  const approval =
+    state.releaseApprovalId === null
+      ? undefined
+      : ctx.store.approvals.get(ctx.tenantId, state.releaseApprovalId);
+  return approval !== undefined && requestStanding(ctx, approval).stands ? approval : undefined;
+}
+
 /** What an approval of a release is tied to: the verified instructions, or nothing that can match. */
 export const releaseBinding = (verified: VerifiedInstructions | null): string =>
   verified === null ? "" : instructionsKey(verified);
@@ -99,10 +116,7 @@ export function buildReleaseInput(ctx: WorkflowContext, fileId: string): Result<
     routingNumber: unchanged.routingNumber,
     accountNumber: unchanged.accountNumber,
   };
-  const approval =
-    state.releaseApprovalId === null
-      ? undefined
-      : ctx.store.approvals.get(ctx.tenantId, state.releaseApprovalId);
+  const approval = standingRequest(ctx, state);
   const trust = trustSection(ctx, fileId);
   return ok({
     requested,
@@ -274,6 +288,11 @@ export function approveRelease(
   const state = ctx.ledger.instructions[fileId];
   const id = state?.releaseApprovalId;
   if (state === undefined || id == null) return refuse("No release has been requested");
+  if (standingRequest(ctx, state) === undefined) {
+    return refuse(
+      "The person who asked for this release is no longer in the office, so it has to be asked for again",
+    );
+  }
   // An approval is for the instructions verified now. With none verified there is nothing to approve.
   if (state.verified === null) return refuse("No payment instructions are verified yet");
   return recordApproval(ctx, approver, id, releaseBinding(state.verified));

@@ -446,7 +446,7 @@ test.describe("theme", () => {
     await page.goto("/settings");
     const bg = () =>
       page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-    expect(await bg()).toBe("rgb(246, 247, 251)");
+    expect(await bg()).toBe("rgb(247, 245, 255)");
     const appearance = page.getByRole("region", { name: "Appearance" });
     await expect(appearance.getByRole("button", { name: "System" })).toHaveAttribute(
       "aria-pressed",
@@ -454,14 +454,14 @@ test.describe("theme", () => {
     );
     await appearance.getByRole("button", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    expect(await bg()).toBe("rgb(14, 16, 32)");
+    expect(await bg()).toBe("rgb(19, 17, 31)");
     await expect(appearance.getByRole("button", { name: "Dark" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await page.goto("/files");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    expect(await bg()).toBe("rgb(14, 16, 32)");
+    expect(await bg()).toBe("rgb(19, 17, 31)");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
@@ -473,14 +473,14 @@ test.describe("theme", () => {
     await page.goto("/settings");
     const bg = () =>
       page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-    expect(await bg()).toBe("rgb(14, 16, 32)");
+    expect(await bg()).toBe("rgb(19, 17, 31)");
     const appearance = page.getByRole("region", { name: "Appearance" });
     await appearance.getByRole("button", { name: "Light" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    expect(await bg()).toBe("rgb(246, 247, 251)");
+    expect(await bg()).toBe("rgb(247, 245, 255)");
     await appearance.getByRole("button", { name: "System" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
-    expect(await bg()).toBe("rgb(14, 16, 32)");
+    expect(await bg()).toBe("rgb(19, 17, 31)");
   });
 
   test("the theme icon in the top bar shows the choice and opens a menu of three", async ({

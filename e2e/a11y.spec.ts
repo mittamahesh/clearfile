@@ -79,7 +79,7 @@ test.describe("dark theme", () => {
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
       expect(
         await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
-      ).toBe("rgb(14, 16, 32)");
+      ).toBe("rgb(19, 17, 31)");
       await expectNoViolations(page);
     });
   }

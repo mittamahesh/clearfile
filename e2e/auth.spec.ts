@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { AUTH_PASSWORD, AUTH_URL, emailOf, fillLogin, signIn } from "./auth-fixtures";
@@ -14,9 +12,6 @@ const SESSION = "clearfile-session";
 const ACTING_AS = "clearfile-acting-as";
 const WRONG = "That email and password did not match.";
 const MAPLE = "/files/file-123-maple";
-const HEALTH_ROUTE = fileURLToPath(
-  new URL("../apps/web/src/app/api/health/route.ts", import.meta.url),
-);
 
 test.describe("the gate", () => {
   test("sends a visitor who is not signed in to /login, remembering the page", async ({ page }) => {
@@ -57,10 +52,6 @@ test.describe("the gate", () => {
   });
 
   test("keeps /api/health open to anyone", async ({ request }) => {
-    test.skip(
-      !existsSync(HEALTH_ROUTE),
-      "The health route is added by another change; the gate rule is unit tested.",
-    );
     expect((await request.get("/api/health")).status()).toBe(200);
   });
 });

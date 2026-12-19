@@ -56,7 +56,7 @@ verify() {
   say "Checking https://$site (the first certificate can take a minute or two)"
   deadline=$((SECONDS + 120))
   until body=$(curl -sS --max-time 10 ${CURL_TLS[@]+"${CURL_TLS[@]}"} "https://$site/api/health" 2>/dev/null) &&
-    [ "$body" = '{"status":"ok"}' ]; do
+    [[ "$body" == *'"status":"ok"'* ]]; do
     if [ "$SECONDS" -ge "$deadline" ]; then
       printf 'FAIL  https://%s/api/health did not answer {"status":"ok"} within 2 minutes.\n' "$site"
       printf '      Last answer: %s\n' "${body:-none}"

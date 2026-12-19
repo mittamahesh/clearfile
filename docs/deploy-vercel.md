@@ -8,10 +8,11 @@ runs apps. The better home for this app is one long-running container: see `docs
 
 - A public address `https://<project>.vercel.app`, HTTPS, and the app's own sign-in
   (`docs/decisions/0011-sign-in.md`). Sessions are signed cookies, so sign-in works on Vercel.
-- **Data is in memory** (`docs/decisions/0003-persistence.md`) and Vercel runs many short-lived copies
-  of the app. A copy that goes idle is dropped, so demo data and uploads reset, and two visitors can
-  reach different copies. An approval can look as if it did not stick. This is fine for looking
-  around, not for real work.
+- **In demo mode data is in memory** (`docs/decisions/0003-persistence.md`) and Vercel runs many
+  short-lived copies of the app. A copy that goes idle is dropped, so demo data and uploads reset, and
+  two visitors can reach different copies. An approval can look as if it did not stick. This is fine
+  for looking around, not for real work. For real work use **live mode** (below), which saves to
+  Postgres.
 - **Request bodies are limited to about 4.5 MB**, so PDF uploads of normal size fail. Keep live AI off
   on Vercel (`AI_MODE` unset): then nothing is read by a model and no AI credit is spent.
 - The login lockout counts per copy, so it is weaker than on one container.
@@ -44,3 +45,77 @@ Make a user without printing the hash: run `node apps/web/scripts/users-hash.mjs
 your own terminal (the password prompt is hidden), wrap the entry in `[...]`, pipe the file into
 `vercel env add CLEARFILE_USERS production`, then delete the file. Rotate `SESSION_SECRET` to sign
 everyone out. `vercel remove <deployment>` takes a deployment down.
+
+## Live mode (a real office on Neon Postgres)
+
+`WORKSPACE_MODE=live` turns the demo into a workspace that **starts empty, is saved in Postgres and is
+the same on every server copy** (`docs/decisions/0014-live-workspace-persistence.md`). With the
+variable unset nothing changes: it is the demo above.
+
+### Set it up
+
+1. In the Vercel project, open **Storage**, add **Neon Postgres** and connect it to the project. The
+   integration sets `DATABASE_URL` (some versions name it `POSTGRES_URL`; either is read). Do not copy
+   the address anywhere else.
+2. Set the other variables for Production (as secrets), next to the sign-in ones in the table above:
+
+   | Name                    | Value                                                                                                                                                          |
+   | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `WORKSPACE_MODE`        | `live`                                                                                                                                                         |
+   | `OFFICE_NAME`           | The office's name as people should see it. Optional; the default is `My office`.                                                                               |
+   | `DATABASE_URL`          | Set by the Neon integration. A `postgres://` address with `sslmode=require`.                                                                                   |
+   | `CLEARFILE_LINK_SECRET` | `openssl rand -base64 48`. Needed so client status links work from every server copy.                                                                          |
+   | one AI key              | `MODELGATE_API_KEY`, or `AI_PROVIDER=gemini` with `GEMINI_API_KEY`. In live mode the AI is on whenever its key is set; with no key nothing is read by a model. |
+
+3. Redeploy. The first request creates the table (`workspace_snapshots`) by itself. People who can sign
+   in come from `CLEARFILE_USERS`; add one and they are a real person in the office on their next
+   request. Nobody is ever removed from the record, because the audit trail still names them.
+
+Live mode **needs sign-in** (`AUTH_MODE=password`, set up). It refuses to start without it, so a real
+office is never open to anyone who finds the address.
+
+### If something is missing
+
+- No usable `DATABASE_URL`: every page and action answers **503** with "Live mode is on but the
+  database is not set up." It never falls back to memory. `GET /api/health` still answers 200 and says
+  which part: `{"status":"ok","mode":"live","database":"not-configured"}`. `database` is `ok`,
+  `unreachable` or `not-configured`, checked with one cheap query. It never shows the address or the
+  driver's error.
+- The database is set up but cannot be reached right now: pages fail with the framework's plain error
+  page, nothing is changed, and the next request tries again. Health says `unreachable`.
+
+### What works in live mode, and what does not
+
+- Works: sign-in and sign-out (both audited, with a retry), the inbox, files, queue, reviews, follow-up
+  drafts and their approval (two people), uploaded PDFs (read and dropped, text kept), reports.
+- **Money actions are off** until a person has reviewed their change: the money gate and settlement
+  sign-off and credit show the sentence "Money actions are not switched on for live workspaces yet."
+  and do nothing. The screens still read.
+- **Demo tools are off**: the sample contract, the sample inbound mail and "Start the demo over" say so
+  and change nothing.
+- **Nothing is sent.** The outbox is the demo's, and is not saved. Approving a follow-up marks it sent
+  in the record but no email leaves.
+- Several screens still use the fixed demo date (December 2026) for "today". The real clock is not
+  wired through them yet.
+
+### Limits to know about
+
+- **Whole-workspace conflicts.** The office is one saved document. If two people save within the same
+  moment, even on different files, the second is refused with "Someone else changed this file a moment
+  ago. Reload and try again." and none of that change is kept. Work is never overwritten and never
+  re-run on its own (an AI read could be spent twice). Fine for a small office; if it hurts, the
+  document is split per file.
+- **PDFs over about 4 MB cannot be uploaded on Vercel.** A function takes a request of about 4.5 MB.
+  Larger files need a later step (a direct upload to storage). Uploaded PDFs are read in memory and
+  dropped; only their text is saved.
+- **Size.** Each save writes the whole document. A small office's year is a few megabytes.
+- The client status links need `CLEARFILE_LINK_SECRET`. Without it each server copy makes its own and
+  links fail on the others.
+- The free Hobby plan is for **non-commercial** use. A real office needs the Pro plan, and a Neon plan
+  with enough history (below).
+
+### Backups
+
+Neon keeps history and can restore the database to a point in time (**Branches > Restore** in the Neon
+console; the free plan keeps a short window, paid plans longer). Restoring brings back the whole
+workspace as it was, including the audit trail. Test a restore into a new branch before you rely on it.

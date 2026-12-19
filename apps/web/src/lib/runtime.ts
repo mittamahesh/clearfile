@@ -7,7 +7,10 @@ import {
   processInbound,
   runChasing,
 } from "@clearfile/workflows";
+import { cache } from "react";
 import { primeDemo } from "./demo-prime";
+import { isLiveMode, MONEY_OFF_MESSAGE } from "./live-mode";
+import { openLive } from "./live-workspace";
 
 /**
  * The one in-memory workspace the whole server shares. It lives on globalThis so
@@ -18,10 +21,24 @@ const KEY = Symbol.for("clearfile.runtime");
 const READY = Symbol.for("clearfile.runtime.ready");
 type Holder = { [KEY]?: DemoRuntime; [READY]?: Promise<DemoRuntime> };
 
+/**
+ * The demo's shared workspace, as a plain synchronous call. A live workspace is a fresh copy per
+ * request and needs the database, so it cannot be had this way: the one caller that still does
+ * (the money actions) is refused, which keeps money out of a live workspace until it is reviewed.
+ */
 export function getRuntime(): DemoRuntime {
+  if (isLiveMode()) throw new LiveMoneyOffError();
   const holder = globalThis as Holder;
   holder[KEY] ??= createDemoRuntime({ env: process.env });
   return holder[KEY];
+}
+
+/** Money actions are off in a live workspace. Thrown by {@link getRuntime}, so nothing runs. */
+export class LiveMoneyOffError extends Error {
+  constructor() {
+    super(MONEY_OFF_MESSAGE);
+    this.name = "LiveMoneyOffError";
+  }
 }
 
 /** The mail that "arrived overnight", and the one document read from it. The rest is for the demo. */
@@ -54,11 +71,23 @@ export async function playMorning(rt: DemoRuntime): Promise<DemoRuntime> {
 }
 
 /**
- * The workspace after the demo story's first steps have played: the money and settlement
- * priming shared with those screens (the Maple payoff and its changed wire instructions, the Oak
- * documents), then the morning. Every page that needs the whole picture awaits this one.
+ * One fresh copy of the saved office per request (React's cache shares it between the layout and
+ * the page of the same request). Nothing saves it: reads never write. Actions use withWorkspace.
+ */
+const readLive = cache(async (): Promise<DemoRuntime> => (await openLive()).rt);
+
+/**
+ * The workspace every page needs.
+ *
+ * Demo (the default): the one shared in-memory workspace after the demo story's first steps have
+ * played: the money and settlement priming shared with those screens (the Maple payoff and its
+ * changed wire instructions, the Oak documents), then the morning.
+ *
+ * Live (`WORKSPACE_MODE=live`): a fresh copy of the saved office, which starts empty. Nothing is
+ * primed or played. A missing or unusable database throws a LiveUnavailableError.
  */
 export function getWorkspace(): Promise<DemoRuntime> {
+  if (isLiveMode()) return readLive();
   const holder = globalThis as Holder;
   holder[READY] ??= (async () => {
     const rt = getRuntime();
@@ -66,6 +95,17 @@ export function getWorkspace(): Promise<DemoRuntime> {
     return playMorning(rt);
   })();
   return holder[READY];
+}
+
+/**
+ * What the money screens read. Demo: the shared workspace, primed for the money story, exactly as
+ * before. Live: the saved office, for reading only (money actions are off).
+ */
+export async function getMoneyWorkspace(): Promise<DemoRuntime> {
+  if (isLiveMode()) return getWorkspace();
+  const rt = getRuntime();
+  await primeDemo(rt);
+  return rt;
 }
 
 /** Drops the shared workspace so the next call starts from the seed again (tests, demo reset). */

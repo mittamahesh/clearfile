@@ -6,8 +6,10 @@ import { redirect } from "next/navigation";
 import { ACTOR_COOKIE, parseActingRole } from "../lib/acting-user";
 import { getActor } from "../lib/actor";
 import { assertActAsAllowed, requireSession, signedInEmail } from "../lib/auth/current";
+import { isLiveMode } from "../lib/live-mode";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
 import { parseTheme, THEME_COOKIE } from "../lib/theme";
+import { withWorkspace } from "../lib/with-workspace";
 import {
   type ActionResult,
   approveFollowUp,
@@ -32,15 +34,21 @@ const text = (data: FormData, key: string): string => {
   return typeof value === "string" ? value : "";
 };
 
-/** Runs one command as the person this browser is acting as, then refreshes every screen. */
+/**
+ * Runs one command as the person this browser is acting as, then refreshes every screen. In a live
+ * workspace the change is saved with the rest of the office, or refused whole with a plain
+ * sentence if someone else saved first.
+ */
 async function run(
   command: (
     rt: Awaited<ReturnType<typeof getWorkspace>>,
     actor: Awaited<ReturnType<typeof getActor>>,
   ) => ActionResult | Promise<ActionResult>,
 ): Promise<ActionResult> {
-  const [rt, actor] = [await getWorkspace(), await getActor()];
-  const result = await command(rt, actor);
+  await requireSession();
+  const result = await withWorkspace(async (rt) => command(rt, await getActor(rt)), {
+    onConflict: (message) => ({ ok: false, message }),
+  });
   revalidatePath("/", "layout");
   return result;
 }
@@ -142,6 +150,8 @@ export async function startFileAction(_: FormState, data: FormData): Promise<For
 
 /** Throws away every change made in this session and plays the morning again from the seed. */
 export async function resetDemoAction(): Promise<FormState> {
+  if (isLiveMode())
+    return { ok: false, message: "There is no demo to start over in a live workspace." };
   const session = await requireSession();
   if (session !== null && session.role !== "manager") {
     return { ok: false, message: "Only a manager can start the demo over while sign-in is on." };

@@ -25,6 +25,7 @@ const config: NextConfig = {
     "@clearfile/ui",
     "@clearfile/workflows",
     "@clearfile/core",
+    "@clearfile/db",
     "@clearfile/rules",
     "@clearfile/ai",
     "@clearfile/docs",
@@ -32,8 +33,9 @@ const config: NextConfig = {
   ],
   // pdfjs-dist is loaded by Node itself (not bundled), as its own docs advise for servers. It also
   // finds its own worker file that way. @napi-rs/canvas is a native module (page pictures for scans)
-  // and cannot be bundled at all. See docs/decisions/0008-uploaded-documents.md.
-  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
+  // and cannot be bundled at all. See docs/decisions/0008-uploaded-documents.md. pg (the live
+  // workspace's database driver) is loaded by Node itself too, as Next advises for server drivers.
+  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "pg"],
   reactStrictMode: true,
   poweredByHeader: false,
   // Keep generated agent notes out of the repository. The root AGENTS.md is the only one.

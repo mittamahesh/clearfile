@@ -6,6 +6,11 @@ import { AUTH_PASSWORD, AUTH_PEOPLE, AUTH_PORT } from "./auth-fixtures";
 const PORT = 3100;
 /** A second copy of the app with live AI switched on (with a made-up key), for the upload checks. */
 const LIVE_PORT = 3101;
+/**
+ * A fourth copy asked to run a live workspace with no database set up. That needs no database, and
+ * proves the built app fails closed: a 503 everywhere and a health check that says why.
+ */
+const NO_DATABASE_PORT = 3103;
 
 /**
  * A third copy of the app with sign-in on, for e2e/auth.spec.ts. Everything it needs is made up
@@ -79,6 +84,21 @@ export default defineConfig({
         AUTH_MODE: "password",
         SESSION_SECRET: randomBytes(48).toString("base64"),
         CLEARFILE_USERS: authUsers,
+      },
+    },
+    {
+      command: `pnpm --filter @clearfile/web exec next start -p ${NO_DATABASE_PORT}`,
+      url: `http://localhost:${NO_DATABASE_PORT}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: {
+        WORKSPACE_MODE: "live",
+        AUTH_MODE: "password",
+        SESSION_SECRET: randomBytes(48).toString("base64"),
+        CLEARFILE_USERS: authUsers,
+        // No database address, on purpose, and none inherited from the machine this runs on.
+        DATABASE_URL: "",
+        POSTGRES_URL: "",
       },
     },
   ],

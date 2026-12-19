@@ -10,8 +10,22 @@ import {
   sessionCookieSettings,
   signSession,
 } from "./lib/auth/session";
+import { readLiveSetup } from "./lib/live-mode";
 
 const TEXT = { "Content-Type": "text/plain; charset=utf-8" };
+
+/** A plain 503 page. The message is one of our own fixed sentences: it never repeats a setting. */
+function unavailablePage(message: string): NextResponse {
+  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Clearfile</title></head><body><main><h1>Clearfile</h1><p>${message}</p></main></body></html>`;
+  const response = new NextResponse(page, {
+    status: 503,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "60" },
+  });
+  for (const [name, value] of securityHeaders({ private: true, clientLink: false })) {
+    response.headers.set(name, value);
+  }
+  return response;
+}
 
 function answer(decision: AccessDecision, request: NextRequest): NextResponse {
   switch (decision.kind) {
@@ -33,6 +47,12 @@ function answer(decision: AccessDecision, request: NextRequest): NextResponse {
  * screen that reads the actor checks the session again (lib/auth/current.ts).
  */
 export function proxy(request: NextRequest): NextResponse {
+  // A live workspace that cannot start answers 503 everywhere (the health check says why, in a
+  // word). It never falls back to the demo, so real work cannot land where it would be lost.
+  const live = readLiveSetup(process.env);
+  if (live.mode === "unavailable" && request.nextUrl.pathname !== "/api/health") {
+    return unavailablePage(live.message);
+  }
   const auth = currentAuthConfig();
   if (auth.mode === "off") return NextResponse.next();
 

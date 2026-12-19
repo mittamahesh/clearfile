@@ -17,6 +17,8 @@ export interface DemoRuntime {
   mode: AiMode;
   /** Where approved messages go. It keeps them and sends nothing. */
   outbox: OutboxSender;
+  /** `demo` is the sample workspace in memory; `live` is a saved office (see live-runtime.ts). */
+  workspace: "demo" | "live";
 }
 
 /**
@@ -43,5 +45,6 @@ export function createDemoRuntime(
     transport,
     mode: live ? "live" : "recorded",
     outbox: new OutboxSender(workspace.ctx.deps),
+    workspace: "demo",
   };
 }

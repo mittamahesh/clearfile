@@ -14,6 +14,7 @@ export {
   livePersonId,
   syncPeople,
 } from "./live";
+export { createLiveRuntime } from "./live-runtime";
 export type { FileRelease } from "./money";
 export {
   approveRelease,

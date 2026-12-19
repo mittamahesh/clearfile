@@ -3,6 +3,7 @@ import Link from "next/link";
 import { signOffAction } from "../../../../../../features/money-gate/actions";
 import { ActionForm } from "../../../../../../features/money-gate/components/action-form";
 import { SubmitButton } from "../../../../../../features/money-gate/components/submit-button";
+import { MONEY_OFF_MESSAGE } from "../../../../../../lib/live-mode";
 import type { Blocker, SettlementModel } from "../../../../../../lib/settlement-view";
 
 /**
@@ -14,11 +15,14 @@ export function SignOffCard({
   canSignOff,
   signedOff,
   fileId,
+  actionsOff = false,
 }: {
   blockers: readonly Blocker[];
   canSignOff: boolean;
   signedOff: SettlementModel["signedOff"];
   fileId: string;
+  /** True in a live workspace, where money actions are not switched on yet. */
+  actionsOff?: boolean;
 }) {
   return (
     <Card
@@ -75,11 +79,15 @@ export function SignOffCard({
                 ? "Sign-off is a person's decision. Only a closer or manager can sign. Nothing is sent when you sign."
                 : "Sign-off stays closed until every item above is cleared."}
             </p>
-            <ActionForm action={signOffAction} fileId={fileId}>
-              <SubmitButton variant="primary" disabled={!canSignOff}>
-                Sign off settlement
-              </SubmitButton>
-            </ActionForm>
+            {actionsOff ? (
+              <p className="m-0 text-[13px] text-muted">{MONEY_OFF_MESSAGE}</p>
+            ) : (
+              <ActionForm action={signOffAction} fileId={fileId}>
+                <SubmitButton variant="primary" disabled={!canSignOff}>
+                  Sign off settlement
+                </SubmitButton>
+              </ActionForm>
+            )}
           </>
         )}
       </div>

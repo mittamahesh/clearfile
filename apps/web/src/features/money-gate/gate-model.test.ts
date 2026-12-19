@@ -383,6 +383,61 @@ describe("files with no instructions, and ones the gate cannot read", () => {
     expect(model(MAPLE, "manager").canRelease).toBe(true);
   });
 
+  it("voids both approvals when the account changes and is verified again, and says why", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "processor", MAPLE);
+    approveAsActor(rt, "closer", MAPLE);
+    approveAsActor(rt, "manager", MAPLE);
+    expect(model(MAPLE).canRelease).toBe(true);
+    // A new account arrives; a new call is made and the new account is verified.
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (!state?.requested) throw new Error("no instructions");
+    state.requested = { ...state.requested, accountNumber: "****7731" };
+    state.changePending = true;
+    state.changedAt = rt.ctx.deps.now();
+    expect(model(MAPLE).canRelease).toBe(false);
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    const m = model(MAPLE, "manager");
+    expect(m.checks.filter((c) => c.status !== "pass").map((c) => c.id)).toEqual(["dual-approval"]);
+    expect(m.canRelease).toBe(false);
+    expect(m.approvals.approvers).toEqual([]);
+    expect(m.approvals.voided).toEqual([
+      "Cleo Closer's approval no longer counts: Cleo approved different payment instructions, not the ones verified now.",
+      "Max Manager's approval no longer counts: Max approved different payment instructions, not the ones verified now.",
+    ]);
+    expect(m.steps.find((s) => s.id === "approve")?.detail).toBe("0 of 2 approved.");
+    expect(m.actor.authorise.enabled).toBe(false);
+    expect(m.actor.approve.enabled).toBe(true);
+    // Fresh approvals for the new account open it again.
+    expect(approveAsActor(rt, "manager", MAPLE).message).toBe(
+      "Max Manager approved. 1 of 2 so far.",
+    );
+    approveAsActor(rt, "closer", MAPLE);
+    expect(model(MAPLE, "manager").canRelease).toBe(true);
+  });
+
+  it("says why an approval saved before approvals were tied to instructions does not count", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "processor", MAPLE);
+    approveAsActor(rt, "closer", MAPLE);
+    const id = rt.ctx.ledger.instructions[MAPLE]?.releaseApprovalId ?? "";
+    const approval = rt.ctx.store.approvals.get(rt.ctx.tenantId, id);
+    if (!approval) throw new Error("no approval");
+    // An older saved approval carries no record of what it approved.
+    rt.ctx.store.approvals.put(rt.ctx.tenantId, {
+      ...approval,
+      approvals: approval.approvals.map(({ userId, at }) => ({ userId, at })),
+    });
+    const m = model(MAPLE);
+    expect(m.approvals.approvers).toEqual([]);
+    expect(m.approvals.voided).toEqual([
+      "Cleo Closer's approval no longer counts: Cleo approved before approvals were tied to payment instructions, so it has to be given again.",
+    ]);
+  });
+
   it("names a person who is no longer in the office as Someone, for the call and the request", () => {
     recordCall(rt, "closer", MAPLE, "555-010-0142", "");
     const state = rt.ctx.ledger.instructions[MAPLE];

@@ -1,7 +1,7 @@
 export { checkCallBack, checkDualApproval, phoneIsOnFile } from "./approvals";
 export { checkCdClock, earliestConsummation } from "./cd-clock";
 export { evaluateRelease } from "./evaluate-release";
-export { lastFour } from "./instructions";
+export { instructionsKey, lastFour } from "./instructions";
 export { checkReconciliation } from "./reconciliation";
 export { cleanRelease, wireChangeScenario } from "./scenario";
 export type {
@@ -11,6 +11,7 @@ export type {
   GateCheck,
   PaymentInstructions,
   ReconciliationTotals,
+  ReleaseApproval,
   ReleaseDecision,
   ReleaseInput,
   VerifiedInstructions,

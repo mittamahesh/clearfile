@@ -119,7 +119,7 @@ describe("an approval only counts while the person may still give it", () => {
     expect(recordApproval(ctx, cleo, id)).toMatchObject({ ok: true, value: { status: "pending" } });
     expect(standingApprovals(ctx, stored(ctx, id))).toEqual({
       counting: [],
-      voided: [{ userId: "user-cleo", reason: "no longer in the office" }],
+      voided: [{ userId: "user-cleo", reason: "{who} is no longer in the office" }],
     });
     // Max approves: one counting approval, not two. The request is still open.
     const second = recordApproval(ctx, max, id);
@@ -148,7 +148,10 @@ describe("an approval only counts while the person may still give it", () => {
     expect(standingApprovals(ctx, stored(ctx, id))).toEqual({
       counting: [],
       voided: [
-        { userId: "user-cleo", reason: "now a processor, and a processor cannot approve this" },
+        {
+          userId: "user-cleo",
+          reason: "{who} is now a processor, and a processor cannot approve this",
+        },
       ],
     });
     expect(recordApproval(ctx, max, id)).toMatchObject({ ok: true, value: { status: "pending" } });
@@ -162,12 +165,12 @@ describe("an approval only counts while the person may still give it", () => {
     ctx.presentPeople = new Map([[max.id, max]]);
     expect(standingApprovals(ctx, stored(ctx, id))).toEqual({
       counting: [],
-      voided: [{ userId: "user-cleo", reason: "no longer in the office" }],
+      voided: [{ userId: "user-cleo", reason: "{who} is no longer in the office" }],
     });
     // Their role in the directory is the one that counts, even if the store says otherwise.
     ctx.presentPeople = new Map([[cleo.id, { ...cleo, role: "processor" }]]);
     expect(standingApprovals(ctx, stored(ctx, id)).voided[0]?.reason).toBe(
-      "now a processor, and a processor cannot approve this",
+      "{who} is now a processor, and a processor cannot approve this",
     );
     ctx.presentPeople = new Map([[cleo.id, cleo]]);
     expect(standingApprovals(ctx, stored(ctx, id)).counting).toHaveLength(1);
@@ -195,5 +198,88 @@ describe("an approval only counts while the person may still give it", () => {
       ok: true,
       value: { status: "approved" },
     });
+  });
+});
+
+describe("an approval tied to what was approved", () => {
+  const key = "instructions-a";
+  const asked = (ctx: ReturnType<typeof makeContext>): string => {
+    const req = requestApproval(ctx, pat, subject, 2);
+    if (!req.ok) throw new Error(req.reason);
+    return req.value.id;
+  };
+  const stored = (ctx: ReturnType<typeof makeContext>, id: string) => {
+    const found = ctx.store.approvals.get(TENANT_A, id);
+    if (found === undefined) throw new Error("no approval");
+    return found;
+  };
+
+  it("records what each person approved, and counts only approvals for the same thing", () => {
+    const ctx = officeWith(pat, cleo, max);
+    const id = asked(ctx);
+    recordApproval(ctx, cleo, id, key);
+    recordApproval(ctx, max, id, key);
+    expect(stored(ctx, id).approvals.map((a) => a.instructions)).toEqual([key, key]);
+    expect(standingApprovals(ctx, stored(ctx, id), key).counting).toHaveLength(2);
+    // The thing changed: nobody's approval counts any more, and each says why.
+    expect(standingApprovals(ctx, stored(ctx, id), "instructions-b")).toEqual({
+      counting: [],
+      voided: [
+        {
+          userId: "user-cleo",
+          reason: "{who} approved different payment instructions, not the ones verified now",
+        },
+        {
+          userId: "user-max",
+          reason: "{who} approved different payment instructions, not the ones verified now",
+        },
+      ],
+    });
+    // Asked without a binding, an approval is not tied to anything.
+    expect(standingApprovals(ctx, stored(ctx, id)).counting).toHaveLength(2);
+  });
+
+  it("lets a person approve again for the new thing, replacing their earlier approval", () => {
+    const ctx = officeWith(pat, cleo, max);
+    const id = asked(ctx);
+    recordApproval(ctx, cleo, id, key);
+    recordApproval(ctx, max, id, key);
+    expect(recordApproval(ctx, cleo, id, "instructions-b")).toMatchObject({
+      ok: true,
+      value: { status: "pending" },
+    });
+    expect(stored(ctx, id).approvals.map((a) => [a.userId, a.instructions])).toEqual([
+      ["user-max", key],
+      ["user-cleo", "instructions-b"],
+    ]);
+    // The same person cannot approve the same thing twice, and two people are still needed.
+    expect(recordApproval(ctx, cleo, id, "instructions-b")).toEqual({
+      ok: false,
+      reason: "You have already approved this",
+    });
+    expect(recordApproval(ctx, max, id, "instructions-b")).toMatchObject({
+      ok: true,
+      value: { status: "approved" },
+    });
+    expect(ctx.audit.list(TENANT_A).at(-1)).toMatchObject({
+      before: "pending 1/2",
+      after: "approved 2/2",
+    });
+  });
+
+  it("never counts an approval that carries no record of what it approved", () => {
+    const ctx = officeWith(pat, cleo, max);
+    const id = asked(ctx);
+    recordApproval(ctx, cleo, id);
+    expect(standingApprovals(ctx, stored(ctx, id), key).counting).toEqual([]);
+    expect(standingApprovals(ctx, stored(ctx, id), "").counting).toEqual([]);
+    // It says why, in its own words: this one was not wrong, it just predates the rule.
+    expect(standingApprovals(ctx, stored(ctx, id), key).voided).toEqual([
+      {
+        userId: "user-cleo",
+        reason:
+          "{who} approved before approvals were tied to payment instructions, so it has to be given again",
+      },
+    ]);
   });
 });

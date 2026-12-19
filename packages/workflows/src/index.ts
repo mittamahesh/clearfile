@@ -27,6 +27,7 @@ export {
   buildReleaseInput,
   evaluateFileRelease,
   recordCallBack,
+  releaseBinding,
   requestRelease,
   verifyNewInstructions,
 } from "./money";

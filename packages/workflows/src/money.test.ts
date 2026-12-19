@@ -1,4 +1,4 @@
-import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
+import { type PaymentInstructions, UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
 import { fixtureMail } from "./adapters";
 import {
@@ -164,6 +164,57 @@ describe("call-back, verification and approval", () => {
     expect(gate(rt).decision.checks.find((c) => c.name === "call-back-verified")?.status).toBe(
       "fail",
     );
+  });
+
+  it("voids both approvals when the account changes, until the new instructions are approved again", async () => {
+    const rt = await withWireChange();
+    const [pat, cleo, max] = [rt.actAs("processor"), rt.actAs("closer"), rt.actAs("manager")];
+    recordCallBack(rt.ctx, cleo, MAPLE, "555-010-0142");
+    verifyNewInstructions(rt.ctx, cleo, MAPLE);
+    requestRelease(rt.ctx, pat, MAPLE);
+    approveRelease(rt.ctx, cleo, MAPLE);
+    approveRelease(rt.ctx, max, MAPLE);
+    expect(gate(rt).decision.canRelease).toBe(true);
+
+    // A new account arrives. A new call is recorded and the new account is verified.
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (state === undefined) throw new Error("no instructions");
+    state.requested = { ...(state.requested as PaymentInstructions), accountNumber: "****7731" };
+    state.changePending = true;
+    state.changedAt = rt.ctx.deps.now();
+    expect(gate(rt).decision.canRelease).toBe(false);
+    recordCallBack(rt.ctx, cleo, MAPLE, "555-010-0142");
+    expect(verifyNewInstructions(rt.ctx, cleo, MAPLE).ok).toBe(true);
+
+    // Everything else passes again, but the two approvals were for the old account.
+    const dual = () => gate(rt).decision.checks.find((c) => c.name === "dual-approval");
+    expect(gate(rt).open.map((o) => o.check.name)).toEqual(["dual-approval"]);
+    expect(dual()).toMatchObject({ status: "held", detail: "0 of 2 approvers have approved" });
+    expect(gate(rt).decision.canRelease).toBe(false);
+
+    // Fresh approvals, for the new account, open it again. One is not enough.
+    expect(approveRelease(rt.ctx, cleo, MAPLE).ok).toBe(true);
+    expect(gate(rt).decision.canRelease).toBe(false);
+    expect(approveRelease(rt.ctx, cleo, MAPLE)).toEqual({
+      ok: false,
+      reason: "You have already approved this",
+    });
+    expect(approveRelease(rt.ctx, max, MAPLE).ok).toBe(true);
+    expect(gate(rt).decision.canRelease).toBe(true);
+  });
+
+  it("will not take an approval while nothing is verified", async () => {
+    const rt = await withWireChange();
+    const [pat, max] = [rt.actAs("processor"), rt.actAs("manager")];
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (state === undefined) throw new Error("no instructions");
+    requestRelease(rt.ctx, pat, MAPLE);
+    state.verified = null;
+    expect(approveRelease(rt.ctx, max, MAPLE)).toEqual({
+      ok: false,
+      reason: "No payment instructions are verified yet",
+    });
+    expect(gate(rt).decision.checks.find((c) => c.name === "dual-approval")?.status).toBe("held");
   });
 
   it("will not count a call to a number that is not on the file", async () => {

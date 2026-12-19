@@ -8,6 +8,7 @@ import {
   standingApprovals,
   type TitleFile,
   type User,
+  type VerifiedInstructions,
 } from "@clearfile/core";
 import {
   buildReleaseInput,
@@ -15,6 +16,7 @@ import {
   type DemoRuntime,
   evaluateFileRelease,
   type FileRelease,
+  releaseBinding,
   shortDate,
   type WorkflowContext,
 } from "@clearfile/workflows";
@@ -154,8 +156,13 @@ function statusOf(
 }
 
 /** The approval as it stands now: only the approvals that count, and the ones that no longer do. */
-function countedApproval(ctx: WorkflowContext, approval: Approval) {
-  const { counting, voided } = standingApprovals(ctx, approval);
+function countedApproval(
+  ctx: WorkflowContext,
+  approval: Approval,
+  verified: VerifiedInstructions | null,
+) {
+  // The same rule the gate is given: people who may act, for the instructions verified now.
+  const { counting, voided } = standingApprovals(ctx, approval, releaseBinding(verified));
   const counted: Approval = {
     ...approval,
     approvals: counting,
@@ -218,13 +225,14 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
   }));
   // The raw list is never read below: a removed person's approval, or one whose role can no longer
   // approve, does not count, and the screen says so.
-  const view = approval === undefined ? undefined : countedApproval(ctx, approval);
+  const view = approval === undefined ? undefined : countedApproval(ctx, approval, input.verified);
   const approvers = view?.counted.approvals.map((a) => nameOf(a.userId)) ?? [];
-  const voided = (view?.voided ?? []).map((v) =>
-    users.some((u) => u.id === v.userId)
-      ? `${nameOf(v.userId)}'s approval no longer counts: ${nameOf(v.userId).replace(/ .*/, "")} is ${v.reason}.`
-      : `An approval no longer counts: the person who gave it is ${v.reason}.`,
-  );
+  const voided = (view?.voided ?? []).map((v) => {
+    const known = users.find((u) => u.id === v.userId);
+    const first = known?.name.replace(/ .*/, "") ?? "the person who gave it";
+    const why = v.reason.replace("{who}", first);
+    return `${known === undefined ? "An approval" : `${known.name}'s approval`} no longer counts: ${why}.`;
+  });
   const actor = buildActor({
     user: person,
     users,

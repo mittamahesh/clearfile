@@ -9,6 +9,21 @@ export function lastFour(account: string): string {
   return account.replace(/\D/g, "").slice(-4);
 }
 
+/**
+ * A fixed description of verified instructions, kept with each approval. It changes whenever the
+ * payee, the routing number, the account or the moment they were verified changes, so an approval
+ * is only ever for the instructions a person had in front of them. Nothing here is a secret: the
+ * account is whatever the verified record holds, so it is never shown.
+ */
+export function instructionsKey(verified: VerifiedInstructions): string {
+  return JSON.stringify([
+    normalName(verified.payeeName),
+    squash(verified.routingNumber),
+    squash(verified.accountNumber),
+    verified.verifiedAt,
+  ]);
+}
+
 /** Which locked fields differ from the verified record. Exact match only; nothing is repaired. */
 export function differences(a: PaymentInstructions, b: PaymentInstructions): string[] {
   const out: string[] = [];

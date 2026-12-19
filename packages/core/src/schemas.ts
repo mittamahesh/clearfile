@@ -161,7 +161,18 @@ export const ApprovalSchema = z.object({
   subject: ApprovalSubjectSchema,
   requestedBy: id,
   requiredApprovers: z.number().int().min(1),
-  approvals: z.array(z.object({ userId: id, at: isoTime })),
+  approvals: z.array(
+    z.object({
+      userId: id,
+      at: isoTime,
+      /**
+       * What the approver approved, for a request that is about one fixed thing (a money release is
+       * about the verified payment instructions). Left out on older approvals, which then never
+       * count toward such a request.
+       */
+      instructions: z.string().optional(),
+    }),
+  ),
   status: z.enum(["pending", "approved"]),
 });
 export type Approval = z.infer<typeof ApprovalSchema>;

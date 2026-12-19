@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
-import { dayIn, signInOn, startTypedFile, typeFile } from "./ops-fixtures";
+import { dayIn, shortDate, signInOn, startTypedFile, typeFile } from "./ops-fixtures";
+import { addPerson, freshEmail } from "./people-fixtures";
 
 // The times on a file's Activity, in a live office, are the viewer's own clock. The audit trail
 // keeps each moment in UTC; the screen must turn it into the viewer's wall clock before saying
@@ -66,6 +67,31 @@ for (const zone of ["Asia/Kolkata", "America/Chicago", "Pacific/Auckland"]) {
       apart(minutes ?? 0, minutesNow(zone)),
       `${text} vs the clock in ${zone}`,
     ).toBeLessThanOrEqual(3);
+    await context.close();
+  });
+}
+
+for (const zone of ["Asia/Kolkata", "Pacific/Auckland"]) {
+  test(`${zone}: Settings says the day of a change to people on the viewer's own clock`, async ({
+    browser,
+  }, testInfo) => {
+    const context = await browser.newContext({ baseURL: stack.url, timezoneId: zone });
+    const page = await context.newPage();
+    await signInOn(page, stack, "manager", "/settings");
+    const name = `Tz ${zone.split("/")[1]}`;
+    await addPerson(page, {
+      name,
+      email: freshEmail("tz", testInfo.project.name),
+      role: "Processor",
+    });
+    await page.reload();
+    const latest = page
+      .getByRole("region", { name: "Recent changes to people" })
+      .getByRole("listitem")
+      .first();
+    // Just done, so it is today's date where the viewer is (not the server's UTC day).
+    await expect(latest).toContainText(`${shortDate(dayIn(zone))}.`);
+    await expect(latest).toContainText(name);
     await context.close();
   });
 }

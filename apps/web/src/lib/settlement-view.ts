@@ -9,6 +9,7 @@ import {
 import { formatFullDate, formatTime } from "./format";
 import { buildClockModel, type ClockModel, roomLabel } from "./settlement-clock";
 import { buildFeesModel, type FeesModel } from "./settlement-fees";
+import { wallTime } from "./workspace/basics";
 
 export type Tone = "clear" | "review" | "held" | "waiting";
 
@@ -82,6 +83,8 @@ export type SettlementModel = {
   /** Who signed the settlement off and when, in words. Null while it is still open. */
   signedOff: { by: string; when: string } | null;
 };
+
+const signedOffWhen = (at: string): string => `${formatFullDate(at)} at ${formatTime(at)}`;
 
 function list(names: readonly string[]): string {
   return names.length > 0 ? names.join(" and ") : "unknown";
@@ -261,7 +264,8 @@ export function buildSettlementModel(
         ? null
         : {
             by: file.signerName ?? "Someone",
-            when: `${formatFullDate(view.signedOff.at)} at ${formatTime(view.signedOff.at)}`,
+            // Saved as a real instant: read it on the viewer's clock, not as UTC.
+            when: signedOffWhen(wallTime(view.signedOff.at)),
           },
   };
 }

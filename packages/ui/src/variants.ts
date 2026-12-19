@@ -7,9 +7,9 @@ const buttonBase =
   "inline-flex items-center justify-center gap-1.5 rounded-control border text-[13px] font-medium whitespace-nowrap select-none transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "border-indigo-600 bg-indigo-600 text-white hover:border-indigo-700 hover:bg-indigo-700",
+  primary: "border-fill bg-fill text-on-fill hover:border-fill-hover hover:bg-fill-hover",
   secondary:
-    "border-line-control bg-surface text-ink hover:bg-hover aria-pressed:border-accent aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800",
+    "border-line-control bg-surface text-ink hover:bg-hover aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:text-on-tint",
   danger: "border-line-control bg-surface text-held-fg hover:bg-hover",
   ghost: "border-transparent bg-transparent text-muted hover:bg-hover",
 };
@@ -46,7 +46,7 @@ const chipTones: Record<ChipTone, string> = {
   review: "bg-review-bg text-review-fg",
   held: "bg-held-bg text-held-fg",
   waiting: "bg-waiting-bg text-waiting-fg",
-  info: "bg-indigo-50 text-indigo-800",
+  info: "bg-tint text-on-tint",
 };
 
 export function chipClasses(tone: ChipTone, className?: string | undefined): string {
@@ -55,7 +55,5 @@ export function chipClasses(tone: ChipTone, className?: string | undefined): str
 
 /** The colour pair behind a chip tone, for tests and documentation. */
 export function chipColors(tone: ChipTone): { background: string; text: string } {
-  return tone === "info"
-    ? { background: colors.indigo50, text: colors.indigo800 }
-    : colors.status[tone];
+  return tone === "info" ? { background: colors.tint, text: colors.onTint } : colors.status[tone];
 }

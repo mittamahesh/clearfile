@@ -19,7 +19,7 @@ function Bars({ rows, label }: { rows: { label: string; count: number }[]; label
           <span className="text-muted">{row.label}</span>
           <span aria-hidden="true" className="h-2 rounded-pill bg-track">
             <span
-              className="block h-2 rounded-pill bg-indigo-600"
+              className="block h-2 rounded-pill bg-accent"
               style={{ width: `${(row.count / max) * 100}%` }}
             />
           </span>

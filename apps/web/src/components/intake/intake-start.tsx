@@ -31,12 +31,10 @@ function Dropzone({ onFile }: Pick<IntakeStartProps, "onFile">) {
         onDrop={onDrop}
         className={cx(
           "flex cursor-pointer flex-col items-center gap-3 rounded-card border-2 border-dashed px-6 py-12 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
-          dragging
-            ? "border-accent bg-indigo-50"
-            : "border-line-control bg-row-hover hover:bg-hover",
+          dragging ? "border-accent bg-tint" : "border-line-control bg-row-hover hover:bg-hover",
         )}
       >
-        <span className="flex size-11 items-center justify-center rounded-full bg-indigo-50 text-indigo-800">
+        <span className="flex size-11 items-center justify-center rounded-full bg-tint text-on-tint">
           <Icon name="upload" size={20} />
         </span>
         <span className="text-base font-medium">Drag a contract here</span>

@@ -43,7 +43,7 @@ function Candidates({
               className={cx(
                 "flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-control border px-3 py-1.5 text-left text-[13px] md:min-h-9",
                 picked === candidate.read
-                  ? "border-accent bg-indigo-50"
+                  ? "border-accent bg-tint"
                   : "border-line bg-surface hover:bg-hover",
               )}
             >

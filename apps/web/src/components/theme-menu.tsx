@@ -62,7 +62,7 @@ export function ThemeMenu({ theme, className }: { theme: Theme; className?: stri
             value={choice}
             aria-pressed={choice === theme}
             onClick={() => setOpen(false)}
-            className="flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-[13px] font-medium text-ink hover:bg-hover aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800 md:min-h-9"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-[13px] font-medium text-ink hover:bg-hover aria-pressed:bg-tint aria-pressed:text-on-tint md:min-h-9"
           >
             <Icon name={THEME_ICON[choice]} size={16} />
             <span className="flex-1">{THEME_LABEL[choice]}</span>

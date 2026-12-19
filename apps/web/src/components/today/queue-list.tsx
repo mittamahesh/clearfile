@@ -52,7 +52,7 @@ export function QueueList({ rows, counts }: QueueListProps) {
               className={cx(
                 "inline-flex items-center rounded-pill px-3 text-xs font-medium max-md:min-h-11 md:py-0.5",
                 filter === item.id
-                  ? "bg-indigo-50 text-indigo-800"
+                  ? "bg-tint text-on-tint"
                   : "bg-waiting-bg text-waiting-fg hover:bg-hover",
               )}
             >

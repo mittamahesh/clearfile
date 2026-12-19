@@ -18,6 +18,7 @@ import {
   recordApproval,
   refuse,
   requestApproval,
+  separationProblem,
   standingApprovals,
   type User,
   type VerifiedInstructions,
@@ -25,7 +26,7 @@ import {
 import { isFederalHoliday } from "@clearfile/rules";
 import { openQueue, resolveItem } from "./queue-sync";
 import { trustSection } from "./settlement-checks";
-import { instructionsFor, type WorkflowContext } from "./state";
+import { type InstructionsState, instructionsFor, type WorkflowContext } from "./state";
 
 /** Stands in for the preparer until a release is requested, so the gate says "held", not "fail". */
 const NOT_REQUESTED = "release-not-requested";
@@ -37,6 +38,27 @@ function phonesOnFile(ctx: WorkflowContext, fileId: string): string[] {
   return (file?.parties ?? [])
     .filter((p) => p.role === "payoffLender" || p.role === "lender")
     .flatMap((p) => (p.phone === undefined ? [] : [p.phone]));
+}
+
+/**
+ * Who entered what a call-back vouches for: the phone number on file and the payment instructions.
+ * A null is an entry made in the app that nobody is recorded for. Seeded or demo entries, which
+ * were never typed in here, have no entrant and are not listed.
+ */
+function enteredBy(
+  ctx: WorkflowContext,
+  fileId: string,
+  state: InstructionsState,
+): (string | null)[] {
+  const file = ctx.store.files.get(ctx.tenantId, fileId);
+  const phones = (file?.parties ?? [])
+    .filter((p) => p.role === "payoffLender" || p.role === "lender")
+    .filter((p) => p.phone !== undefined)
+    .flatMap((p) => {
+      if (p.phoneEnteredBy !== undefined) return [p.phoneEnteredBy];
+      return p.phoneEnteredAt !== undefined || p.phoneSource !== undefined ? [null] : [];
+    });
+  return state.details ? [...phones, state.details.enteredBy] : phones;
 }
 
 /** A holiday for the clock. A date outside the supported years counts as a holiday: fail closed. */
@@ -88,6 +110,7 @@ export function buildReleaseInput(ctx: WorkflowContext, fileId: string): Result<
     instructionsChangedAt: state.changedAt,
     phonesOnFile: phonesOnFile(ctx, fileId),
     callBack: state.callBack,
+    enteredBy: enteredBy(ctx, fileId, state),
     preparedBy: approval?.requestedBy ?? NOT_REQUESTED,
     // Only approvals that count: from people still in the office who may still approve, and given
     // for exactly the instructions verified now. Anything else is not passed on to the gate.
@@ -153,8 +176,12 @@ export function recordCallBack(
     return refuse(`A ${user.role} cannot record call-backs`);
   }
   if (ctx.store.files.get(ctx.tenantId, fileId) === undefined) return refuse("File not found");
+  const state = instructionsFor(ctx, fileId);
+  // The person who entered the number or the instructions cannot be the one who vouches for them.
+  const apart = separationProblem(user.id, enteredBy(ctx, fileId, state));
+  if (apart !== null) return refuse(apart);
   const record: CallBackRecord = { verifiedBy: user.id, phoneDialed, at: ctx.deps.now() };
-  instructionsFor(ctx, fileId).callBack = record;
+  state.callBack = record;
   ctx.audit.record({
     tenantId: ctx.tenantId,
     actorId: user.id,
@@ -189,7 +216,12 @@ export function verifyNewInstructions(
   }
   const state = instructionsFor(ctx, fileId);
   if (state.requested === null) return refuse("There are no readable instructions to verify");
-  const call = checkCallBack(state.callBack, phonesOnFile(ctx, fileId), state.changedAt);
+  const call = checkCallBack(
+    state.callBack,
+    phonesOnFile(ctx, fileId),
+    state.changedAt,
+    enteredBy(ctx, fileId, state),
+  );
   if (call.status !== "pass") return refuse(call.detail);
   const verified: VerifiedInstructions = { ...state.requested, verifiedAt: ctx.deps.now() };
   state.verified = verified;

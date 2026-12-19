@@ -147,6 +147,7 @@ describe("evaluateRelease", () => {
       ),
       // Each approval was given for the instructions verified now, or for some other ones.
       approvers: fc.array(fc.record({ by: person, forThese: fc.boolean() }), { maxLength: 4 }),
+      enteredBy: fc.array(fc.option(person, { nil: null }), { maxLength: 2 }),
       bank: cents,
       book: cents,
       sub: cents,
@@ -170,6 +171,7 @@ describe("evaluateRelease", () => {
             r.call === null
               ? null
               : { verifiedBy: r.call.by, phoneDialed: r.call.phone, at: r.call.at },
+          enteredBy: r.enteredBy,
           preparedBy: "user-pat",
           approvals: r.approvers.map((a) => ({
             userId: a.by,
@@ -194,6 +196,8 @@ describe("evaluateRelease", () => {
           (r.changedAt === null || r.changedAt <= r.verifiedAt) &&
           r.call !== null &&
           r.call.phone === "555-010-3000" &&
+          !r.enteredBy.includes(null) &&
+          !r.enteredBy.includes(r.call.by) &&
           (r.changedAt === null || r.call.at >= r.changedAt) &&
           distinct.size >= 2 &&
           !distinct.has("user-pat") &&

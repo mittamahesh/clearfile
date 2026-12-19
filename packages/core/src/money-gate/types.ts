@@ -42,6 +42,11 @@ export interface ReleaseInput {
   /** Phone numbers kept on the file. Never a number taken from the email that asks for the change. */
   phonesOnFile: readonly string[];
   callBack: CallBackRecord | null;
+  /**
+   * Who typed in the phone number kept on the file and the payment instructions (a null is an entry
+   * nobody is recorded for). The person who made the call-back cannot be one of them.
+   */
+  enteredBy: readonly (string | null)[];
   preparedBy: string;
   /**
    * Who approved, and for which verified instructions (see `instructionsKey`). An approval counts

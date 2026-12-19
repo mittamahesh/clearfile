@@ -31,7 +31,13 @@ function typedFile() {
     closingDate: "2027-03-12",
   });
   if (!made.ok) throw new Error(made.reason);
-  return { rt, cleo, pat: rt.actAs("processor"), id: made.value.fileId };
+  return {
+    rt,
+    cleo,
+    max: rt.actAs("manager"),
+    pat: rt.actAs("processor"),
+    id: made.value.fileId,
+  };
 }
 
 function wireReading(
@@ -195,15 +201,15 @@ describe("buildPayoffSection", () => {
   });
 
   it("walks through verified, and then a held change", () => {
-    const { rt, cleo, id } = typedFile();
+    const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, {
       name: "Harbor",
       phone: "555-010-0188",
       phoneSource: "Website",
     });
     enterPaymentInstructions(rt.ctx, cleo, id, { ...WIRE, bankName: "", phone: "" });
-    recordCallBack(rt.ctx, cleo, id, "555-010-0188");
-    verifyNewInstructions(rt.ctx, cleo, id);
+    recordCallBack(rt.ctx, max, id, "555-010-0188");
+    verifyNewInstructions(rt.ctx, max, id);
     const verified = buildPayoffSection(rt.ctx, id, cleo)?.instructions;
     expect(verified).toMatchObject({ label: "Verified by phone", tone: "clear" });
     expect(verified?.rows.map((r) => r.label)).toEqual(["Beneficiary", "Routing", "Account"]);

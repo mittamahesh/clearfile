@@ -346,6 +346,73 @@ test.describe("signing out", () => {
   });
 });
 
+test.describe("the sign-in artwork", () => {
+  test("is decoration only: hidden from screen readers, never focused, and clicks pass through", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+    const art = page.locator("main svg.login-art");
+    expect(await art.count()).toBeGreaterThan(0);
+    for (const svg of await art.all()) {
+      await expect(svg).toHaveAttribute("aria-hidden", "true");
+      await expect(svg).toHaveCSS("pointer-events", "none");
+    }
+    // The art adds nothing to the tab order: Tab goes from the email field to the password field,
+    // then the Show button, then Sign in, and nothing inside an svg is ever focused.
+    await page.getByLabel("Email").focus();
+    for (let stop = 0; stop < 3; stop += 1) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement?.closest("svg") ?? null)).toBeNull();
+    }
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeFocused();
+    // The accessibility tree shows the words and the form, and none of the drawing.
+    await expect(page.getByRole("main").getByRole("img")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Show password" })).toBeVisible();
+  });
+
+  test("fills the page on a wide screen and shrinks away on a phone, with no sideways scrolling", async ({
+    page,
+  }, testInfo) => {
+    await page.goto("/login");
+    const wide = testInfo.project.name === "desktop";
+    const visible = await page
+      .locator("main svg.login-art")
+      .evaluateAll((all) => all.filter((svg) => getComputedStyle(svg).display !== "none").length);
+    expect(visible).toBe(wide ? 5 : 0);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    // The words are still there on both.
+    await expect(page.getByText("Every file, cleared.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  });
+
+  test("is turned down in the dark theme and full strength in the light one", async ({ page }) => {
+    const opacityOfArt = () =>
+      page
+        .locator("main svg.login-art")
+        .first()
+        .evaluate((svg) => getComputedStyle(svg).opacity);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/login");
+    expect(await opacityOfArt()).toBe("1");
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect(Number(await opacityOfArt())).toBeLessThan(1);
+  });
+
+  test("keeps Show and Hide working over the artwork", async ({ page }) => {
+    await page.goto("/login");
+    const password = page.getByLabel("Password", { exact: true });
+    await password.fill("a made-up secret");
+    await expect(password).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: "Hide password" }).click();
+    await expect(password).toHaveAttribute("type", "password");
+  });
+});
+
 test.describe("accessibility", () => {
   const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

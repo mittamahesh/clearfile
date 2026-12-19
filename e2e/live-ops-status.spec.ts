@@ -26,7 +26,6 @@ test.afterAll(async () => {
 });
 
 const PRICE = "351234";
-const AGENT = { name: "Ari Agent", email: "ari@agent.example.test" };
 /** What the app's `makeStatusToken` makes: `file.expiry.signature`, signed with the link secret. */
 const tokenFor = (id: string, expiry: string, secret: string): string => {
   const payload = `${id}.${expiry}`;

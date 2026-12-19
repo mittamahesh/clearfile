@@ -78,6 +78,14 @@ act as you or spend your money, so it goes only into the host's secret store.
 Also set a spending limit with the AI provider itself. The two upload limits above are a first guard,
 not a replacement.
 
+## Free hosting: an Oracle Always Free VM
+
+To host the demo for no money, use the kit in `deploy/oracle/` and the step-by-step guide
+[`docs/deploy-oracle.md`](deploy-oracle.md): one ARM VM, Caddy for free HTTPS on an `...sslip.io`
+name, and an image built on your Mac and sent over SSH (no GitHub login on the VM). The decision is
+`docs/decisions/0012-oracle-free-hosting.md`. The kit has not been run against a real Oracle account
+yet (see the guide's "What was tested").
+
 ## Deploy to Fly.io
 
 Fly.io is the example because it runs one small machine cheaply and handles HTTPS for you. Other hosts

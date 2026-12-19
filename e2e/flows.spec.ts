@@ -205,7 +205,7 @@ test.describe("New file and a person's choice", () => {
 
     await start.click();
     await expect(page).toHaveURL(/\/files\/file-310-birch$/);
-    await expect(page.getByText("Entered closing date: 2027-01-11")).toBeVisible();
+    await expect(page.getByText("Entered closing date: Jan 11")).toBeVisible();
     await resetDemo(page);
   });
 

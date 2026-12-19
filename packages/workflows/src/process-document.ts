@@ -9,6 +9,7 @@ import {
   type Document,
   type ExtractedValue,
   ok,
+  type PaymentInstructions,
   type Result,
   refuse,
 } from "@clearfile/core";
@@ -98,9 +99,20 @@ function raiseFlags(ctx: WorkflowContext, reading: DocumentReading): void {
   }
 }
 
-/** A wire-instructions document sets what we are being asked to pay. It never verifies it. */
+const sameWire = (a: PaymentInstructions | null, b: PaymentInstructions): boolean =>
+  a !== null &&
+  a.payeeName === b.payeeName &&
+  a.routingNumber === b.routingNumber &&
+  a.accountNumber === b.accountNumber;
+
+/**
+ * A wire-instructions document sets what we are being asked to pay. It never verifies it. Every
+ * time the ask changes (a second change included), the change moment moves to now, so a call made
+ * about an earlier ask never counts for this one: a person has to call again after it.
+ */
 function applyWireInstructions(ctx: WorkflowContext, reading: DocumentReading): void {
   const state = instructionsFor(ctx, reading.fileId);
+  const previous = state.requested;
   const payee = acceptedValue(reading, "beneficiary_name");
   const routing = acceptedValue(reading, "routing_number");
   const last4 = acceptedValue(reading, "account_last_four");
@@ -108,20 +120,18 @@ function applyWireInstructions(ctx: WorkflowContext, reading: DocumentReading): 
     // A missing or smudged value is never filled in: the release stays held.
     state.requested = null;
     state.changePending = state.verified !== null;
+    if (previous !== null) state.changedAt = ctx.deps.now();
     return;
   }
   state.requested = { payeeName: payee, routingNumber: routing, accountNumber: `****${last4}` };
   const verified = state.verified;
-  const same =
-    verified !== null &&
-    verified.payeeName === payee &&
-    verified.routingNumber === routing &&
-    verified.accountNumber === state.requested.accountNumber;
+  const same = verified !== null && sameWire(verified, state.requested);
+  // A new ask that is not the verified one is a change. Reading the same ask again (a person
+  // settled a field), or the verified instructions themselves, is not.
+  if (!same && !sameWire(previous, state.requested)) state.changedAt = ctx.deps.now();
   if (verified !== null && !same) {
     const wasPending = state.changePending;
     state.changePending = true;
-    state.changedAt =
-      state.changedAt ?? ctx.ledger.docMeta[reading.documentId]?.receivedAt ?? ctx.deps.now();
     if (!wasPending) {
       raiseItem(ctx, {
         id: `queue:instructions-changed:${reading.documentId}`,

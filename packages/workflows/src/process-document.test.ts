@@ -1,11 +1,12 @@
 import { type ExtractedValue, RecordedTransport } from "@clearfile/ai";
-import type { Document } from "@clearfile/core";
+import { type Document, testDeps } from "@clearfile/core";
 import { type DocumentFixture, getDocument } from "@clearfile/fixtures";
 import { describe, expect, it } from "vitest";
 import { attachmentFromFixture, fixtureMail } from "./adapters";
 import { recordReads } from "./demo-recordings";
 import { uploadDocument } from "./intake";
-import { processDocument, toCoreValue } from "./process-document";
+import { evaluateFileRelease, recordCallBack, verifyNewInstructions } from "./money";
+import { afterReading, processDocument, toCoreValue } from "./process-document";
 import { processInbound } from "./process-inbound";
 import { openQueue } from "./queue-sync";
 import { createDemoRuntime } from "./runtime";
@@ -189,6 +190,57 @@ describe("processDocument", () => {
       expect(
         openQueue(rt.ctx).some((q) => q.id === "queue:instructions-changed:doc-wire-maple-changed"),
       ).toBe(true);
+    });
+
+    it("a second change makes an older call-back not count: a new call is needed after it", async () => {
+      const rt = createDemoRuntime({ env: {}, deps: testDeps("2026-12-17T09:00:00.000Z") });
+      const t = new RecordedTransport();
+      const maple = "file-123-maple";
+      const cleo = rt.actAs("closer");
+      const callCheck = () => {
+        const gate = evaluateFileRelease(rt.ctx, maple);
+        if (!gate.ok) throw new Error(gate.reason);
+        return gate.value.decision.checks.find((c) => c.name === "call-back-verified")?.status;
+      };
+
+      // A first change arrives, and a person phones the number on file.
+      const first = modified("doc-wire-second-a", "doc-wire-maple-changed", (l) => l);
+      addVariant(rt, t, maple, first);
+      await processDocument(rt.ctx, first.id, t);
+      expect(recordCallBack(rt.ctx, cleo, maple, "555-010-0142").ok).toBe(true);
+      expect(callCheck()).toBe("pass");
+
+      // A second, different change arrives after that call. The call was about the first one.
+      const second = modified("doc-wire-second-b", "doc-wire-maple-changed", (lines) =>
+        lines.map((l) => l.replace("4417", "7731")),
+      );
+      addVariant(rt, t, maple, second);
+      await processDocument(rt.ctx, second.id, t);
+      const state = rt.ctx.ledger.instructions[maple];
+      expect(state?.requested?.accountNumber).toBe("****7731");
+      expect(Date.parse(state?.changedAt ?? "")).toBeGreaterThan(
+        Date.parse(state?.callBack?.at ?? ""),
+      );
+      expect(callCheck()).toBe("held");
+      expect(verifyNewInstructions(rt.ctx, cleo, maple)).toEqual({
+        ok: false,
+        reason: "The call-back was made before the latest change",
+      });
+
+      // A call after the second change is what it takes.
+      recordCallBack(rt.ctx, cleo, maple, "555-010-0142");
+      expect(verifyNewInstructions(rt.ctx, cleo, maple)).toMatchObject({ ok: true });
+    });
+
+    it("reading the same instructions again does not start a new change", async () => {
+      const rt = createDemoRuntime({ env: {}, deps: testDeps("2026-12-17T09:00:00.000Z") });
+      const t = new RecordedTransport();
+      const first = modified("doc-wire-again", "doc-wire-maple-changed", (l) => l);
+      addVariant(rt, t, "file-123-maple", first);
+      await processDocument(rt.ctx, first.id, t);
+      const at = rt.ctx.ledger.instructions["file-123-maple"]?.changedAt;
+      afterReading(rt.ctx, first.id);
+      expect(rt.ctx.ledger.instructions["file-123-maple"]?.changedAt).toBe(at);
     });
 
     it("holds when a digit cannot be read: nothing is requested, nothing is guessed", async () => {

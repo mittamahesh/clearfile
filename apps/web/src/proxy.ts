@@ -78,7 +78,7 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  // Everything except the framework's built files and the favicon. Paths with a dot are NOT
+  // Everything except the framework's built files and the tab icons. Paths with a dot are NOT
   // skipped: a dynamic route such as /files/x.png is still a page, so it is still gated.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png)$).*)"],
 };

@@ -1,4 +1,4 @@
-import { Card, Icon } from "@clearfile/ui";
+import { Card, Logo } from "@clearfile/ui";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { currentAuthConfig, SIGN_IN_NOT_SET_UP } from "../../lib/auth/config";
@@ -21,12 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-10">
       <div className="flex items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="flex size-9 flex-none items-center justify-center rounded-control bg-indigo-600 text-white"
-        >
-          <Icon name="logo" size={20} />
-        </span>
+        <Logo size={36} className="flex-none" />
         <span className="text-lg font-medium">Clearfile</span>
       </div>
       <Card padding="lg">

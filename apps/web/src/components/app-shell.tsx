@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon, MobileTabBar, type NavItem, Sidebar } from "@clearfile/ui";
+import { Button, Icon, Logo, MobileTabBar, type NavItem, Sidebar } from "@clearfile/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -135,12 +135,7 @@ function MobileHeader({
 }) {
   return (
     <header className="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5 md:hidden">
-      <span
-        aria-hidden="true"
-        className="flex size-8 flex-none items-center justify-center rounded-control bg-indigo-600 text-white"
-      >
-        <Icon name="logo" size={18} />
-      </span>
+      <Logo size={32} className="flex-none" />
       <span className="flex-1 text-base font-medium">Clearfile</span>
       <Button size="icon" aria-label="Search files and screens" onClick={onSearch}>
         <Icon name="search" />

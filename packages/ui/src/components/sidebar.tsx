@@ -3,6 +3,7 @@ import { cx } from "../cx";
 import type { IconName } from "../icons";
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
+import { Logo } from "./logo";
 
 export type NavBadge = {
   count: number;
@@ -42,12 +43,7 @@ export type SidebarProps = {
 export function SidebarBrand({ name, tenant }: { name: string; tenant: string }) {
   return (
     <div className="flex items-center gap-2.5 px-1.5">
-      <span
-        aria-hidden="true"
-        className="flex size-8 flex-none items-center justify-center rounded-control bg-indigo-600 text-white"
-      >
-        <Icon name="logo" size={18} />
-      </span>
+      <Logo size={32} className="flex-none" />
       <div>
         <div className="text-[15px] leading-tight font-medium">{name}</div>
         <div className="text-xs leading-tight text-muted">{tenant}</div>

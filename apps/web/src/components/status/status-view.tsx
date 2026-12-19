@@ -1,4 +1,4 @@
-import { Avatar, buttonClasses, Card, Chip, Icon, StepList } from "@clearfile/ui";
+import { Avatar, buttonClasses, Card, Chip, Icon, Logo, StepList } from "@clearfile/ui";
 import Link from "next/link";
 import type { ClientStatusView } from "../../lib/status-view";
 
@@ -6,12 +6,7 @@ function StatusHeader({ view }: { view: ClientStatusView }) {
   return (
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-3 px-4 py-3.5 md:px-6">
-        <span
-          aria-hidden="true"
-          className="flex size-8 flex-none items-center justify-center rounded-control bg-indigo-600 text-white"
-        >
-          <Icon name="logo" size={18} />
-        </span>
+        <Logo size={32} className="flex-none" />
         <p className="m-0 flex-1 font-medium">{view.tenant}</p>
         <p className="m-0 flex items-center gap-1.5 text-xs text-muted md:text-[13px]">
           <Icon name="lock" size={14} />

@@ -12,6 +12,7 @@ import { Callout } from "./callout";
 import { Card, CardHeader } from "./card";
 import { Chip, StatusChip } from "./chip";
 import { Input, Select, Textarea } from "./fields";
+import { Logo } from "./logo";
 import { MobileTabBar } from "./mobile-tab-bar";
 import { ProgressStepper } from "./progress-stepper";
 import { Sidebar } from "./sidebar";
@@ -311,5 +312,20 @@ describe("states", () => {
 
   it("error state is an alert", () => {
     expect(html(h(ErrorState, { title: "Could not load" }))).toContain('role="alert"');
+  });
+});
+
+describe("Logo", () => {
+  it("draws the mark at the size asked for and hides it from screen readers", () => {
+    const out = html(h(Logo, { size: 40, className: "flex-none" }));
+    expect(out).toContain('width="40"');
+    expect(out).toContain('height="40"');
+    expect(out).toContain('aria-hidden="true"');
+    expect(out).toContain('class="flex-none"');
+    expect(out).toContain('viewBox="0 0 64 64"');
+  });
+
+  it("defaults to 32 pixels", () => {
+    expect(html(h(Logo, {}))).toContain('width="32"');
   });
 });

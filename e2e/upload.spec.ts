@@ -75,6 +75,7 @@ test("a PDF in the recorded demo says live AI is off and stores nothing", async 
   const alert = page.getByRole("alert").filter({ hasText: LIVE_OFF });
   await expect(alert).toBeVisible();
   await expect(page.getByText("bill.pdf")).toHaveCount(0);
+  await expect(page).toHaveTitle(/Clearfile/);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -159,6 +160,8 @@ test.describe("live mode", () => {
     await expect(row).toContainText("Needs a person");
     await expect(row).toContainText(TRANSCRIBE_FAILED);
     await expect(page.getByRole("status")).toContainText(TRANSCRIBE_FAILED);
+    // The page title streams in after the body; audit only once it is there.
+    await expect(page).toHaveTitle(/Clearfile/);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();

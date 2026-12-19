@@ -24,7 +24,8 @@ const OPEN_PATHS = new Set(["/login", "/api/health"]);
 /** `/status/<token>`: the signed, read-only link a client opens. It never needs a session. */
 const CLIENT_STATUS = /^\/status\/[^/]+$/;
 /** Built files the framework serves itself. The matcher already skips most of these. */
-const FRAMEWORK_FILES = /^\/(_next\/static\/|_next\/image$|favicon\.ico$)/;
+const FRAMEWORK_FILES =
+  /^\/(_next\/static\/|_next\/image$|favicon\.ico$|icon\.svg$|apple-icon\.png$)/;
 
 export const isOpenPath = (pathname: string): boolean =>
   OPEN_PATHS.has(pathname) || CLIENT_STATUS.test(pathname) || FRAMEWORK_FILES.test(pathname);

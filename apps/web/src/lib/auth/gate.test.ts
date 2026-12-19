@@ -31,6 +31,8 @@ const PUBLIC_PATHS = [
   "/status/abc.def_ghi",
   "/_next/static/chunks/a.js",
   "/favicon.ico",
+  "/icon.svg",
+  "/apple-icon.png",
 ];
 const PRIVATE_PATHS = [
   "/",

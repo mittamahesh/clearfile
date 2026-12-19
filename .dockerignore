@@ -1,0 +1,37 @@
+# Keep the build context small and keep anything that could hold a secret or a local file out of it.
+.git
+.github
+.turbo
+.next
+**/.next
+node_modules
+**/node_modules
+coverage
+**/coverage
+dist
+**/dist
+test-results
+**/test-results
+playwright-report
+**/playwright-report
+e2e
+docs
+reports
+research_notes
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+# Anything named as a local or secret file.
+**/*.local.*
+**/*.local
+*.pem
+*.key
+# The image is built from the Dockerfile and the sources only.
+Dockerfile
+.dockerignore
+deploy
+README.md

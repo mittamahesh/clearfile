@@ -14,8 +14,15 @@ export interface Context {
    * office that sets this is saying that only these people count. Never saved with the workspace.
    * Left out, the store's users are the people (the demo, and tests).
    */
-  presentPeople?: ReadonlyMap<string, User>;
+  presentPeople?: ReadonlyMap<string, PresentPerson>;
 }
+
+/**
+ * Someone who is in the office now. `memberSince` is when they were last added (milliseconds), for
+ * people who can be removed and added again; the same email gives the same id every time, so this
+ * is what tells the person added today from the one removed last week.
+ */
+export type PresentPerson = User & { memberSince?: number };
 
 export function createContext(store: Store, deps: Deps): Context {
   return { store, audit: createAuditLog(store, deps), deps };

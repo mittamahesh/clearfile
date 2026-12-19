@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { approvalBlocker, recordApproval, requestApproval, standingApprovals } from "./approvals";
+import {
+  approvalBlocker,
+  memberSinceOf,
+  recordApproval,
+  requestApproval,
+  requestStanding,
+  standingApprovals,
+} from "./approvals";
 import type { User } from "./schemas";
 import { makeContext, makeUser, TENANT_A, TENANT_B } from "./testing";
 
@@ -318,5 +325,88 @@ describe("approvalBlocker", () => {
         if (!recorded.ok) expect(blocked).toBe(recorded.reason);
       }
     }
+  });
+});
+
+describe("a person who is removed and added again", () => {
+  const at = (since: number | undefined, who: User = cleo) => ({
+    ...who,
+    ...(since === undefined ? {} : { memberSince: since }),
+  });
+  const stored = (ctx: ReturnType<typeof makeContext>, id: string) => {
+    const found = ctx.store.approvals.get(TENANT_A, id);
+    if (found === undefined) throw new Error("no approval");
+    return found;
+  };
+
+  it("does not get an earlier approval back: it records when the approver was added", () => {
+    const ctx = officeWith(pat, cleo, max);
+    ctx.presentPeople = new Map([
+      [pat.id, at(1, pat)],
+      [cleo.id, at(10)],
+      [max.id, at(1, max)],
+    ]);
+    const req = requestApproval(ctx, pat, subject, 2);
+    if (!req.ok) throw new Error(req.reason);
+    recordApproval(ctx, cleo, req.value.id);
+    expect(stored(ctx, req.value.id).approvals[0]?.memberSince).toBe(10);
+    expect(standingApprovals(ctx, stored(ctx, req.value.id)).counting).toHaveLength(1);
+    // Removed and added again: the same id, added at a later time.
+    ctx.presentPeople = new Map([
+      [pat.id, at(1, pat)],
+      [cleo.id, at(20)],
+    ]);
+    expect(standingApprovals(ctx, stored(ctx, req.value.id))).toEqual({
+      counting: [],
+      voided: [
+        {
+          userId: "user-cleo",
+          reason: "{who} was removed and added again since approving, so it has to be given again",
+        },
+      ],
+    });
+    // She can approve again, and that one counts and replaces the old one.
+    expect(recordApproval(ctx, cleo, req.value.id)).toMatchObject({ ok: true });
+    expect(stored(ctx, req.value.id).approvals.map((a) => a.memberSince)).toEqual([20]);
+    expect(standingApprovals(ctx, stored(ctx, req.value.id)).counting).toHaveLength(1);
+  });
+
+  it("never counts an approval that records no time for a person who has one now (fail closed)", () => {
+    const ctx = officeWith(pat, cleo);
+    const req = requestApproval(ctx, pat, subject, 2);
+    if (!req.ok) throw new Error(req.reason);
+    recordApproval(ctx, cleo, req.value.id);
+    ctx.presentPeople = new Map([[cleo.id, at(10)]]);
+    expect(standingApprovals(ctx, stored(ctx, req.value.id)).counting).toEqual([]);
+    // A person nobody can remove in the app has no time, then or now.
+    ctx.presentPeople = new Map([[cleo.id, at(undefined)]]);
+    expect(standingApprovals(ctx, stored(ctx, req.value.id)).counting).toHaveLength(1);
+    expect(memberSinceOf(ctx, cleo.id)).toBeUndefined();
+    expect(memberSinceOf(ctx, "user-nobody")).toBeUndefined();
+  });
+
+  it("a request only stands while the person who asked is the same person who is in the office", () => {
+    const ctx = officeWith(pat, cleo, max);
+    ctx.presentPeople = new Map([[pat.id, at(5, pat)]]);
+    const req = requestApproval(ctx, pat, subject, 2);
+    if (!req.ok) throw new Error(req.reason);
+    expect(stored(ctx, req.value.id).requestedBySince).toBe(5);
+    expect(requestStanding(ctx, stored(ctx, req.value.id))).toEqual({ stands: true });
+    ctx.presentPeople = new Map([[cleo.id, at(1)]]);
+    expect(requestStanding(ctx, stored(ctx, req.value.id))).toEqual({
+      stands: false,
+      reason: "{who} is no longer in the office",
+    });
+    ctx.presentPeople = new Map([[pat.id, at(9, pat)]]);
+    expect(requestStanding(ctx, stored(ctx, req.value.id))).toEqual({
+      stands: false,
+      reason: "{who} was removed and added again since asking",
+    });
+    // Without a directory the store's people are the office (the demo): only a missing person fails.
+    delete ctx.presentPeople;
+    expect(requestStanding(ctx, stored(ctx, req.value.id))).toEqual({ stands: true });
+    const bare = makeContext();
+    bare.store.approvals.put(TENANT_A, stored(ctx, req.value.id));
+    expect(requestStanding(bare, stored(ctx, req.value.id))).toMatchObject({ stands: false });
   });
 });

@@ -121,6 +121,7 @@ describe("the held First Bank wire on 123 Maple St", () => {
       required: 2,
       approvers: [],
       voided: [],
+      requestGone: null,
     });
     expect(m.actor.request.reason).toBe("A release has already been requested.");
     expect(m.actor.approve.reason).toBe(
@@ -381,6 +382,51 @@ describe("files with no instructions, and ones the gate cannot read", () => {
     expect(after.steps.find((s) => s.id === "approve")?.detail).toBe("1 of 2 approved.");
     approveAsActor(rt, "manager", MAPLE);
     expect(model(MAPLE, "manager").canRelease).toBe(true);
+  });
+
+  it("does not show a release whose preparer has gone as requested, and lets it be asked for again", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "processor", MAPLE);
+    approveAsActor(rt, "closer", MAPLE);
+    const everyone = new Map(
+      rt.ctx.store.users.list(rt.ctx.tenantId).map((u) => [u.id, { ...u, memberSince: 1 }]),
+    );
+    // Pat has been removed. Cleo's approval is still on Pat's request, which no one else may finish.
+    const present = (patSince?: number) => {
+      const people = new Map(everyone);
+      const pat = rt.actAs("processor");
+      if (patSince === undefined) people.delete(pat.id);
+      else people.set(pat.id, { ...pat, memberSince: patSince });
+      return people;
+    };
+    rt.ctx.presentPeople = present();
+    const m = model(MAPLE, "manager");
+    expect(m.approvals.requestedBy).toBeNull();
+    expect(m.approvals.approvers).toEqual([]);
+    expect(m.approvals.voided).toEqual([]);
+    expect(m.approvals.requestGone).toBe(
+      "The release request from Pat Processor no longer counts: Pat is no longer in the office, so the release has to be asked for again.",
+    );
+    expect(m.canRelease).toBe(false);
+    expect(m.actor.approve.enabled).toBe(false);
+    expect(approveAsActor(rt, "manager", MAPLE)).toMatchObject({
+      ok: false,
+      message:
+        "The person who asked for this release is no longer in the office, so it has to be asked for again",
+    });
+    // Removed and added again: still not her old request.
+    rt.ctx.presentPeople = present(2);
+    expect(model(MAPLE, "manager").approvals.requestGone).toContain(
+      "Pat was removed and added again since asking",
+    );
+    // Asking again starts a fresh request, with no approvals carried over.
+    expect(askForRelease(rt, "processor", MAPLE).ok).toBe(true);
+    const fresh = model(MAPLE, "manager");
+    expect(fresh.approvals.requestedBy).toBe("Pat Processor");
+    expect(fresh.approvals.voided).toEqual([]);
+    expect(fresh.approvals.requestGone).toBeNull();
+    expect(fresh.steps.find((s) => s.id === "approve")?.detail).toBe("0 of 2 approved.");
   });
 
   it("voids both approvals when the account changes and is verified again, and says why", () => {

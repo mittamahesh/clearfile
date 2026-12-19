@@ -152,13 +152,20 @@ function stepControl(step: StepModel, model: GateModel): ReactNode {
       );
     case "request":
       return (
-        <ButtonStep
-          action={requestAction}
-          fileId={model.fileId}
-          ability={actor.request}
-          label="Ask for the release"
-          stepId="request"
-        />
+        <>
+          {model.approvals.requestGone ? (
+            <Callout tone="warning" className="mb-2">
+              {model.approvals.requestGone}
+            </Callout>
+          ) : null}
+          <ButtonStep
+            action={requestAction}
+            fileId={model.fileId}
+            ability={actor.request}
+            label="Ask for the release"
+            stepId="request"
+          />
+        </>
       );
     case "approve":
       return <ApproveStep model={model} />;

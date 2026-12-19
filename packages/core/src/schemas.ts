@@ -171,8 +171,16 @@ export const ApprovalSchema = z.object({
        * count toward such a request.
        */
       instructions: z.string().optional(),
+      /**
+       * When the approver was last added to the office (see `PresentPerson.memberSince`). A person
+       * who is removed and added again has the same id but a new time, so an approval given before
+       * does not come back with them. Left out for people who cannot be removed in the app.
+       */
+      memberSince: z.number().optional(),
     }),
   ),
+  /** The same for the person who requested. */
+  requestedBySince: z.number().optional(),
   status: z.enum(["pending", "approved"]),
 });
 export type Approval = z.infer<typeof ApprovalSchema>;

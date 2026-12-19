@@ -203,6 +203,54 @@ describe("call-back, verification and approval", () => {
     expect(gate(rt).decision.canRelease).toBe(true);
   });
 
+  it("does not let others finish a release whose preparer was removed, or removed and added again", async () => {
+    const rt = await withWireChange();
+    const [pat, cleo, max] = [rt.actAs("processor"), rt.actAs("closer"), rt.actAs("manager")];
+    const present = (patSince?: number) =>
+      new Map([
+        [pat.id, { ...pat, ...(patSince === undefined ? {} : { memberSince: patSince }) }],
+        [cleo.id, { ...cleo, memberSince: 1 }],
+        [max.id, { ...max, memberSince: 1 }],
+      ]);
+    rt.ctx.presentPeople = present(1);
+    recordCallBack(rt.ctx, cleo, MAPLE, "555-010-0142");
+    verifyNewInstructions(rt.ctx, cleo, MAPLE);
+    requestRelease(rt.ctx, pat, MAPLE);
+    approveRelease(rt.ctx, cleo, MAPLE);
+    expect(gate(rt).decision.canRelease).toBe(false);
+    const oldRequest = rt.ctx.ledger.instructions[MAPLE]?.releaseApprovalId;
+
+    // Pat is removed after Cleo approved, and before Max does: Max cannot finish Pat's request.
+    rt.ctx.presentPeople = new Map([...present(1)].filter(([id]) => id !== pat.id));
+    const refusal = {
+      ok: false,
+      reason:
+        "The person who asked for this release is no longer in the office, so it has to be asked for again",
+    };
+    expect(approveRelease(rt.ctx, max, MAPLE)).toEqual(refusal);
+    expect(gate(rt).decision.checks.find((c) => c.name === "dual-approval")?.status).toBe("held");
+    expect(gate(rt).decision.canRelease).toBe(false);
+    expect(buildReleaseInput(rt.ctx, MAPLE)).toMatchObject({
+      ok: true,
+      value: { preparedBy: "release-not-requested", approvals: [] },
+    });
+
+    // Added again later with the same email: the same id, a new time. Still not her old request.
+    rt.ctx.presentPeople = present(2);
+    expect(approveRelease(rt.ctx, max, MAPLE)).toEqual(refusal);
+    expect(gate(rt).decision.canRelease).toBe(false);
+
+    // Asked for again by someone who is in the office: a fresh request needs two fresh approvals.
+    expect(requestRelease(rt.ctx, pat, MAPLE).ok).toBe(true);
+    expect(rt.ctx.ledger.instructions[MAPLE]?.releaseApprovalId).not.toBe(oldRequest);
+    expect(gate(rt).decision.checks.find((c) => c.name === "dual-approval")?.detail).toBe(
+      "0 of 2 approvers have approved",
+    );
+    expect(approveRelease(rt.ctx, cleo, MAPLE).ok).toBe(true);
+    expect(approveRelease(rt.ctx, max, MAPLE).ok).toBe(true);
+    expect(gate(rt).decision.canRelease).toBe(true);
+  });
+
   it("will not take an approval while nothing is verified", async () => {
     const rt = await withWireChange();
     const [pat, max] = [rt.actAs("processor"), rt.actAs("manager")];

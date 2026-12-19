@@ -598,6 +598,129 @@ test.describe("a person who approved and is then removed", () => {
   });
 });
 
+test.describe("a person who is removed and added again with the same email", () => {
+  test("does not get an earlier approval back, and has to approve again", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Birch", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/settings"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), VERIFIED);
+    await askedForRelease(cleo, pat, address);
+
+    const email = freshEmail("ada-readded", testInfo.project.name);
+    const signIn = async (password: string) => {
+      const context = await browser.newContext({ baseURL: BASE_URL });
+      const page = await context.newPage();
+      await page.goto(`/login?next=${encodeURIComponent(`/money?file=${slugOf(address)}`)}`);
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.getByRole("heading", { level: 2, name: address })).toBeVisible();
+      return { context, page };
+    };
+    const first = await signIn(
+      await addPerson(max.page, { name: "Ada Example", email, role: "Closer" }),
+    );
+    await first.page.getByRole("button", { name: "Approve as Ada" }).click();
+    await expect(first.page.getByText("1 of 2 approved.")).toBeVisible();
+    await first.context.close();
+
+    // Removed, then added again with the same email: the same person to the page, not to the record.
+    await max.page.goto("/settings");
+    await personRow(max.page, email).getByRole("button", { name: "Remove Ada Example" }).click();
+    await personRow(max.page, email).getByRole("button", { name: "Yes, remove" }).click();
+    await expect(personRow(max.page, email)).toHaveCount(0);
+    // A fresh page, so the earlier temporary password is not read again.
+    await max.page.goto("/settings");
+    const again = await signIn(
+      await addPerson(max.page, { name: "Ada Example", email, role: "Closer" }),
+    );
+    await expect(again.page.getByText("0 of 2 approved.")).toBeVisible();
+    await expect(
+      again.page.getByText(
+        "Ada Example's approval no longer counts: Ada was removed and added again since approving, so it has to be given again.",
+      ),
+    ).toBeVisible();
+
+    // She approves again, and now it counts. With Cleo that is two.
+    await again.page.getByRole("button", { name: "Approve as Ada" }).click();
+    await expect(again.page.getByText("1 of 2 approved.")).toBeVisible();
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await expect(cleo.page.getByText("7 of 7 passed")).toBeVisible();
+    await again.context.close();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+});
+
+test.describe("a person who asked for the release and is then removed", () => {
+  test("leaves a request that others cannot finish: it has to be asked for again", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Cedar", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/settings"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), VERIFIED);
+    await openRelease(cleo.page, address);
+    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await cleo.page.getByRole("button", { name: "Record the call" }).click();
+    await expect(cleo.page.getByText("6 of 7 passed")).toBeVisible();
+
+    // Pia, a processor added in the app, asks for the release. Cleo approves it.
+    const email = freshEmail("pia-removed", testInfo.project.name);
+    const password = await addPerson(max.page, { name: "Pia Example", email, role: "Processor" });
+    const pia = await browser.newContext({ baseURL: BASE_URL });
+    const piaPage = await pia.newPage();
+    await piaPage.goto(`/login?next=${encodeURIComponent(`/money?file=${slugOf(address)}`)}`);
+    await piaPage.getByLabel("Email").fill(email);
+    await piaPage.getByLabel("Password", { exact: true }).fill(password);
+    await piaPage.getByRole("button", { name: "Sign in" }).click();
+    await piaPage.getByRole("button", { name: "Ask for the release" }).click();
+    await expect(piaPage.getByText("Asked by Pia Example")).toBeVisible();
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await expect(cleo.page.getByText("1 of 2 approved.")).toBeVisible();
+
+    // Max removes Pia. Her request is not shown as a request, and Max cannot finish it.
+    await personRow(max.page, email).getByRole("button", { name: "Remove Pia Example" }).click();
+    await personRow(max.page, email).getByRole("button", { name: "Yes, remove" }).click();
+    await expect(personRow(max.page, email)).toHaveCount(0);
+    await openRelease(max.page, address);
+    await expect(
+      max.page.getByText(
+        "The release request from Pia Example no longer counts: Pia is no longer in the office, so the release has to be asked for again.",
+      ),
+    ).toBeVisible();
+    await expect(max.page.getByRole("button", { name: "Approve as Max" })).toHaveCount(0);
+    await expect(max.page.getByRole("button", { name: "Authorise release" })).toBeDisabled();
+    await expect(max.page.getByText("6 of 7 passed")).toBeVisible();
+
+    // Pat asks again. That is a new request: Cleo's old yes is not carried over.
+    await openRelease(pat.page, address);
+    await pat.page.getByRole("button", { name: "Ask for the release" }).click();
+    await expect(pat.page.getByText("Asked by Pat Example")).toBeVisible();
+    await expect(pat.page.getByText("0 of 2 approved.")).toBeVisible();
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await openRelease(max.page, address);
+    await max.page.getByRole("button", { name: "Approve as Max" }).click();
+    await expect(max.page.getByText("7 of 7 passed")).toBeVisible();
+    await pia.close();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+});
+
 test.describe("the money screen in a live office", () => {
   test("never says it is a demo and never offers to start a demo over", async ({
     browser,

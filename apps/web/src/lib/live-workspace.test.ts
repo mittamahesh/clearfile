@@ -60,10 +60,19 @@ describe("openLive", () => {
       tenantId: "office",
       name: "Ada Example",
       role: "closer",
+      memberSince: 1,
     });
     // Removed from the sign-in list: gone from who may act, though the saved office could still name her.
     await (await liveUsers(env)).remove("ada@example.test", 1);
     expect((await people()).map((p) => p.name)).not.toContain("Ada Example");
+    // Added again with the same email: the same id, but a later time of being added.
+    await (await liveUsers(env)).add({ ...added, role: "closer", createdBy: "max", createdAt: 5 });
+    expect(await people()).toContainEqual(
+      expect.objectContaining({ id: livePersonId("ada@example.test"), memberSince: 5 }),
+    );
+    await (await liveUsers(env)).remove("ada@example.test", 1);
+    // The environment's people have no such time: they cannot be removed in the app.
+    expect((await people()).every((p) => p.memberSince === undefined)).toBe(true);
     // A saved row with an environment person's email never overrides the environment.
     await (await liveUsers(env)).add({
       email: "pat@example.test",

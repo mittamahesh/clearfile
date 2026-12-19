@@ -63,7 +63,7 @@ jobs:
             curl -fsS http://localhost:3000/api/health && break
             sleep 2
           done
-          test "$(curl -fsS http://localhost:3000/api/health)" = '{"status":"ok"}'
+          test "$(curl -fsS http://localhost:3000/api/health)" = '{"status":"ok","mode":"demo","database":"not-configured"}'
           curl -fsSI http://localhost:3000/api/health | grep -i '^cache-control: no-store'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/)" = "200"
           test "$(docker exec clearfile id -u)" != "0"

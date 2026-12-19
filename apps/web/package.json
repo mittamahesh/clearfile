@@ -13,6 +13,7 @@
   "dependencies": {
     "@clearfile/ai": "workspace:*",
     "@clearfile/core": "workspace:*",
+    "@clearfile/db": "workspace:*",
     "@clearfile/docs": "workspace:*",
     "@clearfile/fixtures": "workspace:*",
     "@clearfile/rules": "workspace:*",
@@ -22,11 +23,14 @@
     "@napi-rs/canvas": "1.2.1",
     "next": "^16.5.3",
     "pdfjs-dist": "6.5.438",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "pdf-lib": "1.17.1",

@@ -1,5 +1,6 @@
 import type { DraftMessage } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
+import { wallTime } from "./basics";
 import { approverFor, buildQueueItems } from "./queue-model";
 import { actorName } from "./team";
 import type { QueueItem } from "./types";
@@ -25,7 +26,7 @@ function toRow(ctx: WorkflowContext, draft: DraftMessage): FollowUpRow {
     status: draft.status === "sent" || draft.status === "approved" ? draft.status : "draft",
     writtenBy: actorName(ctx, draft.createdBy),
     approver: approverFor(ctx, draft)?.name ?? null,
-    sentOn: draft.sentAt?.slice(0, 10) ?? null,
+    sentOn: draft.sentAt === undefined ? null : wallTime(draft.sentAt).slice(0, 10),
   };
 }
 

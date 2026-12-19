@@ -2,6 +2,7 @@ import { FIELDS_BY_KIND } from "@clearfile/ai";
 import type { AuditEvent } from "@clearfile/core";
 import { SYSTEM_ACTOR, type WorkflowContext } from "@clearfile/workflows";
 import { STAGE_STEPS } from "../stages";
+import { wallTime } from "./basics";
 import { documentName } from "./documents";
 import { actorName } from "./team";
 import type { ActivityEntry, OvernightEvent } from "./types";
@@ -140,7 +141,7 @@ export function fileActivity(ctx: WorkflowContext, fileId: string, limit = 40): 
     .filter((event) => event.action !== "workspace.seeded" && eventFileId(ctx, event) === fileId)
     .map((event) => ({
       id: event.id,
-      at: event.at,
+      at: wallTime(event.at),
       actor: actorName(ctx, event.actorId),
       text: describeEvent(ctx, event),
     }))
@@ -170,7 +171,7 @@ export function overnightEvents(ctx: WorkflowContext, limit = 5): OvernightEvent
         tone: held ? "danger" : fileId === null ? "info" : "clear",
         what: what ?? "Did a task",
         where: fileId === null ? "for a person to sort" : `for ${addressOf(ctx, fileId)}`,
-        at: event.at,
+        at: wallTime(event.at),
       };
     });
 }

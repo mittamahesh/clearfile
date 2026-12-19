@@ -1,7 +1,14 @@
 import { DEMO_NOW } from "@clearfile/workflows";
 import { describe, expect, it } from "vitest";
 import { greeting } from "./format";
-import { DEFAULT_OFFICE_TIMEZONE, officeNow, officeTimezone, wallClockIn } from "./office-clock";
+import {
+  DEFAULT_OFFICE_TIMEZONE,
+  instantOnWallClock,
+  officeNow,
+  officeTimezone,
+  viewerWallTime,
+  wallClockIn,
+} from "./office-clock";
 
 const LIVE = { WORKSPACE_MODE: "live" };
 // 2026-12-17 in winter: Chicago is UTC-6, Kolkata is UTC+5:30.
@@ -84,5 +91,46 @@ describe("officeNow", () => {
     expect(say("2026-12-17T21:43:00Z")).toBe("Good afternoon");
     // 02:00 UTC the next day is 8 pm in Chicago, where UTC alone would say morning.
     expect(say("2026-12-18T02:00:00Z")).toBe("Good evening");
+  });
+});
+
+describe("instantOnWallClock", () => {
+  it("turns a saved UTC moment into the wall clock of the zone", () => {
+    expect(instantOnWallClock("2026-12-19T12:33:23.000Z", "Asia/Kolkata")).toBe(
+      "2026-12-19T18:03:23.000Z",
+    );
+    expect(instantOnWallClock("2026-12-19T12:33:23.000Z", "America/Chicago")).toBe(
+      "2026-12-19T06:33:23.000Z",
+    );
+  });
+
+  it("carries the date over midnight, both ways", () => {
+    expect(instantOnWallClock("2026-12-19T20:00:00.000Z", "Asia/Kolkata")).toBe(
+      "2026-12-20T01:30:00.000Z",
+    );
+    expect(instantOnWallClock("2026-12-19T03:00:00.000Z", "America/Chicago")).toBe(
+      "2026-12-18T21:00:00.000Z",
+    );
+  });
+
+  it("leaves a plain date, text and nothing alone", () => {
+    for (const value of ["2026-12-19", "", "yesterday", "2026-13-45T99:00:00Z"]) {
+      expect(instantOnWallClock(value, "Asia/Kolkata")).toBe(value);
+    }
+  });
+});
+
+describe("viewerWallTime", () => {
+  it("passes a demo moment through: it is already a wall-clock time", () => {
+    expect(viewerWallTime(DEMO_NOW, {}, "Asia/Kolkata")).toBe(DEMO_NOW);
+  });
+
+  it("reads a live moment on the viewer's clock, else the office's, else Chicago", () => {
+    const moment = "2026-12-19T12:33:23.000Z";
+    expect(viewerWallTime(moment, LIVE, "Asia/Kolkata")).toBe("2026-12-19T18:03:23.000Z");
+    expect(viewerWallTime(moment, { ...LIVE, OFFICE_TIMEZONE: "Asia/Kolkata" }, null)).toBe(
+      "2026-12-19T18:03:23.000Z",
+    );
+    expect(viewerWallTime(moment, LIVE)).toBe("2026-12-19T06:33:23.000Z");
   });
 });

@@ -99,6 +99,15 @@ test.describe("signing in", () => {
     await expect(page.getByText("Act as", { exact: true })).toHaveCount(0);
   });
 
+  test("writes the signed-in name once in the sidebar, not twice", async ({ page }) => {
+    await signIn(page, "processor");
+    // The sidebar is in the page on every screen size (hidden below the md breakpoint).
+    const sidebar = page.locator("aside");
+    await expect(sidebar.getByText("Pat Example")).toHaveCount(1);
+    await expect(sidebar.getByText("Signed in as")).toHaveCount(0);
+    await expect(sidebar.getByText("Sign out", { exact: true })).toHaveCount(1);
+  });
+
   test("sets a HttpOnly, SameSite=Lax session cookie, Secure because the server runs in production", async ({
     page,
   }) => {

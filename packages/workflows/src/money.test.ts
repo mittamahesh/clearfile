@@ -144,6 +144,28 @@ describe("call-back, verification and approval", () => {
     expect(gate(rt).decision.canRelease).toBe(true);
   });
 
+  it("writes the audit line from the same comparison as the gate, whatever the number's spelling", async () => {
+    const rt = await withWireChange();
+    const cleo = rt.actAs("closer");
+    const lines = () =>
+      rt.ctx.audit
+        .list(rt.ctx.tenantId)
+        .filter((e) => e.action === "money.call-back-recorded")
+        .map((e) => e.after);
+    // The number on file is 555-010-0142. Each of these is that number, typed differently.
+    for (const typed of ["555-010-0142", "(555) 010-0142", "555 010 0142", "5550100142"]) {
+      recordCallBack(rt.ctx, cleo, MAPLE, typed);
+      const gateSays = gate(rt).decision.checks.find((c) => c.name === "call-back-verified");
+      expect(gateSays?.status, typed).toBe("pass");
+    }
+    expect(lines()).toEqual(Array(4).fill("called a number on file"));
+    recordCallBack(rt.ctx, cleo, MAPLE, "(555) 010-9999");
+    expect(lines().at(-1)).toBe("called a number that is NOT on file");
+    expect(gate(rt).decision.checks.find((c) => c.name === "call-back-verified")?.status).toBe(
+      "fail",
+    );
+  });
+
   it("will not count a call to a number that is not on the file", async () => {
     const rt = await withWireChange();
     const cleo = rt.actAs("closer");

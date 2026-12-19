@@ -34,6 +34,8 @@ export const NAMES: Record<AuthPerson, string> = {
 
 /** A phone number kept on the made-up lender's record, in a different spelling than a person types. */
 export const LENDER_PHONE = "555-010-0188";
+/** The same number, typed the way a person types it. It is the number on file, and must read as such. */
+export const LENDER_PHONE_TYPED = "(555) 010-0188";
 export const OTHER_PHONE = "555-010-9999";
 
 /** Made-up routing numbers. The first two pass the check digit; the last does not. */

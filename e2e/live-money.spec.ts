@@ -9,6 +9,7 @@ import {
   freshAddress,
   HELD_WIRE,
   LENDER_PHONE,
+  LENDER_PHONE_TYPED,
   mainText,
   NAMES,
   OTHER_PHONE,
@@ -63,7 +64,7 @@ test.describe("the money release, start to finish", () => {
     ).toHaveCount(0);
 
     // The number on file does. Then the new account is verified.
-    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE_TYPED);
     await cleo.page.getByLabel("Call notes").fill("Spoke with a payoff specialist");
     await cleo.page.getByRole("button", { name: "Record the call" }).click();
     await cleo.page.getByRole("button", { name: "Verify the new instructions" }).click();

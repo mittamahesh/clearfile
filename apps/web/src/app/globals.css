@@ -3,3 +3,30 @@
 
 /* Tailwind only scans files it can see from here, so point it at the UI package. */
 @source "../../../../packages/ui/src";
+
+/*
+ * The sign-in artwork (app/login/art). The brand side is a lavender wash that follows the theme:
+ * in the dark theme the panel token is dark, so the wash ends darker, not lighter. The art is
+ * turned down a little in the dark theme. The selectors mirror theme.css: the person's choice
+ * (data-theme) first, and the device when they have not chosen.
+ */
+@layer components {
+  .login-brand {
+    background-image: linear-gradient(
+      160deg,
+      var(--color-panel) 0%,
+      color-mix(in oklab, var(--color-panel) 55%, var(--color-surface)) 52%,
+      color-mix(in oklab, var(--color-panel) 78%, var(--color-surface)) 100%
+    );
+  }
+
+  :root[data-theme="dark"] .login-art {
+    opacity: 0.65;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .login-art {
+      opacity: 0.65;
+    }
+  }
+}

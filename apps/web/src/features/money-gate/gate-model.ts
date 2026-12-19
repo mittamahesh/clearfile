@@ -177,6 +177,9 @@ export function buildGateModel(rt: Runtime, fileId: string, role: ActingRole): G
   const nameOf = (id: string): string => users.find((u) => u.id === id)?.name ?? "Someone";
   const authorised = isAuthorised(rt, fileId);
   const pending = state.changePending;
+  // Instructions wait for a phone check when a change is pending, and also the first time a payee
+  // is ever read: nothing is verified yet, so there is no "change", but the same call-back applies.
+  const awaitingVerification = pending || (input.verified === null && state.requested !== null);
   const { requested, verified } = input;
   const hasInstructions = verified !== null || requested.accountNumber !== "";
   const actorUser: User = rt.actAs(role);
@@ -199,7 +202,7 @@ export function buildGateModel(rt: Runtime, fileId: string, role: ActingRole): G
     approval,
     gate: gate.value,
     authorised,
-    pending,
+    pending: awaitingVerification,
     can: (user, action) => can(user, action, { tenantId: ctx.tenantId, fileId }),
   });
   return {

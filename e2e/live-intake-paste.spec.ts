@@ -63,6 +63,9 @@ test.describe("a good read", () => {
     await expect(page.getByText(/Closes Fri, Jan 29/)).toBeVisible();
     await expect(page.getByText("No checklist yet")).toHaveCount(0);
     await expect(page.getByText("Pasted text").first()).toBeVisible();
+    // The contract's date was applied, so there is nothing to compare, and no stand-in date shows.
+    await expect(page.getByText(/2099/)).toHaveCount(0);
+    await expect(page.getByText(/says Jan 29, 2027 but the file says/)).toHaveCount(0);
     // The audit trail says the contract gave these values, with no person claiming them.
     await expect(
       page.getByText(/address .*, buyer Priya Natarajan, seller Marguerite Oyelaran/),

@@ -1,4 +1,4 @@
-import { verifyChain } from "@clearfile/core";
+import { UNKNOWN_CLOSING_DATE, verifyChain } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
 import { startFile } from "./intake";
 import {
@@ -9,7 +9,6 @@ import {
   NEW_FILE_TITLE,
   openNewFile,
   type TypedDetails,
-  UNKNOWN_CLOSING_DATE,
 } from "./new-file";
 import { createDemoRuntime } from "./runtime";
 
@@ -132,7 +131,7 @@ describe("enterFileDetails", () => {
     const id = made.value.fileId;
     expect(startFile(rt.ctx, pat, id)).toEqual({
       ok: false,
-      reason: "Add the closing date first. The checklist counts back from it",
+      reason: "Add the closing date first.",
     });
     const dated = enterFileDetails(
       rt.ctx,
@@ -151,6 +150,31 @@ describe("enterFileDetails", () => {
       ok: false,
       reason: "The file has started, so its details are fixed here",
     });
+  });
+
+  it("refuses to start while the closing date is unknown, builds nothing, then starts once it is set", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const made = enterFileDetails(rt.ctx, pat, typed({ closingDate: "" }));
+    if (!made.ok) throw new Error(made.reason);
+    const id = made.value.fileId;
+    const mine = () =>
+      rt.ctx.store.requirements.list(rt.ctx.tenantId).filter((r) => r.fileId === id);
+    const built = () =>
+      rt.ctx.audit.list(rt.ctx.tenantId).filter((e) => e.action === "checklist.built").length;
+    const builtBefore = built();
+    expect(startFile(rt.ctx, pat, id)).toEqual({
+      ok: false,
+      reason: "Add the closing date first.",
+    });
+    expect(mine()).toEqual([]);
+    expect(built()).toBe(builtBefore);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, id)?.stage).toBe("intake");
+    expect(enterFileDetails(rt.ctx, pat, typed({ closingDate: "2027-02-12" }), id).ok).toBe(true);
+    const started = startFile(rt.ctx, pat, id);
+    expect(started.ok).toBe(true);
+    expect(mine().length).toBeGreaterThan(0);
+    expect(mine().every((r) => r.dueAt.startsWith("2027-"))).toBe(true);
   });
 
   it("will not overwrite a file whose contract was read, or one that is not there", () => {

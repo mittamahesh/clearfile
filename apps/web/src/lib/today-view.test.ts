@@ -1,3 +1,4 @@
+import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { createDemoRuntime, DEMO_NOW } from "@clearfile/workflows";
 import { beforeAll, describe, expect, it } from "vitest";
 import { playMorning } from "./runtime";
@@ -85,6 +86,16 @@ describe("todayStats and upcomingClosings", () => {
     const rows = upcomingClosings(listFileCards(rt.ctx), DEMO_NOW, 2);
     expect(rows.map((r) => r.address)).toEqual(["123 Maple St", "48 Oak Ave"]);
     expect(rows[0]).toMatchObject({ month: "DEC", day: "22" });
+  });
+
+  it("never ranks or counts a file with no closing date as closing soon", () => {
+    const files = listFileCards(rt.ctx).map((f) =>
+      f.id === "file-123-maple" ? { ...f, closesOn: UNKNOWN_CLOSING_DATE } : f,
+    );
+    expect(todayStats(files, DEMO_NOW, [], "manager")[1]?.value).toBe(2);
+    const rows = upcomingClosings(files, DEMO_NOW, 10);
+    expect(rows.map((r) => r.address)).not.toContain("123 Maple St");
+    expect(rows.every((r) => r.month !== "DEC" || r.day !== "31")).toBe(true);
   });
 
   it("says how many closings are blocked by held money", () => {

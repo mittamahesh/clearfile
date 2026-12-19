@@ -39,8 +39,7 @@ export function startFile(
   if (ctx.store.requirements.list(ctx.tenantId).some((r) => r.fileId === fileId)) {
     return refuse("The checklist is already built");
   }
-  if (!hasClosingDate(file))
-    return refuse("Add the closing date first. The checklist counts back from it");
+  if (!hasClosingDate(file)) return refuse("Add the closing date first.");
   const missing = (["buyer", "seller"] as const).filter(
     (role) => !file.parties.some((p) => p.role === role),
   );

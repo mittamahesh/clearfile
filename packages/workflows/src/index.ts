@@ -39,7 +39,6 @@ export {
   isNewFileId,
   NEW_FILE_TITLE,
   openNewFile,
-  UNKNOWN_CLOSING_DATE,
 } from "./new-file";
 export type { ProcessOptions } from "./process-document";
 export { processDocument, TYPE_MISMATCH_MESSAGE, TYPE_UNCHECKED_MESSAGE } from "./process-document";

@@ -1,19 +1,19 @@
 import {
   can,
+  isUnknownClosing,
   ok,
   type Party,
   practiceModelForState,
   type Result,
   refuse,
   type TitleFile,
+  UNKNOWN_CLOSING_DATE,
   type User,
 } from "@clearfile/core";
 import { isValidIsoDate, parseMoney } from "@clearfile/rules";
 import { money } from "./format";
 import type { FileFacts, WorkflowContext } from "./state";
 
-/** A file whose closing date nobody has settled yet. It is never a real date: it sorts last. */
-export const UNKNOWN_CLOSING_DATE = "2099-12-31";
 /** What a file is called until a person (or a reading) supplies its address. */
 export const NEW_FILE_TITLE = "New file (address to confirm)";
 /** The practice's home state. The contract does not give a state field yet, so every new file uses it. */
@@ -23,7 +23,7 @@ export const DEFAULT_FILE_STATE = "TX";
 export const isNewFileId = (fileId: string): boolean => fileId.startsWith("file-new-");
 
 export const hasClosingDate = (file: Pick<TitleFile, "closingDate">): boolean =>
-  file.closingDate !== UNKNOWN_CLOSING_DATE;
+  !isUnknownClosing(file.closingDate);
 
 const LIMITS = { address: 200, name: 120 } as const;
 /** The most a typed price may be, in whole dollars. A typo of a few extra digits is refused. */

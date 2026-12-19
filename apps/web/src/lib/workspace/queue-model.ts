@@ -1,5 +1,5 @@
 import { FIELDS_BY_KIND } from "@clearfile/ai";
-import { can, type DraftMessage, type User } from "@clearfile/core";
+import { can, type DraftMessage, isUnknownClosing, type User } from "@clearfile/core";
 import {
   buildSettlement,
   openDrafts,
@@ -138,7 +138,7 @@ function feeItems(ctx: WorkflowContext): QueueItem[] {
         fileId: file.id,
         reason: "over-limit",
         summary: `Recording fees ${fees.tenFinal} are ${fees.tenOver} over the 10% limit of ${fees.tenLimit}. A ${fees.cureOutstanding} credit is needed.`,
-        dueAt: file.closingDate,
+        dueAt: isUnknownClosing(file.closingDate) ? null : file.closingDate,
         ownerId: closer?.id ?? "nobody",
         ownerName: closer?.name ?? "Unassigned",
         ownerRole: "closer",

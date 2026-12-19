@@ -1,5 +1,7 @@
+import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { createDemoRuntime } from "@clearfile/workflows";
 import { beforeAll, describe, expect, it } from "vitest";
+import { primeDemo } from "../demo-prime";
 import { playMorning } from "../runtime";
 import { approveFollowUp, closeQueueItem, readSampleContract, simulateInbound } from "./commands";
 import { fileCommands, navBadges } from "./nav-model";
@@ -10,6 +12,21 @@ import { permissionRows, rulesInForce } from "./settings-model";
 let rt: Awaited<ReturnType<typeof playMorning>>;
 beforeAll(async () => {
   rt = await playMorning(createDemoRuntime({ env: {} }));
+});
+
+describe("buildQueueItems for a file with no closing date", () => {
+  it("gives a fee item no due date rather than the placeholder day", async () => {
+    const fresh = createDemoRuntime({ env: {} });
+    await primeDemo(fresh);
+    const fees = buildQueueItems(fresh.ctx).find((i) => i.reason === "over-limit");
+    if (fees === undefined) throw new Error("expected an over-limit item");
+    expect(fees.dueAt).not.toBeNull();
+    const file = fresh.ctx.store.files.get(fresh.ctx.tenantId, fees.fileId);
+    if (!file) throw new Error("seed missing");
+    fresh.ctx.store.files.put(fresh.ctx.tenantId, { ...file, closingDate: UNKNOWN_CLOSING_DATE });
+    const after = buildQueueItems(fresh.ctx).find((i) => i.id === fees.id);
+    expect(after?.dueAt).toBeNull();
+  });
 });
 
 describe("buildQueueItems", () => {

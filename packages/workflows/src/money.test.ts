@@ -1,3 +1,4 @@
+import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
 import { fixtureMail } from "./adapters";
 import {
@@ -61,6 +62,20 @@ describe("the money gate for a file", () => {
     expect(gate(rt).decision.checks.find((c) => c.name === "routing-number-valid")?.status).toBe(
       "fail",
     );
+  });
+
+  it("gives the gate no closing date, so the clock fails, while the closing date is unknown", async () => {
+    const rt = await withWireChange();
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, MAPLE);
+    if (!file) throw new Error("seed missing");
+    rt.ctx.store.files.put(rt.ctx.tenantId, { ...file, closingDate: UNKNOWN_CLOSING_DATE });
+    const input = buildReleaseInput(rt.ctx, MAPLE);
+    expect(input.ok && input.value.consummationOn).toBeNull();
+    const result = evaluateFileRelease(rt.ctx, MAPLE);
+    expect(result.ok && result.value.decision.canRelease).toBe(false);
+    expect(
+      result.ok && result.value.decision.checks.find((c) => c.name === "cd-clock")?.status,
+    ).not.toBe("pass");
   });
 
   it("fails closed when the closing clock cannot be worked out", async () => {

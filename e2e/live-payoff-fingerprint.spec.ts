@@ -66,5 +66,11 @@ test("an account that ends the same as the verified one is held as a change, and
   );
   const text = await mainText(cleo.page);
   for (const digits of [ACCOUNT, SAME_LAST_FOUR]) expect(text).not.toContain(digits);
+  // The compare card says it is another account, though the last four digits look the same.
+  const note =
+    "Entered again with the same last four digits, but the whole account number is different. It is another account.";
+  await expect(
+    cleo.page.getByRole("region", { name: "Compare the instructions" }).getByText(note),
+  ).toBeVisible();
   await cleo.context.close();
 });

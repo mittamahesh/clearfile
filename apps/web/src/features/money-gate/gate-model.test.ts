@@ -9,7 +9,7 @@ import {
   recordCall,
   verifyInstructions,
 } from "./gate-commands";
-import { buildGateModel, type GateModel } from "./gate-model";
+import { buildGateModel, type GateModel, RE_ENTERED_NOTE } from "./gate-model";
 import { buildReleaseList } from "./release-list";
 
 const MAPLE = "file-123-maple";
@@ -55,6 +55,7 @@ describe("the held First Bank wire on 123 Maple St", () => {
         onFile: "Harbor Mortgage Servicing",
         requested: "Harbor Mortgage Servicing",
         differs: false,
+        note: null,
       },
       {
         id: "routing",
@@ -62,8 +63,16 @@ describe("the held First Bank wire on 123 Maple St", () => {
         onFile: "•••••2461",
         requested: "•••••2461",
         differs: false,
+        note: null,
       },
-      { id: "account", label: "Account", onFile: "•••9082", requested: "•••4417", differs: true },
+      {
+        id: "account",
+        label: "Account",
+        onFile: "•••9082",
+        requested: "•••4417",
+        differs: true,
+        note: null,
+      },
     ]);
     expect(m.instructions).toMatchObject({
       pending: true,
@@ -427,6 +436,25 @@ describe("files with no instructions, and ones the gate cannot read", () => {
     expect(fresh.approvals.voided).toEqual([]);
     expect(fresh.approvals.requestGone).toBeNull();
     expect(fresh.steps.find((s) => s.id === "approve")?.detail).toBe("0 of 2 approved.");
+  });
+
+  it("says the account was entered again when the last four match but the whole number does not", () => {
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (!state?.requested) throw new Error("no instructions");
+    // Verified and requested end the same, and only the fingerprints say they are different accounts.
+    state.verified = {
+      ...state.requested,
+      verifiedAt: "2026-12-17T09:00:00.000Z",
+      fingerprint: "a",
+    };
+    state.requested = { ...state.requested, fingerprint: "b" };
+    const account = () => model(MAPLE).instructions.rows.find((r) => r.id === "account");
+    expect(account()).toMatchObject({ differs: true, note: RE_ENTERED_NOTE });
+    // The same fingerprint is the same account; one without a fingerprint (a document) cannot say.
+    state.requested = { ...state.requested, fingerprint: "a" };
+    expect(account()).toMatchObject({ differs: false, note: null });
+    delete state.requested.fingerprint;
+    expect(account()).toMatchObject({ differs: false, note: null });
   });
 
   it("voids both approvals when the account changes and is verified again, and says why", () => {

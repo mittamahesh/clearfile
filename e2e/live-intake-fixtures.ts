@@ -72,3 +72,43 @@ export async function chooseFile(
   await openNewFile(page);
   await page.locator('input[type="file"]').setInputFiles(file);
 }
+
+/** Words that must never reach a screen: keys, addresses, stack traces and library errors. */
+export const LEAKS = [
+  /test-only-not-a-real-key/,
+  /MODELGATE/,
+  /AI_BASE_URL/,
+  /127\.0\.0\.1/,
+  /localhost:54330/,
+  /x-api-key/i,
+  /\bat \S+ \(.*:\d+:\d+\)/,
+  /\.(ts|tsx|mjs):\d+/,
+  /ModelTransportError/,
+  /TypeError|ReferenceError|SyntaxError/,
+  /\bboom\b/,
+  /node_modules/,
+  /ECONNRESET|ECONNREFUSED|fetch failed|AbortError/,
+];
+
+/** Fails when the page shows a key, an address, a stack trace or a library error. */
+export async function expectNoLeaks(page: Page): Promise<void> {
+  const text = await page.locator("body").innerText();
+  for (const leak of LEAKS) expect(text, `the page shows ${leak}`).not.toMatch(leak);
+}
+
+/** What the placeholder for "no closing date" would look like on a screen. */
+export const PLACEHOLDER_DATE = /2099|Dec(?:ember)?\.? 31,? 2099|12\/31\/2099/;
+
+/** The id of the file a page is about, from its address. */
+export function fileIdOf(page: Page): string {
+  const url = new URL(page.url());
+  const fromQuery = url.searchParams.get("file");
+  if (fromQuery) return fromQuery;
+  const match = /\/files\/([^/?#]+)/.exec(url.pathname);
+  if (!match?.[1]) throw new Error(`No file in ${url.pathname}`);
+  return match[1];
+}
+
+/** One file in the Files list: a table row on a desktop, a card on a phone. */
+export const fileRow = (page: Page, address: string) =>
+  page.locator("tr:visible, li:visible").filter({ hasText: address });

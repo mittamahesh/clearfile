@@ -1,7 +1,7 @@
 import type { Requirement, TitleFile } from "@clearfile/core";
 import { openQueue, type QueueEntry, type WorkflowContext } from "@clearfile/workflows";
 import { daysBetween, formatShortDate } from "../format";
-import { isHeld, stageIndexOf, todayLocal } from "./basics";
+import { isHeld, stageIndexOf, todayLocal, wallTime } from "./basics";
 import { buildClientView } from "./client-view";
 import { documentRow, documentsOf, flagsOn } from "./documents";
 import { fileOwner } from "./team";
@@ -17,7 +17,7 @@ function lastAsked(ctx: WorkflowContext, req: Requirement): string | null {
   const sent = (ctx.ledger.chases[req.id] ?? [])
     .map((record) => ctx.store.drafts.get(ctx.tenantId, record.draftId))
     .filter((draft) => draft?.status === "sent" && draft.sentAt !== undefined)
-    .map((draft) => draft?.sentAt?.slice(0, 10) ?? "");
+    .map((draft) => wallTime(draft?.sentAt ?? "").slice(0, 10));
   return sent.at(-1) ?? null;
 }
 

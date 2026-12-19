@@ -49,3 +49,27 @@ export function officeNow(
 ): string {
   return isLiveMode(env) ? wallClockIn(clock(), officeTimezone(env, viewerZone)) : DEMO_NOW;
 }
+
+/**
+ * A saved moment as the wall clock in `zone`. The audit trail and saved records keep real instants
+ * (UTC), but every screen reads dates and times as they stand on a wall clock, so a stamp such as
+ * "Today 6:03 pm" must be turned into the viewer's clock first. Anything that is not a full
+ * date-and-time (a plain date, text, nothing) is returned as it was.
+ */
+export function instantOnWallClock(at: string, zone: string): string {
+  if (!at.includes("T")) return at;
+  const instant = new Date(at);
+  return Number.isNaN(instant.getTime()) ? at : wallClockIn(instant, zone);
+}
+
+/**
+ * A saved moment as the viewer sees it. Demo moments are already wall-clock times (the fixed demo
+ * morning), so they pass through. Live moments are real instants, read on the viewer's clock.
+ */
+export function viewerWallTime(
+  at: string,
+  env: Env = process.env,
+  viewerZone?: string | null,
+): string {
+  return isLiveMode(env) ? instantOnWallClock(at, officeTimezone(env, viewerZone)) : at;
+}

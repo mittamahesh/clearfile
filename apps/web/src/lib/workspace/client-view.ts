@@ -1,7 +1,7 @@
 import { isUnknownClosing, type TitleFile } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
 import { formatLongDate, formatShortDate } from "../format";
-import { isHeld, stageIndexOf, todayLocal } from "./basics";
+import { isHeld, stageIndexOf, todayLocal, wallTime } from "./basics";
 import type { ClientTask, ClientView, FileCard, Labelled } from "./types";
 
 /** Only these requirements are ever something the client does. Everything else is our work. */
@@ -45,7 +45,7 @@ function nowDetail(file: TitleFile, stageIndex: number): string {
 
 function stageDate(file: TitleFile, to: TitleFile["stage"]): string | null {
   const entry = file.stageHistory.find((item) => item.to === to);
-  return entry === undefined ? null : entry.at.slice(0, 10);
+  return entry === undefined ? null : wallTime(entry.at).slice(0, 10);
 }
 
 /** The words and dates a client may see. Nothing internal: no queue, no reads, no money gate. */

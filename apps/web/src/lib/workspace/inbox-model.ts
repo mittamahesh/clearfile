@@ -1,5 +1,6 @@
 import { getEmail } from "@clearfile/fixtures";
 import type { InboxOutcome, InboxRecord, WorkflowContext } from "@clearfile/workflows";
+import { wallTime } from "./basics";
 import { documentName } from "./documents";
 import { type Labelled, UNMATCHED_MAIL } from "./types";
 
@@ -71,7 +72,7 @@ export function inboxRow(ctx: WorkflowContext, record: InboxRecord): InboxRow {
     emailId: record.emailId,
     from: record.fromAddress,
     subject: record.subject,
-    receivedAt: record.receivedAt,
+    receivedAt: wallTime(record.receivedAt),
     outcome: record.outcome,
     chip: OUTCOME_CHIPS[record.outcome],
     fileId: record.fileId,

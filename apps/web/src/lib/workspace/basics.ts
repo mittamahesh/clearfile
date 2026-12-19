@@ -1,6 +1,6 @@
 import { STAGES, type TitleFile } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
-import { officeNow } from "../office-clock";
+import { officeNow, viewerWallTime } from "../office-clock";
 import { viewerZone } from "../viewer-zone";
 
 /**
@@ -13,6 +13,9 @@ export const nowLocal = (): string => officeNow(process.env, undefined, viewerZo
 
 /** Today's date ("YYYY-MM-DD") on the viewer's wall clock. */
 export const todayLocal = (): string => nowLocal().slice(0, 10);
+
+/** A saved moment (UTC in a live workspace) as the wall clock the viewer reads. */
+export const wallTime = (at: string): string => viewerWallTime(at, process.env, viewerZone());
 
 export function stageIndexOf(file: TitleFile): number {
   return STAGES.indexOf(file.stage);

@@ -1,55 +1,16 @@
 import type { User } from "@clearfile/core";
 import { can } from "@clearfile/core";
-import { PdfLimitError, PdfReadError, pdfToPages, toDocumentInput } from "@clearfile/docs";
 import { addUploadedPdf, type DemoRuntime, processDocument } from "@clearfile/workflows";
-import { DAILY_LIMIT_MESSAGE, reserveAiUpload } from "../auth/spend-limit";
 import type { ActionResult } from "./commands";
 import { ROLE_LABEL } from "./team";
-import {
-  LIVE_OFF_MESSAGE,
-  MAX_SCAN_PAGES,
-  MAX_UPLOAD_BYTES,
-  MAX_UPLOAD_PAGES,
-  TOO_BIG_MESSAGE,
-  UPLOAD_KINDS,
-} from "./upload-rules";
-import { readScannedPages, scannedPageNumbers, TOO_MANY_SCANS_MESSAGE } from "./upload-scan";
+import { cleanFileName, preparePdf, UNEXPECTED_MESSAGE } from "./upload-prepare";
+import { UPLOAD_KINDS } from "./upload-rules";
 
-const NOT_PDF_MESSAGE =
-  "Only PDF files can be uploaded. This file is not a PDF, so it was not read.";
-const NO_FILE_MESSAGE = "Choose a PDF to upload.";
 const NO_KIND_MESSAGE = "Choose what kind of document this is.";
-const TOO_MANY_PAGES_MESSAGE = `This PDF has more than ${MAX_UPLOAD_PAGES} pages, which is over the limit. It was not read.`;
-const TOO_SLOW_MESSAGE = "Reading this PDF took too long, so it was stopped. It was not read.";
-const UNEXPECTED_MESSAGE = "Something went wrong reading this file. Nothing was kept. Try again.";
 const NO_ANSWER_MESSAGE =
   "The AI service did not answer, so none of the values were read. They wait for a person.";
 
-const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
-
-/** True when the bytes start with the PDF signature. The file name is never trusted. */
-export function looksLikePdf(bytes: Uint8Array): boolean {
-  return PDF_MAGIC.every((byte, index) => bytes[index] === byte);
-}
-
-/** The name a person sees: no folders, no control characters, and not endless. */
-export function cleanFileName(raw: string): string {
-  const base = raw.split(/[\\/]/).pop() ?? "";
-  const printable = [...base].map((ch) => (ch < " " || ch === "\u007f" ? " " : ch)).join("");
-  const plain = printable.replace(/\s+/g, " ").trim();
-  if (plain === "") return "document.pdf";
-  return plain.length > 100 ? `${plain.slice(0, 97)}...` : plain;
-}
-
-function readFailure(error: unknown): string {
-  if (error instanceof PdfLimitError) {
-    if (error.limit === "bytes") return TOO_BIG_MESSAGE;
-    return error.limit === "pages" ? TOO_MANY_PAGES_MESSAGE : TOO_SLOW_MESSAGE;
-  }
-  // PdfReadError messages are plain English and never carry the file's text. Anything else is
-  // replaced, so a library message can never reach a person.
-  return error instanceof PdfReadError ? error.message : UNEXPECTED_MESSAGE;
-}
+export { cleanFileName, looksLikePdf } from "./upload-prepare";
 
 export type UploadInput = {
   fileId: string;
@@ -104,49 +65,17 @@ async function readUpload(rt: DemoRuntime, actor: User, input: UploadInput): Pro
   }
   const kind = UPLOAD_KINDS.find((entry) => entry.value === input.kind);
   if (kind === undefined) return refused(NO_KIND_MESSAGE);
-  if (input.bytes.byteLength === 0) return refused(NO_FILE_MESSAGE);
-  if (input.bytes.byteLength > MAX_UPLOAD_BYTES) return refused(TOO_BIG_MESSAGE);
-  if (!looksLikePdf(input.bytes)) return refused(NOT_PDF_MESSAGE);
-  if (rt.mode !== "live") return refused(LIVE_OFF_MESSAGE);
-
-  let extracted: Awaited<ReturnType<typeof pdfToPages>>;
-  try {
-    extracted = await pdfToPages(input.bytes, {
-      maxBytes: MAX_UPLOAD_BYTES,
-      maxPages: MAX_UPLOAD_PAGES,
-    });
-  } catch (error) {
-    return refused(readFailure(error));
-  }
-
-  const scans = scannedPageNumbers(extracted);
+  const prepared = await preparePdf(rt, input, kind.value);
+  if (!prepared.ok) return refused(prepared.message);
+  const { pages, scanPages } = prepared;
   const base = {
     fileId: input.fileId,
     aiKind: kind.value,
     fileName: cleanFileName(input.fileName),
   };
-  let pages = toDocumentInput(extracted, { id: input.fileId, kind: kind.value }).pages.map(
-    (page) => [...page.lines],
-  );
-  let scanPages: number[] = [];
-  if (scans.length > MAX_SCAN_PAGES) {
-    const kept = addUploadedPdf(ctx, actor, { ...base, pages, hold: TOO_MANY_SCANS_MESSAGE });
-    return kept.ok ? held(TOO_MANY_SCANS_MESSAGE) : refused(kept.reason);
-  }
-  // From here on the model is called, so this is where an attempt is counted against the daily
-  // limits. Every refusal above (type, size, not a PDF, live off, unreadable, too many scans)
-  // costs nothing and is not counted. It runs before any page is drawn.
-  if (!reserveAiUpload(input.person ?? null, Date.now(), process.env)) {
-    return refused(DAILY_LIMIT_MESSAGE);
-  }
-  if (scans.length > 0) {
-    const read = await readScannedPages(input.bytes, extracted, scans, rt.transport);
-    if (!read.ok) {
-      const kept = addUploadedPdf(ctx, actor, { ...base, pages, hold: read.message });
-      return kept.ok ? held(read.message) : refused(kept.reason);
-    }
-    pages = read.pages;
-    scanPages = read.scanPages;
+  if (prepared.hold !== undefined) {
+    const kept = addUploadedPdf(ctx, actor, { ...base, pages, hold: prepared.hold });
+    return kept.ok ? held(prepared.hold) : refused(kept.reason);
   }
 
   const added = addUploadedPdf(ctx, actor, { ...base, pages, scanPages });

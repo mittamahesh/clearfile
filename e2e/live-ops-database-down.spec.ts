@@ -119,7 +119,7 @@ test("saving while the database is down keeps what was typed, and nothing is hal
   await stack.database.stop();
   try {
     await page.getByRole("button", { name: "Create the file" }).click();
-    await expect(page.getByRole("alert")).toContainText(SENTENCE);
+    await expect(page.getByRole("alert").filter({ hasText: SENTENCE })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(GENERIC);
     await expect(page.getByLabel("Property address (required)")).toHaveValue(
       "31 Outage Lane, Testville",
@@ -142,13 +142,15 @@ test("signing in while the database is down says so, and works again after", asy
   try {
     await page.goto(`${stack.url}/login`);
     await fillLogin(page, "pat@example.test", "synthetic e2e password 1");
-    await expect(page.getByRole("alert")).toContainText(SENTENCE);
+    await expect(page.getByRole("alert").filter({ hasText: SENTENCE })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(GENERIC);
     await expect(page).toHaveURL(/\/login/);
   } finally {
     await stack.database.start();
   }
-  await page.getByRole("button", { name: "Sign in" }).click();
+  // The email is kept in the form; the password is typed again.
+  await expect(page.getByLabel("Email")).toHaveValue("pat@example.test");
+  await fillLogin(page, "pat@example.test", "synthetic e2e password 1");
   await expect(page).not.toHaveURL(/\/login/);
   await page.context().close();
 });

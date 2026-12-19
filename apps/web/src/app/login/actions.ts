@@ -10,6 +10,7 @@ import { attemptLogin, loginThrottle, TOO_MANY_ATTEMPTS, WRONG_LOGIN } from "../
 import { safeNextPath } from "../../lib/auth/next-path";
 import { SESSION_COOKIE, secureCookieFor, sessionCookieSettings } from "../../lib/auth/session";
 import { clientAddress } from "../../lib/auth/throttle";
+import { LiveUnavailableError } from "../../lib/live-mode";
 
 /** What the sign-in form shows after a try. The email comes back so it is not typed twice. */
 export type LoginState = { message: string; email: string } | null;
@@ -40,7 +41,12 @@ export async function loginAction(_: LoginState, data: FormData): Promise<LoginS
     email,
     password: text(data, "password"),
     lookup: signInLookup(config),
+  }).catch((error: unknown) => {
+    // The saved list of people cannot be reached: nobody is signed in, and it is said plainly.
+    if (error instanceof LiveUnavailableError) return error;
+    throw error;
   });
+  if (result instanceof LiveUnavailableError) return { message: result.message, email };
   if (!result.ok) {
     await recordFailedSignIn(result.fingerprint, result.reason, now);
     return { message: result.reason === "throttled" ? TOO_MANY_ATTEMPTS : WRONG_LOGIN, email };

@@ -22,6 +22,13 @@ import type {
   TenantFixture,
 } from "./types";
 
+export {
+  asPastedText,
+  CONTRACT_ALDER_SMUDGED,
+  CONTRACT_HAWTHORN,
+  CONTRACT_WILLOW,
+  LIVE_CONTRACTS,
+} from "./live-contracts";
 export type { DemoStep } from "./messy-demo";
 export { DEMO_STEPS, MESSY_DEMO } from "./messy-demo";
 export type {

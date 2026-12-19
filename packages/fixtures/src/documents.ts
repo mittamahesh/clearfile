@@ -78,6 +78,10 @@ export const CONTRACT_BIRCH = purchaseContract({
   price: "415000.00",
   closingLine: "January 8, 2027 or January 11, 2027, whichever the lender confirms.",
   buyer: "Alex Chen",
+  property: "310 Birch Ln",
+  seller: "Greta Holloway",
+  earnest: "8000.00",
+  contractDate: "2026-12-12",
 });
 
 export const HOA_OAK = hoaStatement({

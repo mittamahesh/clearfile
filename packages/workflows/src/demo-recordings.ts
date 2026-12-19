@@ -44,6 +44,10 @@ const LABELS: Record<string, string> = {
   purchase_price: "Purchase price:",
   closing_date: "Closing date:",
   buyer_name: "Buyer:",
+  property_address: "Property address:",
+  seller_name: "Seller:",
+  earnest_money: "Earnest money deposit:",
+  contract_date: "Contract date:",
   bank_name: "Bank:",
   beneficiary_name: "Beneficiary:",
 };
@@ -80,12 +84,13 @@ function printedValue(field: string, line: string, label: string): string | null
   if (
     field === "good_through_date" ||
     field === "closing_date" ||
+    field === "contract_date" ||
     field === "effective_date" ||
     field === "due_date"
   )
     return isoDate(text);
-  if (/amount|payoff|per_diem|balance|dues|tax|fee|price/.test(field))
-    return text.replace(/[$,]/g, "");
+  if (/amount|payoff|per_diem|balance|dues|tax|fee|price|earnest/.test(field))
+    return text.includes("?") ? null : text.replace(/[$,]/g, "");
   // A smudged digit is returned as null: the model must never complete it.
   return text.includes("?") ? null : text;
 }
@@ -142,7 +147,15 @@ const FIELDS_BY_FIXTURE_KIND: Record<DocumentFixture["kind"], string[]> = {
   "hoa-statement": ["monthly_dues", "assessment_frequency", "balance_due", "payee_name"],
   "tax-bill": ["parcel_number", "tax_amount", "due_date"],
   "recording-fees": ["fee_estimate", "fee_final"],
-  "purchase-contract": ["buyer_name", "purchase_price", "closing_date"],
+  "purchase-contract": [
+    "property_address",
+    "buyer_name",
+    "seller_name",
+    "purchase_price",
+    "earnest_money",
+    "contract_date",
+    "closing_date",
+  ],
   "lien-search-report": [],
   "municipal-search-response": [],
   "assessor-record": [],

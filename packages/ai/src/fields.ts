@@ -203,8 +203,48 @@ export const FIELDS_BY_KIND: Record<DocumentKind, readonly FieldDef[]> = {
     f("fee_final", "Final recording fees", "money", "The final recording fees.", /final/i),
   ],
   "purchase-contract": [
-    f("buyer_name", "Buyer name", "text", "The buyer's name as printed.", /buyer|purchaser/i),
+    f(
+      "property_address",
+      "Property address",
+      "text",
+      "The street address of the property being sold, as printed, with city and state if they are on the same line.",
+      /property|address|premises/i,
+    ),
+    f(
+      "buyer_name",
+      "Buyer name",
+      "text",
+      "The buyer's name as printed. If there are several buyers, all of them as printed on the same line.",
+      /buyer|purchaser/i,
+    ),
+    f(
+      "seller_name",
+      "Seller name",
+      "text",
+      "The seller's name as printed. If there are several sellers, all of them as printed on the same line.",
+      /seller/i,
+    ),
     f("purchase_price", "Purchase price", "money", "The purchase price.", /price/i),
+    {
+      ...f(
+        "earnest_money",
+        "Earnest money",
+        "money",
+        "The earnest money deposit. If the contract gives no amount, return null.",
+        /earnest|deposit/i,
+      ),
+      optional: true,
+    },
+    {
+      ...f(
+        "contract_date",
+        "Contract date",
+        "date",
+        "The date the contract was made or signed, not the closing date. If it is not printed, return null.",
+        /contract date|dated|effective date|executed/i,
+      ),
+      optional: true,
+    },
     f(
       "closing_date",
       "Closing date",

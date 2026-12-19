@@ -75,16 +75,18 @@ export default async function SettingsPage() {
         </p>
         <ThemeSwitcher theme={theme} className="max-w-sm" />
       </Card>
-      <Card as="section" aria-labelledby="demo" padding="lg">
-        <h2 id="demo" className="m-0 mb-1 text-base font-medium">
-          Demo workspace
-        </h2>
-        <p className="m-0 mb-3 text-[13px] text-muted">
-          Everything here is synthetic and lives in memory. Start over to put every file, email and
-          draft back where the morning began.
-        </p>
-        <ResetDemo />
-      </Card>
+      {rt.workspace === "live" ? null : (
+        <Card as="section" aria-labelledby="demo" padding="lg">
+          <h2 id="demo" className="m-0 mb-1 text-base font-medium">
+            Demo workspace
+          </h2>
+          <p className="m-0 mb-3 text-[13px] text-muted">
+            Everything here is synthetic and lives in memory. Start over to put every file, email
+            and draft back where the morning began.
+          </p>
+          <ResetDemo />
+        </Card>
+      )}
       <Card as="section" aria-labelledby="rules" padding="none">
         <CardHeader id="rules" title="Rules in force" />
         <ul className="m-0 list-none p-0">

@@ -24,13 +24,15 @@ export default async function InboxPage({ searchParams }: Props) {
   const shown = selected ?? (rows[0] ? inboxDetail(rt.ctx, rows[0].emailId) : null);
   // On a phone, one pane at a time: the list, or the email that was opened.
   const detailOnly = selected !== null;
+  // The demo emails are for the demo. A live office has none to bring in.
+  const live = rt.workspace === "live";
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Inbox"
         subtitle="Email the assistant sorted overnight, and what became of each one."
-        actions={<SimulateInbound choices={inboundChoices(rt)} />}
+        actions={live ? undefined : <SimulateInbound choices={inboundChoices(rt)} />}
       />
       <Callout tone="info" title="The inbox agent can only classify and draft. It can never send.">
         It says where an email belongs and what looks wrong. It cannot reply, forward, approve or
@@ -55,7 +57,9 @@ export default async function InboxPage({ searchParams }: Props) {
       {state === "empty" || (state === "ready" && rows.length === 0) ? (
         <Card padding="none">
           <EmptyState icon="inbox" title="No email yet">
-            Mail the assistant sorts shows up here. Use Simulate inbound to bring a demo email in.
+            {live
+              ? "Mail the assistant sorts shows up here."
+              : "Mail the assistant sorts shows up here. Use Simulate inbound to bring a demo email in."}
           </EmptyState>
         </Card>
       ) : null}

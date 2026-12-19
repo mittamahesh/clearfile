@@ -146,3 +146,48 @@ office is never open to anyone who finds the address.
 Neon keeps history and can restore the database to a point in time (**Branches > Restore** in the Neon
 console; the free plan keeps a short window, paid plans longer). Restoring brings back the whole
 workspace as it was, including the audit trail. Test a restore into a new branch before you rely on it.
+
+## Smoke test the live site
+
+A hand-run check of the real, deployed site: live mode, Neon Postgres and the real AI. It is not
+part of CI and never runs there (`pnpm test:e2e` only looks in `e2e/`, and the smoke project needs
+`SMOKE_BASE_URL`, which CI never sets). Run it in your own Terminal after a deploy:
+
+```bash
+apps/web/scripts/smoke.sh
+```
+
+It asks for the site address (Enter keeps `https://clearfile-title.vercel.app`), your email, and your
+password (typed hidden, with `read -s`). The three values are exported for that one run only: never
+written to a file, never on a command line, and unset when it ends. No trace, video, screenshot or
+HTML report is kept, no sign-in is saved, and every line it prints has the email and password taken
+out. Use a manager or processor account you are happy to use for a check. Without the script, set
+`SMOKE_BASE_URL`, `SMOKE_EMAIL` and `SMOKE_PASSWORD` yourself and run
+`pnpm --filter @clearfile/web smoke`; with no `SMOKE_BASE_URL` it stops at once with a plain message.
+
+What it checks, one row each in the summary table at the end (step, PASS or FAIL, one-line reason):
+
+- the health check says `mode: live` and `database: ok`;
+- sign in; the greeting on Today matches this computer's clock, and another time zone's clock;
+- the sidebar, and Today, Files, Inbox, Money gate, Reports, Settings and New file, load with no
+  console errors;
+- a file made with **Type the details** is still there after a reload and in Files;
+- **the real AI**, twice: a fixed made-up contract pasted as text, and the same kind of contract as a
+  small PDF made on the fly. For each of the property address, buyer, seller, price, earnest money,
+  contract date and closing date it prints PASS or FAIL: the value was accepted, matches what the
+  contract says (small differences in wording, case, punctuation or date style are fine), and has a
+  quote and page that really are in the document. Each read takes up to a minute or two;
+- a client status link opens with no sign-in, shows no staff pages or data, and a changed link is
+  refused; sign out; a wrong password shows "That email and password did not match."; a private page
+  sends a stranger to sign-in.
+
+The exit code is non-zero if any row fails.
+
+**What it leaves behind.** Three new files, all marked `SMOKE TEST` (a typed one, one from the pasted
+contract and one from the PDF), at the intake stage, plus audit entries for the sign-ins. The run
+lists them at the end. It never starts them and never changes or deletes anything that was there
+before; delete them or ignore them. The real AI is called twice (three reads each), so it costs a few
+cents and counts toward the daily AI limit. The wrong-password step is one failed sign-in; five in
+15 minutes lock that email out for a while, so do not run it over and over in a row.
+
+The code is in `apps/web/smoke/`; its settings check has a unit test (`guard.test.ts`).

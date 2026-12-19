@@ -1,7 +1,7 @@
 import { Chip, cx, Icon } from "@clearfile/ui";
 import Link from "next/link";
 import { activityStamp } from "../../lib/format";
-import { NOW } from "../../lib/workspace/basics";
+import { nowLocal } from "../../lib/workspace/basics";
 import type { InboxRow } from "../../lib/workspace/inbox-model";
 
 /** Every email the assistant has sorted, newest first, with what became of it. */
@@ -23,7 +23,9 @@ export function InboxList({ rows, selectedId }: { rows: InboxRow[]; selectedId: 
           >
             <span className="flex flex-wrap items-center gap-2">
               <Chip tone={row.chip.tone}>{row.chip.label}</Chip>
-              <span className="text-xs text-muted">{activityStamp(row.receivedAt, NOW)}</span>
+              <span className="text-xs text-muted">
+                {activityStamp(row.receivedAt, nowLocal())}
+              </span>
             </span>
             <span className="font-medium">{row.subject}</span>
             <span className="text-[13px] text-muted">

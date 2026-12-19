@@ -63,6 +63,7 @@ variable unset nothing changes: it is the demo above.
    | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
    | `WORKSPACE_MODE`        | `live`                                                                                                                                                         |
    | `OFFICE_NAME`           | The office's name as people should see it. Optional; the default is `My office`.                                                                               |
+   | `OFFICE_TIMEZONE`       | Optional. Fallback time zone for "today" (an IANA name such as `America/Chicago`, the default). See below.                                                     |
    | `DATABASE_URL`          | Set by the Neon integration. A `postgres://` address with `sslmode=require`.                                                                                   |
    | `CLEARFILE_LINK_SECRET` | `openssl rand -base64 48`. Needed so client status links work from every server copy.                                                                          |
    | one AI key              | `MODELGATE_API_KEY`, or `AI_PROVIDER=gemini` with `GEMINI_API_KEY`. In live mode the AI is on whenever its key is set; with no key nothing is read by a model. |
@@ -70,6 +71,12 @@ variable unset nothing changes: it is the demo above.
 3. Redeploy. The first request creates the table (`workspace_snapshots`) by itself. People who can sign
    in come from `CLEARFILE_USERS`; add one and they are a real person in the office on their next
    request. Nobody is ever removed from the record, because the audit trail still names them.
+
+In live mode "now" is the real time, read in **each person's own time zone**: the browser sets a small
+`clearfile-tz` cookie (an IANA zone name, no secret, one year) and the server uses it for "due today",
+activity times and the greeting. Until a browser has sent it (a first visit, a client status link),
+the server uses `OFFICE_TIMEZONE`, then `America/Chicago`; a value that is not a real zone is ignored.
+The demo is unchanged: it always uses its fixed day.
 
 Live mode **needs sign-in** (`AUTH_MODE=password`, set up). It refuses to start without it, so a real
 office is never open to anyone who finds the address.

@@ -121,10 +121,14 @@ export function activityStamp(at: string, now: string): string {
   return daysBetween(now, at) === 0 ? `Today ${formatTime(at)}` : formatShortDate(at);
 }
 
-export function greeting(now: string): string {
-  const { hour } = parseLocal(now);
+/** "Good morning" before noon, "Good afternoon" before 6 pm, otherwise "Good evening". */
+export function greetingForHour(hour: number): string {
   if (hour < 12) return "Good morning";
   return hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+export function greeting(now: string): string {
+  return greetingForHour(parseLocal(now).hour);
 }
 
 /** "Five" for 5. Falls back to digits above ten. */

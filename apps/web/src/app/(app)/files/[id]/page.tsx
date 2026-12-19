@@ -18,7 +18,7 @@ import { activityRows, fileSubtitle } from "../../../../lib/file-view";
 import { getWorkspace } from "../../../../lib/runtime";
 import { STAGE_STEPS } from "../../../../lib/stages";
 import { fileActivity } from "../../../../lib/workspace/activity";
-import { NOW } from "../../../../lib/workspace/basics";
+import { nowLocal } from "../../../../lib/workspace/basics";
 import {
   followUpsFor,
   openItemsFor,
@@ -117,7 +117,7 @@ export default async function FilePage({ params, searchParams }: Props) {
 
       {review ? <ReviewPanel key={review.documentId} model={review} /> : null}
 
-      <ActivityCard rows={activityRows(fileActivity(rt.ctx, id), NOW)} />
+      <ActivityCard rows={activityRows(fileActivity(rt.ctx, id), nowLocal())} />
     </div>
   );
 }

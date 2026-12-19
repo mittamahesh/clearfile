@@ -11,6 +11,7 @@ import {
   formatShortDate,
   formatTime,
   greeting,
+  greetingForHour,
   numberWord,
   parseLocal,
   plural,
@@ -113,6 +114,11 @@ describe("greeting, numberWord, plural", () => {
     expect(greeting("2026-12-17T08:30")).toBe("Good morning");
     expect(greeting("2026-12-17T13:00")).toBe("Good afternoon");
     expect(greeting("2026-12-17T19:00")).toBe("Good evening");
+    expect(greetingForHour(0)).toBe("Good morning");
+    expect(greetingForHour(11)).toBe("Good morning");
+    expect(greetingForHour(12)).toBe("Good afternoon");
+    expect(greetingForHour(17)).toBe("Good afternoon");
+    expect(greetingForHour(18)).toBe("Good evening");
   });
 
   it("spells small numbers and falls back to digits", () => {

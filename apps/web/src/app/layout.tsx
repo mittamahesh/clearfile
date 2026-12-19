@@ -24,7 +24,7 @@ const inter = localFont({
 
 export const metadata: Metadata = {
   title: { default: "Clearfile", template: "%s · Clearfile" },
-  description: "Title production for Maple Title. The assistant reads and drafts. You decide.",
+  description: "Title production for your office. The assistant reads and drafts. You decide.",
 };
 
 export const viewport: Viewport = {

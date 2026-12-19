@@ -1,6 +1,7 @@
 import { Card, EmptyState, ErrorState, SkeletonRows, Stat, StatGroup } from "@clearfile/ui";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "../../components/action-form";
+import { Greeting } from "../../components/clock/greeting";
 import { LinkButton } from "../../components/link-button";
 import { PageHeader } from "../../components/page-header";
 import { ClosingsCard } from "../../components/today/closings-card";
@@ -8,10 +9,13 @@ import { OvernightCard } from "../../components/today/overnight-card";
 import { QueueList } from "../../components/today/queue-list";
 import { getActor } from "../../lib/actor";
 import { parseDemoState } from "../../lib/demo-state";
+import { greeting } from "../../lib/format";
+import { isLiveMode } from "../../lib/live-mode";
 import { getWorkspace } from "../../lib/runtime";
 import { buildTodayView } from "../../lib/today-view";
+import { viewerZone } from "../../lib/viewer-zone";
 import { overnightEvents } from "../../lib/workspace/activity";
-import { NOW } from "../../lib/workspace/basics";
+import { nowLocal } from "../../lib/workspace/basics";
 import { listFileCards } from "../../lib/workspace/file-model";
 import { buildQueueItems } from "../../lib/workspace/queue-model";
 import { runChasingAction } from "../actions";
@@ -25,8 +29,9 @@ export default async function TodayPage({
 }) {
   const state = parseDemoState((await searchParams).state);
   const [rt, actor] = [await getWorkspace(), await getActor()];
+  const now = nowLocal();
   const view = buildTodayView({
-    now: NOW,
+    now,
     files: listFileCards(rt.ctx),
     items: buildQueueItems(rt.ctx),
     overnight: overnightEvents(rt.ctx),
@@ -36,7 +41,17 @@ export default async function TodayPage({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={view.greeting}
+        title={
+          isLiveMode() ? (
+            // The browser's own hour decides the greeting, so a first visit never says the wrong one.
+            <Greeting
+              firstName={view.firstName}
+              serverGreeting={viewerZone() === null ? null : greeting(now)}
+            />
+          ) : (
+            view.greeting
+          )
+        }
         subtitle={state === "ready" ? view.subtitle : "Here is where things stand."}
         actions={
           <ActionForm action={runChasingAction}>

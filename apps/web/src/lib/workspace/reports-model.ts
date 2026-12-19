@@ -2,7 +2,7 @@ import { STAGES } from "@clearfile/core";
 import { openDrafts, type WorkflowContext } from "@clearfile/workflows";
 import { daysBetween, plural } from "../format";
 import { STAGE_STEPS } from "../stages";
-import { TODAY } from "./basics";
+import { todayLocal } from "./basics";
 import { buildQueueItems } from "./queue-model";
 
 export type ReportsModel = {
@@ -54,7 +54,7 @@ export function buildReports(ctx: WorkflowContext): ReportsModel {
     totalFiles: files.length,
     queueAges: BUCKET_ORDER.map((label) => ({
       label,
-      count: queue.filter((item) => ageBucket(item.dueAt, TODAY) === label).length,
+      count: queue.filter((item) => ageBucket(item.dueAt, todayLocal()) === label).length,
     })),
     queueTotal: queue.length,
     drafts: openDrafts(ctx)

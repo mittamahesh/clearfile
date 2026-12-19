@@ -20,7 +20,7 @@ export function ActivityCard({ rows }: { rows: ActivityRow[] }) {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-[13px]">
           {rows.map((row) => (
-            <li key={row.id}>
+            <li key={row.id} className="break-words">
               <span className="font-medium">{row.who ? `${row.when}, ${row.who}` : row.when}</span>{" "}
               <span className="text-muted">{row.text}</span>
             </li>

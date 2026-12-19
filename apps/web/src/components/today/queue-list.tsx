@@ -87,7 +87,7 @@ export function QueueList({ rows, counts }: QueueListProps) {
                 <span className="text-xs text-muted md:hidden">{row.due}</span>
               </div>
               <div className="min-w-0">
-                <p className="m-0 font-medium">{row.address}</p>
+                <p className="m-0 font-medium break-words">{row.address}</p>
                 <p className="m-0 text-sm text-muted md:text-[13px]">{row.summary}</p>
                 <p className="m-0 mt-1 text-xs text-muted md:hidden">
                   {row.closes} · {row.owner}

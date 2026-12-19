@@ -152,7 +152,7 @@ export function FilesBrowser({ files }: { files: readonly FileCard[] }) {
                     <Chip tone={row.statusTone}>{row.statusLabel}</Chip>
                     <span className="text-xs text-muted">Closes {row.closes}</span>
                   </span>
-                  <span className="mt-1.5 block font-medium">{row.address}</span>
+                  <span className="mt-1.5 block font-medium break-words">{row.address}</span>
                   <span className="block text-sm text-muted">{row.parties}</span>
                   <span className="mt-1 block text-xs text-muted">
                     {row.stage} · {row.owner}

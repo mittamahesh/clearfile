@@ -121,6 +121,7 @@ function defaultFacts(ctx: WorkflowContext, suffix: string): FileFacts {
     cdReceivedOn: null,
     credits: [],
     settlementSignoff: null,
+    purchasePriceCents: null,
   };
 }
 

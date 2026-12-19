@@ -1,9 +1,14 @@
-import type { DocumentKind as AiKind } from "@clearfile/ai";
+import { type DocumentKind as AiKind, FIELDS_BY_KIND } from "@clearfile/ai";
 import { ok, type Result, refuse, type User } from "@clearfile/core";
 import { toCoreKind } from "./adapters";
 import { uploadDocument } from "./intake";
 import { raiseItem } from "./queue-sync";
-import type { WorkflowContext } from "./state";
+import {
+  type DocumentReading,
+  type FieldReading,
+  SYSTEM_ACTOR,
+  type WorkflowContext,
+} from "./state";
 
 export const unreadableQueueId = (documentId: string): string => `queue:unreadable:${documentId}`;
 
@@ -27,14 +32,13 @@ export type UploadedPdf = {
 };
 
 /**
- * Puts a document with a person: it shows "Needs a person" with the plain reason, a queue item is
- * raised for the processor, and no text is kept. Nothing reads it, and nothing is ever invented.
+ * Marks a document "Needs a person" with the plain reason, and raises a queue item for the
+ * processor. The text already kept is left alone.
  */
-export function holdForPerson(ctx: WorkflowContext, documentId: string, reason: string): void {
+export function flagNeedsPerson(ctx: WorkflowContext, documentId: string, reason: string): void {
   const doc = ctx.store.documents.get(ctx.tenantId, documentId);
   const meta = ctx.ledger.docMeta[documentId];
   if (doc === undefined || meta === undefined) return;
-  ctx.store.documents.put(ctx.tenantId, { ...doc, pages: doc.pages.map(() => []) });
   meta.needsPerson = reason;
   const name = meta.upload?.fileName ?? doc.id;
   raiseItem(ctx, {
@@ -45,6 +49,17 @@ export function holdForPerson(ctx: WorkflowContext, documentId: string, reason: 
     owner: "processor",
     source: { type: "conflict", id: documentId },
   });
+}
+
+/**
+ * Puts a document with a person: it shows "Needs a person" with the plain reason, a queue item is
+ * raised for the processor, and no text is kept. Nothing reads it, and nothing is ever invented.
+ */
+export function holdForPerson(ctx: WorkflowContext, documentId: string, reason: string): void {
+  const doc = ctx.store.documents.get(ctx.tenantId, documentId);
+  if (doc === undefined || ctx.ledger.docMeta[documentId] === undefined) return;
+  ctx.store.documents.put(ctx.tenantId, { ...doc, pages: doc.pages.map(() => []) });
+  flagNeedsPerson(ctx, documentId, reason);
 }
 
 /**
@@ -81,4 +96,51 @@ export function addUploadedPdf(
   };
   if (input.hold !== undefined) holdForPerson(ctx, documentId, input.hold);
   return ok({ documentId });
+}
+
+/**
+ * Keeps a document that nothing could read as a reading with every value unknown, so a person can
+ * settle each one on the same review screen as any other read. No value is invented: each field
+ * has no quote, no page and the plain reason it is empty.
+ */
+export function recordUnread(
+  ctx: WorkflowContext,
+  documentId: string,
+  aiKind: AiKind,
+  reason: string,
+): void {
+  const doc = ctx.store.documents.get(ctx.tenantId, documentId);
+  if (doc === undefined) return;
+  const fields: Record<string, FieldReading> = {};
+  for (const def of FIELDS_BY_KIND[aiKind]) {
+    fields[def.key] = {
+      ai: {
+        field: def.key,
+        value: null,
+        quote: null,
+        page: null,
+        status: "unknown",
+        candidates: [],
+        reason,
+      },
+      value: { value: null, quote: "", page: 1, status: "unknown" },
+    };
+  }
+  const reading: DocumentReading = {
+    documentId,
+    fileId: doc.fileId,
+    aiKind,
+    readAt: ctx.deps.now(),
+    fields,
+    reads: [],
+  };
+  ctx.ledger.readings[documentId] = reading;
+  ctx.audit.record({
+    tenantId: ctx.tenantId,
+    actorId: SYSTEM_ACTOR,
+    action: "document.unread",
+    subject: { type: "document", id: documentId },
+    before: null,
+    after: `${aiKind}: nothing was read, ${Object.keys(fields).length} fields left for a person`,
+  });
 }

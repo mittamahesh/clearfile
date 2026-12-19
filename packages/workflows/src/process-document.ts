@@ -13,6 +13,7 @@ import {
   refuse,
 } from "@clearfile/core";
 import { aiKindOf, toDocumentInput } from "./adapters";
+import { syncFileFromContract } from "./contract-sync";
 import { acceptedValue, reviewFlagsFor } from "./document-checks";
 import { raiseItem, syncQueue } from "./queue-sync";
 import { flagQueueId, refreshRequirement } from "./requirements";
@@ -188,5 +189,6 @@ export async function processDocument(
     after: `${aiKind}: ${accepted} of ${Object.keys(reading.fields).length} fields accepted by three reads`,
   });
   afterReading(ctx, documentId);
+  if (aiKind === "purchase-contract") syncFileFromContract(ctx, SYSTEM_ACTOR, doc.fileId);
   return ok(reading);
 }

@@ -5,13 +5,13 @@ import type { ClientView, FileDetail, TeamMember } from "./workspace/types";
 /** The office's public number on the client page. Synthetic. */
 export const OFFICE_PHONE = "(512) 555-0100";
 
-const CLIENT_STEPS = [
-  { id: "contract", title: "Contract received" },
-  { id: "search", title: "Title search finished" },
+const CLIENT_STEPS: readonly { id: string; title: string; waitingTitle?: string }[] = [
+  { id: "contract", title: "Contract received", waitingTitle: "Waiting for your contract" },
+  { id: "search", title: "Title search finished", waitingTitle: "Waiting on the title search" },
   { id: "documents", title: "Collecting final documents" },
   { id: "disclosure", title: "Review your Closing Disclosure" },
   { id: "sign", title: "Sign and get your keys" },
-] as const;
+];
 
 /** Map the eight internal stages onto the five steps a client understands. */
 export function clientStepIndex(stageIndex: number): number {
@@ -26,7 +26,7 @@ export type ClientStatusView = {
   address: string;
   status: ClientView["status"];
   closingLine: string;
-  steps: Array<{ id: string; title: string; detail?: string }>;
+  steps: Array<{ id: string; title: string; detail?: string; state?: "waiting" }>;
   current: number;
   tasks: ClientView["tasks"];
   tasksIntro: string;
@@ -55,10 +55,16 @@ export function buildStatusView(
 ): ClientStatusView {
   const current = clientStepIndex(file.stageIndex);
   const { client } = file;
+  // The first two steps are claims about what happened, so they say it only when it did.
+  const milestones = [client.contract, client.search];
   const steps = CLIENT_STEPS.map((step, index) => {
-    const detail =
-      index < 2 ? client.doneDetails[index] : index === current ? client.nowDetail : undefined;
-    return detail ? { ...step, detail } : { ...step };
+    const milestone = milestones[index];
+    const done = milestone?.done ?? true;
+    const title = done ? step.title : (step.waitingTitle ?? step.title);
+    const detail = index === current ? client.nowDetail : (milestone?.detail ?? undefined);
+    // Before the step the client is on, but not done: open, with what we are waiting for.
+    const state = !done && index < current ? ({ state: "waiting" } as const) : {};
+    return detail ? { id: step.id, title, detail, ...state } : { id: step.id, title, ...state };
   });
   return {
     address: file.address,

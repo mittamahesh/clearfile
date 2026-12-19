@@ -68,6 +68,24 @@ test("the staff Client view button gives a link that opens without signing in", 
   await expect(page.getByRole("link", { name: "Back to the file" })).toBeVisible();
 });
 
+test("tells a client only what has happened: nothing is received or finished that was not", async ({
+  browser,
+}) => {
+  // The file was typed in and started, so no contract and no title search is on it.
+  const stranger = await (await browser.newContext()).newPage();
+  await stranger.goto(`${stack.url}${link}`);
+  const steps = stranger.getByRole("list", { name: "Steps to your closing" });
+  const items = steps.getByRole("listitem");
+  await expect(items.nth(0)).toContainText("Waiting for your contract");
+  await expect(items.nth(0)).toContainText("not done yet");
+  await expect(items.nth(0)).toContainText("We have not received it yet");
+  await expect(items.nth(1)).toContainText("Waiting on the title search");
+  const text = await steps.innerText();
+  expect(text).not.toMatch(/Contract received|Title search finished|Received [A-Z]|Finished [A-Z]/);
+  expect(text).not.toMatch(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d/);
+  await stranger.context().close();
+});
+
 test("shows a client nothing that is only for the office", async ({ playwright }) => {
   const request = await playwright.request.newContext({ baseURL: stack.url });
   const page = await request.get(link);

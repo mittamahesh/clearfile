@@ -60,13 +60,18 @@ export type FileCard = {
 
 export type ClientTask = { id: string; title: string; detail: string; action: string };
 
+/** One thing the client is told about: whether it happened, and one plain line about it. */
+export type ClientMilestone = { done: boolean; detail: string };
+
 /** Everything a client may see. Plain words only. */
 export type ClientView = {
   status: Labelled;
   /** One plain sentence about what is happening now. */
   nowDetail: string;
-  /** Dates behind the first two steps, plain language. */
-  doneDetails: string[];
+  /** The contract step: done only once a contract is on the file. */
+  contract: ClientMilestone;
+  /** The title search step: done only once the title commitment is on the file. */
+  search: ClientMilestone;
   tasks: readonly ClientTask[];
   tasksDue: string;
 };

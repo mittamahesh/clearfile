@@ -191,6 +191,31 @@ describe("StepList", () => {
   });
 });
 
+describe("StepList, a step before the current one that is not done", () => {
+  it("is open, shows its detail and is read out as not done yet", () => {
+    const out = html(
+      h(StepList, {
+        label: "Steps",
+        current: 2,
+        steps: [
+          {
+            id: "a",
+            title: "Waiting for your contract",
+            detail: "Not received yet",
+            state: "waiting",
+          },
+          { id: "b", title: "Collecting documents", detail: "Waiting on the seller" },
+          { id: "c", title: "Sign" },
+        ],
+      }),
+    );
+    expect(out).toContain("Not received yet");
+    expect(out).toContain(", not done yet");
+    expect(count(out, ", done")).toBe(1);
+    expect(count(out, 'aria-current="step"')).toBe(1);
+  });
+});
+
 describe("Callout", () => {
   it("adds a warning icon for warning and danger only", () => {
     expect(html(withChildren(Callout, { tone: "warning" }, "Check"))).toContain("<svg");

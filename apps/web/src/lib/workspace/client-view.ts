@@ -1,8 +1,9 @@
-import { isUnknownClosing, type TitleFile } from "@clearfile/core";
+import { type DocumentKind, isUnknownClosing, type TitleFile } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
 import { formatLongDate, formatShortDate } from "../format";
 import { isHeld, stageIndexOf, todayLocal, wallTime } from "./basics";
-import type { ClientTask, ClientView, FileCard, Labelled } from "./types";
+import { documentsOf } from "./documents";
+import type { ClientMilestone, ClientTask, ClientView, FileCard, Labelled } from "./types";
 
 /** Only these requirements are ever something the client does. Everything else is our work. */
 const CLIENT_TASKS: Record<string, Omit<ClientTask, "id">> = {
@@ -29,9 +30,47 @@ function clientStatus(ctx: WorkflowContext, file: TitleFile, card: FileCard): La
     : { tone: "clear", label: "On track" };
 }
 
-function nowDetail(file: TitleFile, stageIndex: number): string {
-  if (stageIndex <= 0) return "We have your contract and are opening your file.";
-  if (stageIndex <= 2) return "Our team is reviewing the title search and your contract.";
+/**
+ * A step the client is told is done only when something was recorded: a document of that kind is
+ * on the file. The date is the day it arrived, on the viewer's clock. Nothing recorded, nothing
+ * claimed: the step says what we are waiting for, with no date.
+ */
+function milestone(
+  ctx: WorkflowContext,
+  file: TitleFile,
+  kind: DocumentKind,
+  doneText: (day: string) => string,
+  waitingText: string,
+): ClientMilestone {
+  const opened = file.stageHistory[0]?.at ?? "";
+  const days = documentsOf(ctx, file.id)
+    .filter((doc) => doc.kind === kind)
+    .map((doc) => wallTime(ctx.ledger.docMeta[doc.id]?.receivedAt ?? opened).slice(0, 10))
+    .sort();
+  const first = days[0];
+  return first === undefined
+    ? { done: false, detail: waitingText }
+    : { done: true, detail: doneText(formatShortDate(first)) };
+}
+
+function nowDetail(
+  file: TitleFile,
+  stageIndex: number,
+  contract: boolean,
+  search: boolean,
+): string {
+  if (stageIndex <= 0) {
+    return contract
+      ? "We have your contract and are opening your file."
+      : "We are opening your file. We are waiting for your contract.";
+  }
+  if (stageIndex <= 2) {
+    if (contract && search) return "Our team is reviewing the title search and your contract.";
+    if (contract) return "We have your contract. We are waiting on the title search.";
+    return search
+      ? "We have the title search. We are waiting for your contract."
+      : "We are waiting for your contract and the title search.";
+  }
   if (stageIndex === 3) return "We are collecting the last documents from the lender and others.";
   if (stageIndex === 4) {
     return "Your Closing Disclosure is being checked. You will get it at least three business days before closing.";
@@ -43,16 +82,23 @@ function nowDetail(file: TitleFile, stageIndex: number): string {
   return `Your signing is set for ${formatLongDate(file.closingDate)}. Bring a photo ID.`;
 }
 
-function stageDate(file: TitleFile, to: TitleFile["stage"]): string | null {
-  const entry = file.stageHistory.find((item) => item.to === to);
-  return entry === undefined ? null : wallTime(entry.at).slice(0, 10);
-}
-
 /** The words and dates a client may see. Nothing internal: no queue, no reads, no money gate. */
 export function buildClientView(ctx: WorkflowContext, file: TitleFile, card: FileCard): ClientView {
   const stageIndex = stageIndexOf(file);
-  const opened = stageDate(file, "intake");
-  const searched = stageDate(file, "commitment");
+  const contract = milestone(
+    ctx,
+    file,
+    "purchase-contract",
+    (day) => `Received ${day}`,
+    "We have not received it yet. We will update this when we do.",
+  );
+  const search = milestone(
+    ctx,
+    file,
+    "commitment",
+    (day) => `Finished ${day}`,
+    "Not finished yet. We will update this when it is.",
+  );
   const tasks = ctx.store.requirements
     .list(ctx.tenantId)
     .filter((req) => req.fileId === file.id && req.status === "open" && req.code in CLIENT_TASKS)
@@ -62,11 +108,9 @@ export function buildClientView(ctx: WorkflowContext, file: TitleFile, card: Fil
   const today = todayLocal();
   return {
     status: clientStatus(ctx, file, card),
-    nowDetail: nowDetail(file, stageIndex),
-    doneDetails: [
-      opened === null ? "Received" : `Received ${formatShortDate(opened)}`,
-      searched === null ? "In progress" : `Finished ${formatShortDate(searched)}`,
-    ],
+    nowDetail: nowDetail(file, stageIndex, contract.done, search.done),
+    contract,
+    search,
     tasks: tasks.map(({ due: _due, ...task }) => task),
     tasksDue:
       firstDue === undefined

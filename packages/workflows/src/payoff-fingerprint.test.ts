@@ -219,6 +219,30 @@ describe("a wire document only gives the last four digits", () => {
     expect(partialInstructionsProblem(rt.ctx.ledger.instructions[id])).toBeNull();
   });
 
+  it("cannot be verified, even after a good call, until the full number is typed", () => {
+    const { rt, cleo, max, id } = verifiedFile();
+    rt.ctx.ledger.readings[`doc-wire-${id}`] = wireReading(id);
+    afterReading(rt.ctx, `doc-wire-${id}`);
+    acceptReadInstructions(rt.ctx, cleo, id);
+    // A call after the change, to the number on file, by someone who did not enter anything.
+    expect(recordCallBack(rt.ctx, max, id, LENDER.phone).ok).toBe(true);
+    expect(status(rt, id, "call-back-verified")).toBe("pass");
+    const before = rt.ctx.ledger.instructions[id]?.verified;
+    expect(verifyNewInstructions(rt.ctx, max, id)).toEqual({
+      ok: false,
+      reason:
+        "Only the last four digits of the account are known from the document. Type the full account number to verify it.",
+    });
+    // Nothing changed: the verified account is still the old one, and the change is still held.
+    expect(rt.ctx.ledger.instructions[id]?.verified).toBe(before);
+    expect(rt.ctx.ledger.instructions[id]?.changePending).toBe(true);
+    expect(status(rt, id, "instructions-unchanged")).toBe("held");
+    // Typing the full number (the same account) clears it, and then nothing is left to verify.
+    enterPaymentInstructions(rt.ctx, cleo, id, SWAP, KEY);
+    recordCallBack(rt.ctx, max, id, LENDER.phone);
+    expect(verifyNewInstructions(rt.ctx, max, id).ok).toBe(true);
+  });
+
   it("is not partial when nothing with a fingerprint was ever verified (first time, older, demo)", () => {
     const rt = createDemoRuntime({ env: {} });
     expect(partialInstructionsProblem(rt.ctx.ledger.instructions["file-123-maple"])).toBeNull();

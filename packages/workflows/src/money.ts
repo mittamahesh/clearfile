@@ -25,6 +25,7 @@ import {
   type VerifiedInstructions,
 } from "@clearfile/core";
 import { isFederalHoliday } from "@clearfile/rules";
+import { partialInstructionsProblem } from "./account-fingerprint";
 import { openQueue, resolveItem } from "./queue-sync";
 import { trustSection } from "./settlement-checks";
 import { type InstructionsState, instructionsFor, type WorkflowContext } from "./state";
@@ -230,6 +231,10 @@ export function verifyNewInstructions(
   }
   const state = instructionsFor(ctx, fileId);
   if (state.requested === null) return refuse("There are no readable instructions to verify");
+  // A document that only shows the last four digits cannot tell one account from another that ends
+  // the same: no call makes it verifiable until a person types the full number.
+  const partial = partialInstructionsProblem(state);
+  if (partial !== null) return refuse(partial);
   const call = checkCallBack(
     state.callBack,
     phonesOnFile(ctx, fileId),

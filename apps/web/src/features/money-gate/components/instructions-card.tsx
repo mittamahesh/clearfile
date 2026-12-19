@@ -49,6 +49,9 @@ export function InstructionsCard({ instructions }: { instructions: GateModel["in
                 )}
               >
                 {row.requested}
+                {row.note ? (
+                  <span className="mt-1 block text-xs font-normal">{row.note}</span>
+                ) : null}
                 {row.differs ? (
                   <span className="sr-only"> (different from what is on file)</span>
                 ) : null}

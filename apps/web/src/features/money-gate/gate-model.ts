@@ -47,7 +47,13 @@ export type InstructionRow = {
   onFile: string;
   requested: string;
   differs: boolean;
+  /** Said under the requested value when the row needs more than "different", or null. */
+  note: string | null;
 };
+
+/** The last four digits match but the whole account number does not: it is another account. */
+export const RE_ENTERED_NOTE =
+  "Entered again with the same last four digits, but the whole account number is different. It is another account.";
 
 export type GateModel = {
   fileId: string;
@@ -95,6 +101,7 @@ function sameName(a: string, b: string): boolean {
 function instructionRows(
   verified: PaymentInstructions | null,
   requested: PaymentInstructions,
+  reEntered: boolean,
 ): InstructionRow[] {
   const v = verified ?? { payeeName: "", routingNumber: "", accountNumber: "" };
   const known = verified !== null;
@@ -105,6 +112,7 @@ function instructionRows(
       onFile: known ? v.payeeName : "None verified",
       requested: requested.payeeName || "Not received",
       differs: known && !sameName(v.payeeName, requested.payeeName),
+      note: null,
     },
     {
       id: "routing",
@@ -112,13 +120,16 @@ function instructionRows(
       onFile: known ? maskRouting(v.routingNumber) : "None verified",
       requested: maskRouting(requested.routingNumber),
       differs: known && lastFour(v.routingNumber) !== lastFour(requested.routingNumber),
+      note: null,
     },
     {
       id: "account",
       label: "Account",
       onFile: known ? maskAccount(v.accountNumber) : "None verified",
       requested: maskAccount(requested.accountNumber),
-      differs: known && lastFour(v.accountNumber) !== lastFour(requested.accountNumber),
+      differs:
+        known && (lastFour(v.accountNumber) !== lastFour(requested.accountNumber) || reEntered),
+      note: known && reEntered ? RE_ENTERED_NOTE : null,
     },
   ];
 }
@@ -216,6 +227,12 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
   // is ever read: nothing is verified yet, so there is no "change", but the same call-back applies.
   const awaitingVerification = pending || (input.verified === null && state.requested !== null);
   const { requested, verified } = input;
+  // Same last four, different whole account: only the keyed fingerprints can tell, and only when
+  // both sides have one (a document that shows the last four has none).
+  const reEntered =
+    state.verified?.fingerprint !== undefined &&
+    state.requested?.fingerprint !== undefined &&
+    state.verified.fingerprint !== state.requested.fingerprint;
   const hasInstructions = verified !== null || requested.accountNumber !== "";
   const lender = file.parties.find((p) => p.role === "payoffLender");
   const email = wireEmail(ctx, fileId);
@@ -285,7 +302,7 @@ export function buildGateModel(rt: Runtime, fileId: string, person: User): GateR
             : "Payoff to the lender, with interest to closing",
       },
       instructions: {
-        rows: instructionRows(verified, requested),
+        rows: instructionRows(verified, requested, reEntered),
         onFileSource:
           verified === null
             ? "Nothing verified yet"

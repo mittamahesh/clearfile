@@ -36,11 +36,14 @@ test("an account that ends the same as the verified one is held as a change, and
   await openFile(cleo.page, fileId);
   await addLender(cleo.page);
   await typeInstructions(cleo.page);
-  await openRelease(cleo.page, address);
-  await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
-  await cleo.page.getByRole("button", { name: "Record the call" }).click();
-  await cleo.page.getByRole("button", { name: "Verify the new instructions" }).click();
-  await expect(cleo.page.getByText(/Verified by phone, \w{3} \d+, \d{4}/).first()).toBeVisible();
+  // The person who typed the instructions cannot make the call: a manager does.
+  const max = await personSession(browser, testInfo, "manager", "/money");
+  await openRelease(max.page, address);
+  await max.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+  await max.page.getByRole("button", { name: "Record the call" }).click();
+  await max.page.getByRole("button", { name: "Verify the new instructions" }).click();
+  await expect(max.page.getByText(/Verified by phone, \w{3} \d+, \d{4}/).first()).toBeVisible();
+  await max.context.close();
 
   // The very same account, typed again: nothing changes.
   await openFile(cleo.page, fileId);

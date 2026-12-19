@@ -204,15 +204,15 @@ describe("buildPayoffSection", () => {
   });
 
   it("flags a document read that gave only the last four digits after typed ones were verified", () => {
-    const { rt, cleo, id } = typedFile();
+    const { rt, cleo, max, id } = typedFile();
     enterPayoffLender(rt.ctx, cleo, id, {
       name: "Harbor",
       phone: "555-010-0188",
       phoneSource: "Website",
     });
     enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
-    recordCallBack(rt.ctx, cleo, id, "555-010-0188");
-    verifyNewInstructions(rt.ctx, cleo, id);
+    recordCallBack(rt.ctx, max, id, "555-010-0188");
+    verifyNewInstructions(rt.ctx, max, id);
     expect(buildPayoffSection(rt.ctx, id, cleo)?.instructions?.partial).toBeNull();
     wireReading(rt, id);
     acceptReadInstructions(rt.ctx, cleo, id);

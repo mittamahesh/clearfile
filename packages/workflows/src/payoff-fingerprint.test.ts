@@ -31,6 +31,7 @@ const LENDER = {
 function verifiedFile() {
   const rt = createDemoRuntime({ env: {} });
   const cleo = rt.actAs("closer");
+  const max = rt.actAs("manager");
   const made = enterFileDetails(rt.ctx, cleo, {
     address: "9 Example Row",
     buyer: "Bea Example",
@@ -42,9 +43,9 @@ function verifiedFile() {
   const id = made.value.fileId;
   enterPayoffLender(rt.ctx, cleo, id, LENDER);
   enterPaymentInstructions(rt.ctx, cleo, id, WIRE, KEY);
-  recordCallBack(rt.ctx, cleo, id, LENDER.phone);
-  if (!verifyNewInstructions(rt.ctx, cleo, id).ok) throw new Error("not verified");
-  return { rt, cleo, id };
+  recordCallBack(rt.ctx, max, id, LENDER.phone);
+  if (!verifyNewInstructions(rt.ctx, max, id).ok) throw new Error("not verified");
+  return { rt, cleo, max, id };
 }
 
 const status = (rt: ReturnType<typeof createDemoRuntime>, id: string, check: string) => {
@@ -82,7 +83,7 @@ describe("typed instructions carry a fingerprint of the whole account", () => {
 
 describe("a different account with the same last four digits", () => {
   it("is a change: held until a new call, even though every visible value matches", () => {
-    const { rt, cleo, id } = verifiedFile();
+    const { rt, cleo, max, id } = verifiedFile();
     expect(status(rt, id, "instructions-unchanged")).toBe("pass");
     const swapped = enterPaymentInstructions(rt.ctx, cleo, id, SWAP, KEY);
     expect(swapped).toEqual({ ok: true, value: { outcome: "change-held" } });
@@ -92,9 +93,9 @@ describe("a different account with the same last four digits", () => {
     expect(status(rt, id, "instructions-unchanged")).toBe("held");
     expect(status(rt, id, "call-back-verified")).toBe("held");
     // The call made before the swap cannot verify it. A new one can.
-    expect(verifyNewInstructions(rt.ctx, cleo, id).ok).toBe(false);
-    recordCallBack(rt.ctx, cleo, id, LENDER.phone);
-    expect(verifyNewInstructions(rt.ctx, cleo, id).ok).toBe(true);
+    expect(verifyNewInstructions(rt.ctx, max, id).ok).toBe(false);
+    recordCallBack(rt.ctx, max, id, LENDER.phone);
+    expect(verifyNewInstructions(rt.ctx, max, id).ok).toBe(true);
     expect(rt.ctx.ledger.instructions[id]?.verified).toMatchObject({
       fingerprint: accountFingerprint(KEY, SWAP.routing, SWAP.account),
     });
@@ -191,13 +192,13 @@ describe("a wire document only gives the last four digits", () => {
   });
 
   it("moves the change to now, so a call made before the document came in cannot verify it", () => {
-    const { rt, cleo, id } = verifiedFile();
+    const { rt, max, id } = verifiedFile();
     const before = rt.ctx.ledger.instructions[id]?.changedAt;
     rt.ctx.ledger.readings[`doc-wire-${id}`] = wireReading(id);
     afterReading(rt.ctx, `doc-wire-${id}`);
     const after = rt.ctx.ledger.instructions[id]?.changedAt;
     expect(after).not.toBe(before);
-    expect(verifyNewInstructions(rt.ctx, cleo, id).ok).toBe(false);
+    expect(verifyNewInstructions(rt.ctx, max, id).ok).toBe(false);
     // Reading the same document again does not move it.
     afterReading(rt.ctx, `doc-wire-${id}`);
     expect(rt.ctx.ledger.instructions[id]?.changedAt).toBe(after);

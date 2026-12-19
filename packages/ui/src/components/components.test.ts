@@ -328,4 +328,15 @@ describe("Logo", () => {
   it("defaults to 32 pixels", () => {
     expect(html(h(Logo, {}))).toContain('width="32"');
   });
+
+  it("uses the fixed lavender colours, not the old indigo tile", () => {
+    const out = html(h(Logo, {}));
+    expect(out).toContain('rx="16" fill="#CFC9FF"');
+    expect(out).toContain('stroke="#B4ABF5"');
+    expect(out).toContain('stroke="#2A2370"');
+    expect(out).toContain('fill="#5B4FD6"');
+    expect(out).toContain('fill="#A59CF0"');
+    expect(out).not.toContain("#4F46E5");
+    expect(out).not.toContain("#fff");
+  });
 });

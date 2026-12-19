@@ -40,6 +40,28 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm --filter @clearfile/web build
       - run: pnpm test:e2e
+        env:
+          # Everything except the live-workspace files (e2e/live-*.spec.ts), which have their own job.
+          E2E_SUITE: core
+
+  # The live workspace (saved office, sign-in, AI read through the scripted gateway in
+  # e2e/fake-gateway.ts). A separate job so it runs beside the others and has its own time limit.
+  e2e-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm --filter @clearfile/web build
+      - run: pnpm test:e2e
+        env:
+          E2E_SUITE: live
 
   # Builds the container image (docs/deploy.md) and proves the parts of a standalone build that
   # break most easily: the server starts and answers its health check, it runs as a normal user on a

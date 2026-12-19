@@ -18,7 +18,9 @@ import { getWorkspace } from "./runtime";
 export async function getActor(given?: DemoRuntime): Promise<User> {
   const session = await requireSession();
   const rt = given ?? (await getWorkspace());
-  if (session !== null) return { ...personFor(rt, session), name: session.name };
+  // The name and role are the current list's, not the saved record's (an office record can lag).
+  if (session !== null)
+    return { ...personFor(rt, session), name: session.name, role: session.role };
   const jar = await cookies();
   return rt.actAs(parseActingRole(jar.get(ACTOR_COOKIE)?.value));
 }

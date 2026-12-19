@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TEST_SECRET, TEST_USERS } from "../test-support/auth-fixtures";
 import {
   ABSOLUTE_LIFETIME_MS,
@@ -8,7 +8,9 @@ import {
   isSecure,
   REFRESH_EVERY_MS,
   resolveSession,
+  resolveSessionWith,
   type SessionPayload,
+  secureCookieFor,
   sessionCookieSettings,
   signSession,
   startSession,
@@ -215,5 +217,70 @@ describe("the cookie settings", () => {
     expect(isSecure({ nodeEnv: "development", protocol: "https" })).toBe(true);
     expect(isSecure({ nodeEnv: "development", protocol: "http:" })).toBe(false);
     expect(isSecure({ nodeEnv: undefined, protocol: undefined })).toBe(false);
+  });
+});
+
+describe("resolveSessionWith", () => {
+  const lookupIn = (list: typeof users) => async (email: string) =>
+    list.find((user) => user.email === email);
+
+  it("turns a cookie into the person the lookup finds, with their current role", async () => {
+    const token = signSession(fresh, TEST_SECRET);
+    const promoted = users.map((user) =>
+      user === pat ? { ...user, role: "manager" as const } : user,
+    );
+    expect(await resolveSessionWith(token, TEST_SECRET, lookupIn(promoted), NOW)).toMatchObject({
+      email: "pat@example.test",
+      role: "manager",
+      payload: fresh,
+    });
+  });
+
+  it("is nobody for a bad cookie, a person who is not found, or a lookup that says so", async () => {
+    const token = signSession(fresh, TEST_SECRET);
+    expect(await resolveSessionWith(undefined, TEST_SECRET, lookupIn(users), NOW)).toBeNull();
+    expect(await resolveSessionWith("junk", TEST_SECRET, lookupIn(users), NOW)).toBeNull();
+    expect(
+      await resolveSessionWith(
+        token,
+        "another-secret-another-secret-0123456789",
+        lookupIn(users),
+        NOW,
+      ),
+    ).toBeNull();
+    expect(await resolveSessionWith(token, TEST_SECRET, lookupIn(users.slice(1)), NOW)).toBeNull();
+  });
+
+  it("does not ask the lookup about a cookie that is not valid", async () => {
+    let asked = 0;
+    const counting = async (email: string) => {
+      asked += 1;
+      return users.find((user) => user.email === email);
+    };
+    await resolveSessionWith("junk", TEST_SECRET, counting, NOW);
+    expect(asked).toBe(0);
+  });
+
+  it("refuses a session that signed in before the person's record says sessions count from", async () => {
+    const token = signSession(fresh, TEST_SECRET);
+    const record = (validFrom: number) => async () => ({ ...pat, validFrom });
+    expect(await resolveSessionWith(token, TEST_SECRET, record(NOW + 1), NOW)).toBeNull();
+    expect((await resolveSessionWith(token, TEST_SECRET, record(NOW), NOW))?.email).toBe(
+      "pat@example.test",
+    );
+    expect(await resolveSessionWith(token, TEST_SECRET, record(NOW - 1), NOW)).not.toBeNull();
+  });
+});
+
+describe("secureCookieFor", () => {
+  const sent = (proto: string | null) => ({ get: () => proto });
+  afterEach(() => vi.unstubAllEnvs());
+  it("is secure behind an https proxy, and in production, and not otherwise", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    expect(secureCookieFor(sent("https, http"))).toBe(true);
+    expect(secureCookieFor(sent("http"))).toBe(false);
+    expect(secureCookieFor(sent(null))).toBe(false);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(secureCookieFor(sent(null))).toBe(true);
   });
 });

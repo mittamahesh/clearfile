@@ -59,3 +59,28 @@ describe("actingAs", () => {
     expect(acting.outbox).toBe(rt.outbox);
   });
 });
+
+describe("personFor, a person added in the app whose record is not saved yet", () => {
+  it("is themselves by email in a live office, never the first person with their role", () => {
+    const rt = createLiveRuntime(
+      createLiveWorkspace({
+        officeName: "Example Office",
+        people: [{ email: "cleo@example.test", name: "Cleo Example", role: "closer" }],
+      }),
+    );
+    const person = personFor(rt, {
+      email: "New.Closer@example.test",
+      name: "New Closer",
+      role: "closer",
+    });
+    expect(person).toEqual({
+      id: livePersonId("new.closer@example.test"),
+      tenantId: "office",
+      name: "New Closer",
+      role: "closer",
+    });
+    expect(personFor(rt, { email: "unnamed@example.test", role: "closer" }).name).toBe(
+      "unnamed@example.test",
+    );
+  });
+});

@@ -1,9 +1,7 @@
 import {
-  connectPg,
   createPostgresSnapshotRepository,
   createWorkspaceSession,
   type OpenWorkspace,
-  type PgConnection,
   type SnapshotRepository,
   UnsupportedSchemaError,
   WorkspaceConflictError,
@@ -20,24 +18,23 @@ import {
   type WorkflowContext,
 } from "@clearfile/workflows";
 import {
-  DATABASE_UNREACHABLE_MESSAGE,
-  LIVE_NOT_READY_MESSAGE,
-  LiveUnavailableError,
-  readLiveSetup,
-} from "./live-mode";
+  unreachable as databaseUnreachable,
+  dbFor,
+  type LiveDb,
+  readyDb,
+  resetDb,
+} from "./live-db";
+import { LIVE_NOT_READY_MESSAGE, LiveUnavailableError, readLiveSetup } from "./live-mode";
 
 /**
- * One connection pool and one workspace session per server process (per function instance on
- * Vercel). Nothing in them is shared between requests except the last loaded snapshot, which the
- * session keeps by version. Held on globalThis so every route bundle sees the same one.
+ * One workspace session per server process (per function instance on Vercel), on the connection
+ * pool in live-db.ts. Nothing in it is shared between requests except the last loaded snapshot,
+ * which the session keeps by version. Held on globalThis so every route bundle sees the same one.
  */
 const KEY = Symbol.for("clearfile.live-workspace");
 type Host = {
   signature: string;
-  connection: PgConnection;
-  repository: SnapshotRepository;
   session: WorkspaceSession<WorkflowContext>;
-  ready: Promise<void> | null;
 };
 type Holder = { [KEY]?: Host };
 
@@ -49,13 +46,10 @@ const isWorkspaceError = (error: unknown): boolean =>
   error instanceof SnapshotFormatError ||
   error instanceof UnsupportedSchemaError;
 
-/**
- * Turns anything that went wrong reaching the database into one plain error. The driver's own text
- * can carry an address, so it is dropped, never chained and never logged.
- */
+/** A saved-data problem or a lost race is told as it is; anything else is "could not be reached". */
 function unreachable(error: unknown): never {
-  if (isWorkspaceError(error) || error instanceof LiveUnavailableError) throw error;
-  throw new LiveUnavailableError(DATABASE_UNREACHABLE_MESSAGE);
+  if (isWorkspaceError(error)) throw error;
+  return databaseUnreachable(error);
 }
 
 function hostFor(env: Env): Host {
@@ -69,47 +63,29 @@ function hostFor(env: Env): Host {
   const holder = globalThis as Holder;
   const current = holder[KEY];
   if (current?.signature === signature) return current;
-  void current?.connection.close().catch(() => {});
-  const connection = connectPg(setup.connectionString);
-  const repository = createPostgresSnapshotRepository(connection.query, {
-    supportedSchemas: SUPPORTED_SNAPSHOT_SCHEMAS,
-    currentSchema: SNAPSHOT_SCHEMA,
-  });
+  const repository = snapshotsOn(dbFor(env));
   const host: Host = {
     signature,
-    connection,
-    repository,
     session: createWorkspaceSession({
       repository,
       tenantId: LIVE_TENANT_ID,
       codec: liveCodec({ officeName: setup.officeName, people: setup.people }),
     }),
-    ready: null,
   };
   holder[KEY] = host;
   return host;
 }
 
-/** Creates the table once per process. A failed try is forgotten, so the next request tries again. */
-async function ready(host: Host): Promise<void> {
-  host.ready ??= host.repository.ensureSchema();
-  try {
-    await host.ready;
-  } catch (error) {
-    host.ready = null;
-    throw error;
-  }
-}
+const snapshotsOn = (db: LiveDb): SnapshotRepository =>
+  createPostgresSnapshotRepository(db.connection.query, {
+    supportedSchemas: SUPPORTED_SNAPSHOT_SCHEMAS,
+    currentSchema: SNAPSHOT_SCHEMA,
+  });
 
-/** The shared session, with the table in place. Throws {@link LiveUnavailableError} if it cannot. */
+/** The shared session, with the tables in place. Throws {@link LiveUnavailableError} if it cannot. */
 async function liveSession(env: Env): Promise<WorkspaceSession<WorkflowContext>> {
-  const host = hostFor(env);
-  try {
-    await ready(host);
-  } catch (error) {
-    unreachable(error);
-  }
-  return host.session;
+  await readyDb(env);
+  return hostFor(env).session;
 }
 
 export interface OpenLive {
@@ -148,7 +124,7 @@ export async function databaseStatus(
 ): Promise<"ok" | "unreachable" | "not-configured"> {
   if (readLiveSetup(env).mode !== "live") return "not-configured";
   try {
-    await hostFor(env).repository.ping();
+    await snapshotsOn(dbFor(env)).ping();
     return "ok";
   } catch {
     return "unreachable";
@@ -157,8 +133,6 @@ export async function databaseStatus(
 
 /** Drops the process's pool and session (tests, and a changed configuration). */
 export async function resetLive(): Promise<void> {
-  const holder = globalThis as Holder;
-  const current = holder[KEY];
-  delete holder[KEY];
-  await current?.connection.close().catch(() => {});
+  delete (globalThis as Holder)[KEY];
+  await resetDb();
 }

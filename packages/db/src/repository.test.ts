@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMemorySnapshotRepository } from "./memory-repository";
+import { MIGRATIONS } from "./migrations";
 import { createPostgresSnapshotRepository, type QueryFn } from "./postgres-repository";
 import {
   NO_SNAPSHOT_YET,
@@ -246,7 +247,8 @@ describe("the Postgres repository on its own", () => {
       return { rows: [] };
     };
     await createPostgresSnapshotRepository(flaky, options).ensureSchema();
-    expect(calls).toBe(2);
+    // The first statement fails once and is tried again; every other statement runs once.
+    expect(calls).toBe(MIGRATIONS.length + 1);
     const down: QueryFn = async () => {
       throw new Error("connection refused");
     };

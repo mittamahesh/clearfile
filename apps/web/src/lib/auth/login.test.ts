@@ -126,3 +126,38 @@ describe("loginThrottle", () => {
     expect(loginThrottle()).not.toBe(first);
   });
 });
+
+describe("attemptLogin with a lookup of its own", () => {
+  const pat = config.users[0];
+  if (pat === undefined) throw new Error("fixture");
+
+  it("signs in a person the lookup finds, and runs the dummy check for one it does not", async () => {
+    const lookup = async (email: string) =>
+      email === "saved@example.test" ? { ...pat, email } : undefined;
+    expect((await attempt({ email: "saved@example.test", lookup })).ok).toBe(true);
+    expect(await attempt({ email: "pat@example.test", lookup })).toMatchObject({
+      ok: false,
+      reason: "wrong",
+    });
+  });
+
+  it("is throttled before the lookup is asked, so a blocked email costs the database nothing", async () => {
+    const throttle = createThrottle({ max: 1 });
+    throttle.recordFailure(emailKey("pat@example.test"), NOW);
+    let asked = 0;
+    const lookup = async () => {
+      asked += 1;
+      return pat;
+    };
+    expect(await attempt({ throttle, lookup })).toMatchObject({ ok: false, reason: "throttled" });
+    expect(asked).toBe(0);
+  });
+
+  it("starts the session no earlier than the moment the person's older sessions stopped counting", async () => {
+    const lookup = async () => ({ ...pat, validFrom: NOW + 5_000 });
+    const result = await attempt({ lookup });
+    expect(result.ok && result.session.payload.issuedAt).toBe(NOW + 5_000);
+    const past = await attempt({ lookup: async () => ({ ...pat, validFrom: NOW - 5_000 }) });
+    expect(past.ok && past.session.payload.issuedAt).toBe(NOW);
+  });
+});

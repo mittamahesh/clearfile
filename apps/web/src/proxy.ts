@@ -1,10 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { currentAuthConfig, SIGN_IN_NOT_SET_UP } from "./lib/auth/config";
 import { type AccessDecision, decideAccess, isPageRequest, securityHeaders } from "./lib/auth/gate";
+import { sessionLookup } from "./lib/auth/live-directory";
 import {
   extendedSession,
   isSecure,
-  resolveSession,
+  resolveSessionWith,
   SESSION_COOKIE,
   type Session,
   sessionCookieSettings,
@@ -43,10 +44,12 @@ function answer(decision: AccessDecision, request: NextRequest): NextResponse {
 /**
  * The front door. With sign-in off it does nothing at all (the local demo is unchanged). With
  * sign-in on it turns away anyone without a valid session, extends the session of anyone who is
- * active, and adds the security headers. It is a first lock only: every server action and every
- * screen that reads the actor checks the session again (lib/auth/current.ts).
+ * active, and adds the security headers. In a live workspace it asks the current list of people on
+ * every request (people added in the app are in the database), so a person who was removed is
+ * turned away at once. It is a first lock only: every server action and every screen that reads
+ * the actor checks the session again (lib/auth/current.ts).
  */
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   // A live workspace that cannot start answers 503 everywhere (the health check says why, in a
   // word). It never falls back to the demo, so real work cannot land where it would be lost.
   const live = readLiveSetup(process.env);
@@ -60,7 +63,12 @@ export function proxy(request: NextRequest): NextResponse {
   const now = Date.now();
   const session: Session | null =
     auth.mode === "password"
-      ? resolveSession(request.cookies.get(SESSION_COOKIE)?.value, auth.secret, auth.users, now)
+      ? await resolveSessionWith(
+          request.cookies.get(SESSION_COOKIE)?.value,
+          auth.secret,
+          sessionLookup(auth),
+          now,
+        )
       : null;
   const decision = decideAccess(auth, {
     pathname,
@@ -84,7 +92,12 @@ export function proxy(request: NextRequest): NextResponse {
     response.headers.set(name, value);
   }
 
-  const extended = session === null ? null : extendedSession(session.payload, now);
+  // A server action may set a session cookie of its own (a password change starts a new one), and
+  // an older cookie sent along with it must not win. Actions never extend; the next page does.
+  const extended =
+    session === null || request.headers.has("next-action")
+      ? null
+      : extendedSession(session.payload, now);
   if (extended !== null && auth.mode === "password" && decision.kind === "allow") {
     const protocol =
       request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? request.nextUrl.protocol;

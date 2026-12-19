@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { TEST_USERS } from "../test-support/auth-fixtures";
-import { findUser, normaliseEmail, parseUsers } from "./users";
+import {
+  findUser,
+  looksLikeEmail,
+  looksLikeName,
+  normaliseEmail,
+  parseUser,
+  parseUsers,
+} from "./users";
 
 const [pat] = TEST_USERS;
 const entry = (changes: Record<string, unknown>) => ({ ...pat, ...changes });
@@ -76,5 +83,39 @@ describe("findUser", () => {
 
   it("finds nobody for an email that is not listed", () => {
     expect(findUser(users, "nobody@example.test")).toBeUndefined();
+  });
+});
+
+describe("parseUser", () => {
+  it("checks and tidies one entry, the same way the list does", () => {
+    expect(parseUser(entry({ email: " PAT@example.test ", name: " Pat " }))).toMatchObject({
+      email: "pat@example.test",
+      name: "Pat",
+    });
+    expect(parseUser(entry({ role: "client" }))).toBeNull();
+    expect(parseUser("not an entry")).toBeNull();
+  });
+});
+
+describe("looksLikeEmail and looksLikeName", () => {
+  it("accepts a plain address and a plain name", () => {
+    expect(looksLikeEmail("ada@example.test")).toBe(true);
+    expect(looksLikeName("Ada Example")).toBe(true);
+  });
+  it("refuses an address with no @ or domain, or one that is too long", () => {
+    for (const bad of [
+      "ada",
+      "ada@",
+      "ada@example",
+      "a b@example.test",
+      `${"a".repeat(250)}@x.test`,
+    ]) {
+      expect(looksLikeEmail(bad), bad).toBe(false);
+    }
+  });
+  it("refuses an empty name, a name over 100 characters and one with a control character", () => {
+    for (const bad of ["", "x".repeat(101), "Bad\nName", "Bad\u007fName"]) {
+      expect(looksLikeName(bad), JSON.stringify(bad)).toBe(false);
+    }
   });
 });

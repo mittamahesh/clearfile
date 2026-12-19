@@ -2,14 +2,15 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ACTOR_COOKIE, type ActingRole, parseActingRole } from "../acting-user";
 import { currentAuthConfig, SIGN_IN_NOT_SET_UP } from "./config";
-import { resolveSession, SESSION_COOKIE, type Session } from "./session";
+import { sessionLookup } from "./live-directory";
+import { resolveSessionWith, SESSION_COOKIE, type Session } from "./session";
 
 /** Who is signed in on this request, or null when nobody is (or when sign-in is off). */
 export async function currentSession(): Promise<Session | null> {
   const config = currentAuthConfig();
   if (config.mode !== "password") return null;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  return resolveSession(token, config.secret, config.users, Date.now());
+  return resolveSessionWith(token, config.secret, sessionLookup(config), Date.now());
 }
 
 /**

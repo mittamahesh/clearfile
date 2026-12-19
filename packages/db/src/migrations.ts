@@ -9,4 +9,15 @@ export const MIGRATIONS: readonly string[] = [
   data       jsonb not null,
   updated_at timestamptz not null default now()
 )`,
+  // People added inside the app (docs/decisions/0015-people-in-the-app.md). The password is only
+  // ever the scrypt hash. Times are whole milliseconds, as the sign-in code counts them.
+  `create table if not exists app_users (
+  email      text primary key check (email = lower(email) and length(email) <= 254),
+  name       text not null check (length(name) between 1 and 100),
+  role       text not null check (role in ('processor', 'closer', 'manager')),
+  hash       text not null,
+  created_by text not null,
+  created_at bigint not null,
+  valid_from bigint not null
+)`,
 ];

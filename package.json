@@ -21,6 +21,8 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.11",
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",

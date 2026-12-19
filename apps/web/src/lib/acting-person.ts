@@ -7,11 +7,22 @@ import { livePersonId, type WorkflowContext } from "@clearfile/workflows";
  * one per role, and the role picks one.
  */
 export function personFor(
-  rt: { ctx: WorkflowContext; actAs(role: Role): User },
-  session: { email: string; role: Role },
+  rt: { ctx: WorkflowContext; workspace?: string; actAs(role: Role): User },
+  session: { email: string; name?: string; role: Role },
 ): User {
   const person = rt.ctx.store.users.get(rt.ctx.tenantId, livePersonId(session.email));
-  return person ?? rt.actAs(session.role);
+  if (person !== undefined) return person;
+  // A person added in the app whose record is not saved yet is still themselves, by email. Only
+  // the demo, where nobody signs in by name, borrows the seed's person for the role.
+  if (rt.workspace === "live") {
+    return {
+      id: livePersonId(session.email),
+      tenantId: rt.ctx.tenantId,
+      name: session.name ?? session.email,
+      role: session.role,
+    };
+  }
+  return rt.actAs(session.role);
 }
 
 /**

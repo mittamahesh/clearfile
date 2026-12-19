@@ -1,6 +1,6 @@
 # 0011: Sign-in with signed sessions, a throttle and a daily AI limit
 
-Status: accepted
+Status: accepted. Amended by 0015 for a live workspace (people can also be added in the app).
 
 The demo has always let anyone act as any role (an "Act as" cookie). That is fine on one laptop and not on the internet. This adds real sign-in so the container in ADR 0010 can be deployed, and leaves the local demo alone.
 

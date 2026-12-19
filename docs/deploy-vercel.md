@@ -67,12 +67,33 @@ variable unset nothing changes: it is the demo above.
    | `CLEARFILE_LINK_SECRET` | `openssl rand -base64 48`. Needed so client status links work from every server copy.                                                                          |
    | one AI key              | `MODELGATE_API_KEY`, or `AI_PROVIDER=gemini` with `GEMINI_API_KEY`. In live mode the AI is on whenever its key is set; with no key nothing is read by a model. |
 
-3. Redeploy. The first request creates the table (`workspace_snapshots`) by itself. People who can sign
-   in come from `CLEARFILE_USERS`; add one and they are a real person in the office on their next
-   request. Nobody is ever removed from the record, because the audit trail still names them.
+3. Redeploy. The first request creates the tables (`workspace_snapshots` and `app_users`) by itself.
+   People who can sign in come from `CLEARFILE_USERS` and from the people a manager adds in the app
+   (below). Nobody is ever removed from the office's record, because the audit trail still names them.
 
 Live mode **needs sign-in** (`AUTH_MODE=password`, set up). It refuses to start without it, so a real
 office is never open to anyone who finds the address.
+
+### People: who can sign in
+
+- **`CLEARFILE_USERS` is the first list.** Put at least one **manager** in it (made with
+  `apps/web/scripts/users-hash.mjs`, as above). Those people are "set up by admin": the app cannot
+  change, remove or re-password them, and if the same email is also added in the app the list wins.
+- **Everyone else is added by a manager in the app.** Sign in as a manager and open **Settings >
+  People**: add a person (name, email, role). The app makes a temporary password and shows it **once**
+  with a Copy button. Give it to them and ask them to change it under **Settings > Your password**
+  (at least 12 characters, current password required). The password is never stored or logged in
+  plain, only its scrypt hash, in the `app_users` table next to the saved office.
+- **Remove or change** a person in the same place. A removed person is signed out on their very next
+  request (their cookie is checked against the current list every time), and a changed role applies at
+  once. You cannot remove yourself, change your own role, or remove or demote the last manager. Every
+  change is written to the audit trail ("added by ..."), and the last five show on that page.
+- **A forgotten password** for someone added in the app: remove them and add them again for a new
+  temporary password (their old sessions end). For someone in `CLEARFILE_USERS`, make a new hash and
+  redeploy.
+- **Backups:** `app_users` is in the same database, so Neon's point-in-time restore covers it. A
+  restore also brings back anyone removed after that moment.
+- Details and limits: `docs/decisions/0015-people-in-the-app.md`.
 
 ### If something is missing
 
@@ -86,7 +107,7 @@ office is never open to anyone who finds the address.
 
 ### What works in live mode, and what does not
 
-- Works: sign-in and sign-out (both audited, with a retry), the inbox, files, queue, reviews, follow-up
+- Works: sign-in and sign-out (both audited, with a retry), people added and removed by a manager, the inbox, files, queue, reviews, follow-up
   drafts and their approval (two people), uploaded PDFs (read and dropped, text kept), reports, and
   the money gate and settlement sign-off. Each money action is saved as the signed-in person, so the
   rule that two different people must approve holds even when two people share a role.

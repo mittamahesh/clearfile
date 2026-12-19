@@ -76,7 +76,10 @@ export function verifySession(
 }
 
 /** A new session for someone who just proved their password. */
-export function startSession(user: AuthUser, now: number): SessionPayload {
+export function startSession(
+  user: Pick<AuthUser, "email" | "role" | "name">,
+  now: number,
+): SessionPayload {
   return {
     email: user.email,
     role: user.role,
@@ -112,6 +115,25 @@ export function resolveSession(
   return { email: user.email, name: user.name, role: user.role, payload };
 }
 
+/**
+ * The same, for a user list that has to be asked (people added in the app live in the database). A
+ * person who is not found is out. A person whose record says sessions older than `validFrom` are
+ * void (they were removed and added again, or changed their password) is out too.
+ */
+export async function resolveSessionWith(
+  token: string | undefined,
+  secret: string,
+  lookup: (email: string) => Promise<AuthUser | undefined>,
+  now: number,
+): Promise<Session | null> {
+  const payload = verifySession(token, secret, now);
+  if (payload === null) return null;
+  const user = await lookup(payload.email);
+  if (user === undefined) return null;
+  if (user.validFrom !== undefined && payload.issuedAt < user.validFrom) return null;
+  return { email: user.email, name: user.name, role: user.role, payload };
+}
+
 export type CookieSettings = {
   httpOnly: true;
   sameSite: "lax";
@@ -123,6 +145,13 @@ export type CookieSettings = {
 /** Secure when the request came over https, and always in production. */
 export const isSecure = (input: { nodeEnv: string | undefined; protocol: string | undefined }) =>
   input.nodeEnv === "production" || input.protocol?.replace(/:$/, "") === "https";
+
+/** Secure when the request came over https (as the proxy says) and in production. */
+export const secureCookieFor = (sent: { get(name: string): string | null }): boolean =>
+  isSecure({
+    nodeEnv: process.env.NODE_ENV,
+    protocol: sent.get("x-forwarded-proto")?.split(",")[0]?.trim(),
+  });
 
 export function sessionCookieSettings(
   payload: SessionPayload,

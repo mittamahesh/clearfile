@@ -2,6 +2,7 @@ import type { AuthConfig } from "./config";
 import { verifyAgainstNobody, verifyPassword } from "./password";
 import { type Session, signSession, startSession } from "./session";
 import { addressKey, createThrottle, emailFingerprint, emailKey, type Throttle } from "./throttle";
+import type { AuthUser } from "./users";
 import { findUser } from "./users";
 
 export const WRONG_LOGIN = "That email and password did not match.";
@@ -21,6 +22,11 @@ export type LoginAttempt = {
   address: string | null;
   email: string;
   password: string;
+  /**
+   * Finds the person for the email. Without it only the list in `config` is used. In a live
+   * workspace it also looks at the people added in the app (lib/auth/live-directory.ts).
+   */
+  lookup?: (email: string) => Promise<AuthUser | undefined>;
 };
 
 /**
@@ -32,13 +38,14 @@ export type LoginAttempt = {
  */
 export async function attemptLogin(attempt: LoginAttempt): Promise<LoginResult> {
   const { config, throttle, now, address, email, password } = attempt;
+  const lookup = attempt.lookup ?? (async (wanted: string) => findUser(config.users, wanted));
   const byEmail = emailKey(email);
   const keys = address === null ? [byEmail] : [byEmail, addressKey(address)];
   const fingerprint = emailFingerprint(email);
   if (keys.some((key) => throttle.isBlocked(key, now))) {
     return { ok: false, reason: "throttled", fingerprint };
   }
-  const user = findUser(config.users, email);
+  const user = await lookup(email);
   const failed = (): LoginResult => {
     for (const key of keys) throttle.recordFailure(key, now);
     return { ok: false, reason: "wrong", fingerprint };
@@ -49,7 +56,8 @@ export async function attemptLogin(attempt: LoginAttempt): Promise<LoginResult> 
   }
   if (!(await verifyPassword(password, user.hash))) return failed();
   throttle.clear(byEmail);
-  const payload = startSession(user, now);
+  // A person's record can say "older sessions are void" from a moment a faster server clock set.
+  const payload = startSession(user, Math.max(now, user.validFrom ?? now));
   const session = { email: user.email, name: user.name, role: user.role, payload };
   return { ok: true, session, token: signSession(payload, config.secret) };
 }

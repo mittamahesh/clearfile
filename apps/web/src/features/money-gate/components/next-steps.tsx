@@ -113,6 +113,11 @@ function ApproveStep({ model }: { model: GateModel }) {
           .
         </p>
       ) : null}
+      {approvals.voided.map((line) => (
+        <Callout key={line} tone="warning" className="mt-2">
+          {line} Another person has to approve.
+        </Callout>
+      ))}
       {approvals.requestedBy && actor.eligibleApprovers < approvals.required ? (
         <Callout tone="warning" className="mt-2">
           Only {actor.eligibleApprovers} {actor.eligibleApprovers === 1 ? "person" : "people"} can

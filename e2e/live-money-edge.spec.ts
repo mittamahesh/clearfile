@@ -472,6 +472,70 @@ test.describe("two people with the same role", () => {
   });
 });
 
+test.describe("a person who approved and is then removed", () => {
+  test("no longer counts toward the two approvals, and the page says so", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Alder", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/settings"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), VERIFIED);
+    await askedForRelease(cleo, pat, address);
+
+    // Ada is added, and approves: one of two.
+    const email = freshEmail("ada-removed", testInfo.project.name);
+    const password = await addPerson(max.page, { name: "Ada Example", email, role: "Closer" });
+    const ada = await browser.newContext({ baseURL: BASE_URL });
+    const adaPage = await ada.newPage();
+    await adaPage.goto(`/login?next=${encodeURIComponent(`/money?file=${slugOf(address)}`)}`);
+    await adaPage.getByLabel("Email").fill(email);
+    await adaPage.getByLabel("Password", { exact: true }).fill(password);
+    await adaPage.getByRole("button", { name: "Sign in" }).click();
+    await expect(adaPage.getByRole("heading", { level: 2, name: address })).toBeVisible();
+    await adaPage.getByRole("button", { name: "Approve as Ada" }).click();
+    await expect(adaPage.getByText("1 of 2 approved.")).toBeVisible();
+
+    // Max removes her. Her approval is still on the request, but it no longer counts.
+    await personRow(max.page, email).getByRole("button", { name: "Remove Ada Example" }).click();
+    await personRow(max.page, email).getByRole("button", { name: "Yes, remove" }).click();
+    await expect(personRow(max.page, email)).toHaveCount(0);
+    await openRelease(pat.page, address);
+    await expect(pat.page.getByText("Approved by no one yet.")).toBeVisible();
+    await expect(pat.page.getByText("0 of 2 approved.")).toBeVisible();
+    await expect(
+      pat.page.getByText(
+        "Ada Example's approval no longer counts: Ada is no longer in the office.",
+      ),
+    ).toBeVisible();
+
+    // Cleo approves. That is one approval that counts, not two: the release stays held.
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await expect(cleo.page.getByText("1 of 2 approved.")).toBeVisible();
+    await expect(cleo.page.getByText("6 of 7 passed")).toBeVisible();
+    await expect(cleo.page.getByText("Approved by Cleo Example.")).toBeVisible();
+    await expect(cleo.page.getByText(/no longer counts/)).toBeVisible();
+    await expect(cleo.page.getByRole("button", { name: "Authorise release" })).toBeDisabled();
+    await forcePress(cleo.page, "Authorise release");
+    await expect(
+      refusal(cleo.page, "Every check has to pass before a release can be authorised"),
+    ).toBeVisible();
+
+    // A second person who counts opens it.
+    await openRelease(max.page, address);
+    await max.page.getByRole("button", { name: "Approve as Max" }).click();
+    await expect(max.page.getByText("7 of 7 passed")).toBeVisible();
+    await expect(max.page.getByText("2 of 2 approved.")).toBeVisible();
+    await ada.close();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+});
+
 test.describe("the money screens, looked at as a whole", () => {
   test("have no accessibility violations and show no demo date, no made-up closing date and whole cents", async ({
     browser,

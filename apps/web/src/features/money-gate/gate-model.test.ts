@@ -116,7 +116,12 @@ describe("the held First Bank wire on 123 Maple St", () => {
 
     askForRelease(rt, "processor", MAPLE);
     m = model(MAPLE, "processor");
-    expect(m.approvals).toEqual({ requestedBy: "Pat Processor", required: 2, approvers: [] });
+    expect(m.approvals).toEqual({
+      requestedBy: "Pat Processor",
+      required: 2,
+      approvers: [],
+      voided: [],
+    });
     expect(m.actor.request.reason).toBe("A release has already been requested.");
     expect(m.actor.approve.reason).toBe(
       "Pat asked for this release, so Pat cannot approve it. Switch to someone else.",
@@ -349,7 +354,7 @@ describe("files with no instructions, and ones the gate cannot read", () => {
     expect(m.instructions.requestedSource).toBe("Email, Dec 18, 2026");
   });
 
-  it("names someone it does not know as Someone", () => {
+  it("does not count an approval from someone who is no longer in the office, and says so", () => {
     recordCall(rt, "closer", MAPLE, "555-010-0142", "");
     verifyInstructions(rt, "closer", MAPLE);
     askForRelease(rt, "processor", MAPLE);
@@ -361,7 +366,48 @@ describe("files with no instructions, and ones the gate cannot read", () => {
         approvals: [{ userId: "ghost", at: "2026-12-17T09:00:00.000Z" }],
       });
     }
-    expect(model(MAPLE).approvals.approvers).toEqual(["Someone"]);
+    const m = model(MAPLE);
+    expect(m.approvals.approvers).toEqual([]);
+    expect(m.approvals.voided).toEqual([
+      "An approval no longer counts: the person who gave it is no longer in the office.",
+    ]);
+    expect(m.steps.find((s) => s.id === "approve")?.detail).toBe("0 of 2 approved.");
+    // The next approver is the first that counts, and the release is still short of two.
+    approveAsActor(rt, "closer", MAPLE);
+    const after = model(MAPLE, "manager");
+    expect(after.approvals.approvers).toEqual(["Cleo Closer"]);
+    expect(after.canRelease).toBe(false);
+    expect(after.actor.approve.enabled).toBe(true);
+    expect(after.steps.find((s) => s.id === "approve")?.detail).toBe("1 of 2 approved.");
+    approveAsActor(rt, "manager", MAPLE);
+    expect(model(MAPLE, "manager").canRelease).toBe(true);
+  });
+
+  it("names a person who is no longer in the office as Someone, for the call and the request", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    const state = rt.ctx.ledger.instructions[MAPLE];
+    if (state?.callBack) state.callBack = { ...state.callBack, verifiedBy: "ghost" };
+    expect(model(MAPLE).callBack?.by).toBe("Someone");
+  });
+
+  it("does not count an approval from someone whose role can no longer approve, and names them", () => {
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "processor", MAPLE);
+    approveAsActor(rt, "closer", MAPLE);
+    approveAsActor(rt, "manager", MAPLE);
+    expect(model(MAPLE).canRelease).toBe(true);
+    const max = rt.actAs("manager");
+    rt.ctx.store.users.put(rt.ctx.tenantId, { ...max, role: "processor" });
+    const m = model(MAPLE);
+    expect(m.canRelease).toBe(false);
+    expect(m.approvals.approvers).toEqual(["Cleo Closer"]);
+    expect(m.approvals.voided).toEqual([
+      "Max Manager's approval no longer counts: Max is now a processor, and a processor cannot approve this.",
+    ]);
+    // The stored request still says approved, but the screen does not offer to authorise it.
+    expect(m.actor.approve.reason).not.toBe("Both approvals are in.");
+    expect(m.actor.authorise.enabled).toBe(false);
   });
 
   it("refuses to build a model for a file that does not exist", () => {

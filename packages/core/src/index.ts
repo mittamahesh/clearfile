@@ -1,4 +1,10 @@
-export { recordApproval, requestApproval } from "./approvals";
+export {
+  type ApprovalStanding,
+  recordApproval,
+  requestApproval,
+  standingApprovals,
+  type VoidedApproval,
+} from "./approvals";
 export {
   type AuditInput,
   type AuditLog,

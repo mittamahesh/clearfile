@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { recordApproval, requestApproval } from "./approvals";
+import { recordApproval, requestApproval, standingApprovals } from "./approvals";
+import type { User } from "./schemas";
 import { makeContext, makeUser, TENANT_A, TENANT_B } from "./testing";
 
 const pat = makeUser();
@@ -8,9 +9,16 @@ const max = makeUser({ id: "user-max", role: "manager" });
 const cora = makeUser({ id: "user-cora", role: "closer" });
 const subject = { type: "money-release", id: "wire-1" } as const;
 
+/** An office where these people are all in, as the live workspace has them. */
+function officeWith(...people: User[]) {
+  const ctx = makeContext();
+  for (const person of people) ctx.store.users.put(TENANT_A, person);
+  return ctx;
+}
+
 describe("dual approval", () => {
   it("needs two distinct approvers, never the requester, and logs each step", () => {
-    const ctx = makeContext();
+    const ctx = officeWith(pat, cleo, max, cora);
     const req = requestApproval(ctx, pat, subject, 2);
     if (!req.ok) throw new Error(req.reason);
     const id = req.value.id;
@@ -89,5 +97,103 @@ describe("dual approval", () => {
       const r = requestApproval(ctx, pat, { type, id: "x" }, 1);
       expect(r.ok).toBe(true);
     }
+  });
+});
+
+describe("an approval only counts while the person may still give it", () => {
+  function asked(ctx: ReturnType<typeof makeContext>): string {
+    const req = requestApproval(ctx, pat, subject, 2);
+    if (!req.ok) throw new Error(req.reason);
+    return req.value.id;
+  }
+  const stored = (ctx: ReturnType<typeof makeContext>, id: string) => {
+    const found = ctx.store.approvals.get(TENANT_A, id);
+    if (found === undefined) throw new Error("no approval");
+    return found;
+  };
+
+  it("does not count a person who has been removed, so two approvals never come from one body", () => {
+    // Cleo approves, then she is removed from the office (she is no longer in the store).
+    const ctx = officeWith(pat, max, cora);
+    const id = asked(ctx);
+    expect(recordApproval(ctx, cleo, id)).toMatchObject({ ok: true, value: { status: "pending" } });
+    expect(standingApprovals(ctx, stored(ctx, id))).toEqual({
+      counting: [],
+      voided: [{ userId: "user-cleo", reason: "no longer in the office" }],
+    });
+    // Max approves: one counting approval, not two. The request is still open.
+    const second = recordApproval(ctx, max, id);
+    expect(second).toMatchObject({ ok: true, value: { status: "pending" } });
+    expect(standingApprovals(ctx, stored(ctx, id)).counting.map((a) => a.userId)).toEqual([
+      "user-max",
+    ]);
+    // A third, current person can still approve, and then it is approved.
+    expect(recordApproval(ctx, cora, id)).toMatchObject({
+      ok: true,
+      value: { status: "approved" },
+    });
+    const events = ctx.audit.list(TENANT_A).map((e) => `${e.before} -> ${e.after}`);
+    expect(events.slice(1)).toEqual([
+      "pending 0/2 -> pending 1/2",
+      "pending 0/2 -> pending 1/2",
+      "pending 1/2 -> approved 2/2",
+    ]);
+  });
+
+  it("does not count a person whose role can no longer approve", () => {
+    const ctx = officeWith(pat, cleo, max);
+    const id = asked(ctx);
+    recordApproval(ctx, cleo, id);
+    ctx.store.users.put(TENANT_A, { ...cleo, role: "processor" });
+    expect(standingApprovals(ctx, stored(ctx, id))).toEqual({
+      counting: [],
+      voided: [
+        { userId: "user-cleo", reason: "now a processor, and a processor cannot approve this" },
+      ],
+    });
+    expect(recordApproval(ctx, max, id)).toMatchObject({ ok: true, value: { status: "pending" } });
+  });
+
+  it("uses the people who may act now when the office knows them, not the store's old records", () => {
+    // The store still holds Cleo and Max (the trail names them), but only Max may act now.
+    const ctx = officeWith(pat, cleo, max);
+    const id = asked(ctx);
+    recordApproval(ctx, cleo, id);
+    ctx.presentPeople = new Map([[max.id, max]]);
+    expect(standingApprovals(ctx, stored(ctx, id))).toEqual({
+      counting: [],
+      voided: [{ userId: "user-cleo", reason: "no longer in the office" }],
+    });
+    // Their role in the directory is the one that counts, even if the store says otherwise.
+    ctx.presentPeople = new Map([[cleo.id, { ...cleo, role: "processor" }]]);
+    expect(standingApprovals(ctx, stored(ctx, id)).voided[0]?.reason).toBe(
+      "now a processor, and a processor cannot approve this",
+    );
+    ctx.presentPeople = new Map([[cleo.id, cleo]]);
+    expect(standingApprovals(ctx, stored(ctx, id)).counting).toHaveLength(1);
+  });
+
+  it("counts everyone who is still in and allowed", () => {
+    const ctx = officeWith(pat, cleo, max);
+    const id = asked(ctx);
+    recordApproval(ctx, cleo, id);
+    recordApproval(ctx, max, id);
+    expect(standingApprovals(ctx, stored(ctx, id))).toMatchObject({ voided: [] });
+    expect(standingApprovals(ctx, stored(ctx, id)).counting).toHaveLength(2);
+  });
+
+  it("an approval is not 'already approved' once an approver stops counting", () => {
+    const ctx = officeWith(pat, cleo, max, cora);
+    const id = asked(ctx);
+    recordApproval(ctx, cleo, id);
+    recordApproval(ctx, max, id);
+    expect(stored(ctx, id).status).toBe("approved");
+    // Max is removed afterwards: the stored status is stale, and a new approver is let in.
+    const after = officeWith(pat, cleo, cora);
+    after.store.approvals.put(TENANT_A, stored(ctx, id));
+    expect(recordApproval(after, cora, id)).toMatchObject({
+      ok: true,
+      value: { status: "approved" },
+    });
   });
 });

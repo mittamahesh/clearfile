@@ -121,6 +121,29 @@ describe("call-back, verification and approval", () => {
     expect(rt.ctx.ledger.instructions[MAPLE]).toMatchObject({ changePending: false });
   });
 
+  it("does not let an approval from a person who was removed count toward the two", async () => {
+    const rt = await withWireChange();
+    const [pat, cleo, max] = [rt.actAs("processor"), rt.actAs("closer"), rt.actAs("manager")];
+    // Ada approved and was then removed: the office no longer has her, so her yes is not passed on.
+    const ada = {
+      id: "user-ada",
+      tenantId: rt.ctx.tenantId,
+      name: "Ada Closer",
+      role: "closer",
+    } as const;
+    recordCallBack(rt.ctx, cleo, MAPLE, "555-010-0142");
+    verifyNewInstructions(rt.ctx, cleo, MAPLE);
+    requestRelease(rt.ctx, pat, MAPLE);
+    expect(approveRelease(rt.ctx, ada, MAPLE).ok).toBe(true);
+    const dual = () => gate(rt).decision.checks.find((c) => c.name === "dual-approval");
+    expect(dual()).toMatchObject({ status: "held", detail: "0 of 2 approvers have approved" });
+    expect(approveRelease(rt.ctx, cleo, MAPLE).ok).toBe(true);
+    expect(dual()).toMatchObject({ status: "held", detail: "1 of 2 approvers have approved" });
+    expect(gate(rt).decision.canRelease).toBe(false);
+    expect(approveRelease(rt.ctx, max, MAPLE).ok).toBe(true);
+    expect(gate(rt).decision.canRelease).toBe(true);
+  });
+
   it("will not count a call to a number that is not on the file", async () => {
     const rt = await withWireChange();
     const cleo = rt.actAs("closer");

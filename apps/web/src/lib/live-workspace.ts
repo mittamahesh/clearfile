@@ -25,6 +25,7 @@ import {
   resetDb,
 } from "./live-db";
 import { LIVE_NOT_READY_MESSAGE, LiveUnavailableError, readLiveSetup } from "./live-mode";
+import { currentPeople } from "./live-people";
 
 /**
  * One workspace session per server process (per function instance on Vercel), on the connection
@@ -103,6 +104,8 @@ export async function openLive(env: Env = process.env): Promise<OpenLive> {
   } catch (error) {
     return unreachable(error);
   }
+  // Who may act is the sign-in directory as it is now, not the saved list (which keeps removed people).
+  opened.workspace.presentPeople = await currentPeople(env);
   return {
     rt: createLiveRuntime(opened.workspace, { env: { ...env } }),
     async commit() {

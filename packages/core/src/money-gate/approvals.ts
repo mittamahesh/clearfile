@@ -5,6 +5,17 @@ const digits = (s: string): string => s.replace(/\D/g, "");
 const MIN_PHONE_DIGITS = 10;
 
 /**
+ * True when the number dialled is one kept on the file, compared by its digits only (spaces, dashes
+ * and brackets do not matter). A number too short to be a phone number never matches, on either
+ * side. The gate and the audit trail both use this one function, so they cannot disagree.
+ */
+export function phoneIsOnFile(dialed: string, phonesOnFile: readonly string[]): boolean {
+  const wanted = digits(dialed);
+  const known = phonesOnFile.map(digits).filter((p) => p.length >= MIN_PHONE_DIGITS);
+  return wanted.length >= MIN_PHONE_DIGITS && known.includes(wanted);
+}
+
+/**
  * A person recorded a call to a number that was already on the file, after the last change.
  * A number taken from the email asking for the change is not on the file, so it fails here.
  */
@@ -20,9 +31,7 @@ export function checkCallBack(
   if (callBack.verifiedBy.trim() === "") {
     return { name, status: "fail", detail: "A call-back must be recorded by a named person" };
   }
-  const dialed = digits(callBack.phoneDialed);
-  const known = phonesOnFile.map(digits).filter((p) => p.length >= MIN_PHONE_DIGITS);
-  if (dialed.length < MIN_PHONE_DIGITS || !known.includes(dialed)) {
+  if (!phoneIsOnFile(callBack.phoneDialed, phonesOnFile)) {
     return {
       name,
       status: "fail",

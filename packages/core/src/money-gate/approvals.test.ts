@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCallBack, checkDualApproval } from "./approvals";
+import { checkCallBack, checkDualApproval, phoneIsOnFile } from "./approvals";
 import { cleanRelease } from "./scenario";
 import type { CallBackRecord } from "./types";
 
@@ -47,6 +47,28 @@ describe("call-back-verified", () => {
       "fail",
     );
     expect(checkCallBack(call, phones, "earlier").status).toBe("fail");
+  });
+});
+
+describe("phoneIsOnFile", () => {
+  it("compares digits only, so the way a number is typed does not matter", () => {
+    expect(phoneIsOnFile("(555) 010-0188", ["555-010-0188"])).toBe(true);
+    expect(phoneIsOnFile("5550100188", ["(555) 010 0188"])).toBe(true);
+    expect(phoneIsOnFile("555.010.0188", ["555-010-0188", "555-010-9999"])).toBe(true);
+  });
+
+  it("is false for a different number, a number too short to be one, and no numbers", () => {
+    expect(phoneIsOnFile("555-010-9999", ["555-010-0188"])).toBe(false);
+    expect(phoneIsOnFile("0188", ["0188"])).toBe(false);
+    expect(phoneIsOnFile("555-010-0188", [])).toBe(false);
+    expect(phoneIsOnFile("", [""])).toBe(false);
+  });
+
+  it("agrees with the call-back check for every spelling", () => {
+    for (const typed of ["(555) 010-3000", "555 010 3000", "5550103000", "555-010-3001"]) {
+      const gate = checkCallBack({ ...call, phoneDialed: typed }, phones, null).status === "pass";
+      expect(phoneIsOnFile(typed, phones)).toBe(gate);
+    }
   });
 });
 

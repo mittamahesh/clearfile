@@ -10,6 +10,7 @@ import {
   lastFour,
   ok,
   type PaymentInstructions,
+  phoneIsOnFile,
   type ReleaseDecision,
   type ReleaseInput,
   type Result,
@@ -142,7 +143,8 @@ export function recordCallBack(
     action: "money.call-back-recorded",
     subject: { type: "file", id: fileId },
     before: null,
-    after: phonesOnFile(ctx, fileId).includes(phoneDialed)
+    // The same comparison as the gate: by digits, so "(555) 010-0188" is the number "555-010-0188".
+    after: phoneIsOnFile(phoneDialed, phonesOnFile(ctx, fileId))
       ? "called a number on file"
       : "called a number that is NOT on file",
   });

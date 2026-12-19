@@ -7,6 +7,7 @@ import { ActivityCard } from "../../../../components/files/activity-card";
 import { DocumentsCard } from "../../../../components/files/documents-card";
 import { FollowUpsCard } from "../../../../components/files/follow-ups-card";
 import { OpenItemsCard } from "../../../../components/files/open-items-card";
+import { PayoffCard } from "../../../../components/files/payoff-card";
 import { RequirementsCard } from "../../../../components/files/requirements-card";
 import { LinkButton } from "../../../../components/link-button";
 import { PageHeader } from "../../../../components/page-header";
@@ -15,6 +16,7 @@ import { ScrollToHash } from "../../../../components/scroll-to-hash";
 import { getActor } from "../../../../lib/actor";
 import { resolveFileId } from "../../../../lib/file-resolve";
 import { activityRows, fileSubtitle } from "../../../../lib/file-view";
+import { isLiveMode } from "../../../../lib/live-mode";
 import { getWorkspace } from "../../../../lib/runtime";
 import { STAGE_STEPS } from "../../../../lib/stages";
 import { fileActivity } from "../../../../lib/workspace/activity";
@@ -26,6 +28,7 @@ import {
 } from "../../../../lib/workspace/file-extras";
 import { buildFileDetail } from "../../../../lib/workspace/file-model";
 import { intakeModel } from "../../../../lib/workspace/intake-model";
+import { buildPayoffSection } from "../../../../lib/workspace/payoff-model";
 import { buildReviewModel } from "../../../../lib/workspace/review-model";
 import { makeStatusToken } from "../../../../lib/workspace/status-token";
 
@@ -56,6 +59,8 @@ export default async function FilePage({ params, searchParams }: Props) {
   const docId = reviewDocumentId(rt.ctx, id, requested);
   const review = docId === null ? null : buildReviewModel(rt.ctx, docId);
   const followUps = followUpsFor(rt.ctx, id);
+  // Payoff details are typed in a live workspace. The demo's files come with theirs.
+  const payoff = isLiveMode() ? buildPayoffSection(rt.ctx, id, actor) : null;
   const mayUpload = can(actor, "document:upload", { tenantId: rt.ctx.tenantId, fileId: id });
 
   return (
@@ -114,6 +119,8 @@ export default async function FilePage({ params, searchParams }: Props) {
           <FollowUpsCard rows={followUps} />
         </div>
       </div>
+
+      {payoff === null ? null : <PayoffCard model={payoff} />}
 
       {review ? <ReviewPanel key={review.documentId} model={review} /> : null}
 

@@ -31,6 +31,7 @@ describe("can", () => {
       "settlement:signoff",
       "requirement:waive",
       "money:approve",
+      "payoff:enter",
       "audit:read",
     ] as const) {
       expect(can(p, a, here)).toBe(false);
@@ -44,6 +45,7 @@ describe("can", () => {
         "settlement:signoff",
         "requirement:waive",
         "money:approve",
+        "payoff:enter",
         "audit:read",
       ] as const) {
         expect(can(u, a, here)).toBe(true);

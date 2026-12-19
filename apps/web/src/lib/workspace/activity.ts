@@ -136,6 +136,15 @@ export function describeEvent(ctx: WorkflowContext, event: AuditEvent): string {
       return after === ""
         ? "Added a note about the call."
         : `Noted from the call: ${sentence(after)}`;
+    // Payoff details a person typed in (packages/workflows/src/payoff-details.ts). Their `after`
+    // already says who entered them and never holds a whole account number.
+    case "payoff.lender-entered":
+      return `Payoff lender: ${after}.`;
+    case "payoff.amount-entered":
+      return `Payoff amount: ${after}.`;
+    case "payoff.instructions-entered":
+    case "payoff.instructions-accepted":
+      return `Payment instructions. ${after}.`;
     case "settlement.cure-credit-added":
       return `Added a credit: ${after}.`;
     case "settlement.signed-off":

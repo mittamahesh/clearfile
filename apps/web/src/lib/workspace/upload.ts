@@ -2,6 +2,7 @@ import type { User } from "@clearfile/core";
 import { can } from "@clearfile/core";
 import { PdfLimitError, PdfReadError, pdfToPages, toDocumentInput } from "@clearfile/docs";
 import { addUploadedPdf, type DemoRuntime, processDocument } from "@clearfile/workflows";
+import { DAILY_LIMIT_MESSAGE, reserveAiUpload } from "../auth/spend-limit";
 import type { ActionResult } from "./commands";
 import { ROLE_LABEL } from "./team";
 import {
@@ -57,6 +58,8 @@ export type UploadInput = {
   fileName: string;
   /** The PDF. Held for this call only: it is never stored, written to disk or logged. */
   bytes: Uint8Array;
+  /** Who is signed in (their email), for the daily AI limit. Absent when nobody signs in. */
+  person?: string | null;
 };
 
 const refused = (message: string): ActionResult => ({ ok: false, message });
@@ -129,6 +132,12 @@ async function readUpload(rt: DemoRuntime, actor: User, input: UploadInput): Pro
   if (scans.length > MAX_SCAN_PAGES) {
     const kept = addUploadedPdf(ctx, actor, { ...base, pages, hold: TOO_MANY_SCANS_MESSAGE });
     return kept.ok ? held(TOO_MANY_SCANS_MESSAGE) : refused(kept.reason);
+  }
+  // From here on the model is called, so this is where an attempt is counted against the daily
+  // limits. Every refusal above (type, size, not a PDF, live off, unreadable, too many scans)
+  // costs nothing and is not counted. It runs before any page is drawn.
+  if (!reserveAiUpload(input.person ?? null, Date.now(), process.env)) {
+    return refused(DAILY_LIMIT_MESSAGE);
   }
   if (scans.length > 0) {
     const read = await readScannedPages(input.bytes, extracted, scans, rt.transport);

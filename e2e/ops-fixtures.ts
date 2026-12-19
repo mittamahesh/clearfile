@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { AUTH_PASSWORD, type AuthPerson, emailOf, fillLogin } from "./auth-fixtures";
 import type { LiveStack } from "./live-stack";
 
-/** Shared steps for the live-workspace checks around a file (e2e/ops-*.spec.ts). All made up. */
+/** Shared steps for the live-workspace checks around a file (e2e/live-ops-*.spec.ts). All made up. */
 
 export const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

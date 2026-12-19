@@ -25,6 +25,7 @@ export type Scenario =
   | "reset"
   | "hang"
   | "slow"
+  | `reads-${string}`
   | (string & {});
 
 /** A line to put inside a document so the fake gateway answers it with this scenario. */

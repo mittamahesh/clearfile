@@ -25,6 +25,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
  *   reset                the connection is dropped with no answer
  *   hang                 no answer within the app's 60 second limit
  *   slow                 a good answer, after a delay (SLOW_MS), to let a test race another save
+ * Put "reads-" in front of any of these (reads-http500) to fail only the three reads: the kind
+ * check and the picture transcription are then answered as in "good".
  * A test can also register a named script (POST /__control/script) that answers exact fields.
  *
  * Control (used by tests, never by the app): POST /__control/default {name}, POST /__control/script
@@ -259,10 +261,12 @@ async function messages(request: IncomingMessage, response: ServerResponse): Pro
   const text = textOf(content);
   const type = typeOf(body.system ?? "", content);
   const marker = /\[\[fake-ai:([a-z0-9-]+)\]\]/.exec(text);
-  const scenario = marker?.[1] ?? defaultScenario;
+  const asked = marker?.[1] ?? defaultScenario;
+  // "reads-NAME": the kind check and the pictures are answered well, only the reads follow NAME.
+  const scenario = asked.startsWith("reads-") ? (type === "read" ? asked.slice(6) : "good") : asked;
   const temperature = typeof body.temperature === "number" ? body.temperature : null;
   counter += 1;
-  calls.push({ n: counter, type, scenario, temperature });
+  calls.push({ n: counter, type, scenario: asked, temperature });
 
   switch (scenario) {
     case "http500":

@@ -24,6 +24,18 @@ describe("addUploadedPdf", () => {
     expect(rt.ctx.store.queueItems.get(rt.ctx.tenantId, unreadableQueueId(id))).toBeUndefined();
   });
 
+  it("drops NUL characters from the text, which a saved workspace cannot hold", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const added = addUploadedPdf(rt.ctx, rt.actAs("processor"), {
+      ...base,
+      pages: [["Tax\u0000 bill", "\u0000Total tax due: $1,234.00\u0000"], ["\u0000"]],
+    });
+    if (!added.ok) throw new Error(added.reason);
+    const doc = rt.ctx.store.documents.get(rt.ctx.tenantId, added.value.documentId);
+    expect(doc?.pages).toEqual([["Tax bill", "Total tax due: $1,234.00"], [""]]);
+    expect(JSON.stringify(doc)).not.toContain("\\u0000");
+  });
+
   it("stores the three new kinds as themselves", () => {
     const rt = createDemoRuntime({ env: {} });
     for (const aiKind of [

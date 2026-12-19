@@ -8,7 +8,7 @@ describe("buildReleaseList", () => {
   it("lists every payoff, the held wire first", async () => {
     const rt = createDemoRuntime({ env: {} });
     await primeDemo(rt);
-    const rows = buildReleaseList(rt, "closer");
+    const rows = buildReleaseList(rt, rt.actAs("closer"));
     expect(rows.map((r) => [r.address, r.status.label])).toEqual([
       ["123 Maple St", "Held"],
       ["77 Elm St", "Waiting for instructions"],
@@ -31,7 +31,7 @@ describe("buildReleaseList", () => {
     askForRelease(rt, "processor", "file-123-maple");
     approveAsActor(rt, "closer", "file-123-maple");
     approveAsActor(rt, "manager", "file-123-maple");
-    const rows = buildReleaseList(rt, "manager");
+    const rows = buildReleaseList(rt, rt.actAs("manager"));
     expect(rows.at(-1)).toMatchObject({ address: "123 Maple St" });
     expect(countReleases(rows)).toMatchObject({ held: 0, ready: 1 });
   });
@@ -41,6 +41,8 @@ describe("buildReleaseList", () => {
     await primeDemo(rt);
     const facts = rt.ctx.ledger.facts["file-123-maple"];
     if (facts) facts.cdReceivedOn = "2101-01-01";
-    expect(buildReleaseList(rt, "closer").map((r) => r.address)).toContain("123 Maple St");
+    expect(buildReleaseList(rt, rt.actAs("closer")).map((r) => r.address)).toContain(
+      "123 Maple St",
+    );
   });
 });

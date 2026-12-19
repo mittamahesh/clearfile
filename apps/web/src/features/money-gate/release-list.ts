@@ -1,5 +1,5 @@
+import type { User } from "@clearfile/core";
 import { buildSettlement, type DemoRuntime } from "@clearfile/workflows";
-import type { ActingRole } from "../../lib/acting-user";
 import { fileSlug } from "../../lib/file-resolve";
 import { buildGateModel, type GateModel } from "./gate-model";
 import { modelOf } from "./guards";
@@ -25,15 +25,12 @@ const ORDER: Record<GateModel["status"]["tone"], number> = {
  * Every file that pays off a loan has a release to check. The ones that need a person come
  * first, then those waiting on documents, then the ones that are clear.
  */
-export function buildReleaseList(
-  rt: Pick<DemoRuntime, "ctx" | "actAs">,
-  role: ActingRole,
-): ReleaseRow[] {
+export function buildReleaseList(rt: Pick<DemoRuntime, "ctx">, actor: User): ReleaseRow[] {
   const { ctx } = rt;
   const rows: ReleaseRow[] = [];
   for (const file of ctx.store.files.list(ctx.tenantId)) {
     if (!file.parties.some((p) => p.role === "payoffLender")) continue;
-    const model = modelOf(buildGateModel(rt, file.id, role));
+    const model = modelOf(buildGateModel(rt, file.id, actor));
     const total = buildSettlement(ctx, file.id);
     rows.push({
       fileId: file.id,

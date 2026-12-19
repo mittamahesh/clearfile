@@ -98,7 +98,7 @@ docker build -t clearfile-web:local .
 docker run --rm -p 3000:3000 -e AUTH_MODE=off clearfile-web:local
 ```
 
-Run **exactly one** copy: the store is in memory (ADR 0003), so a restart or deploy resets the demo data and uploaded documents, and a second copy would hold different data. `AUTH_MODE=off` is only for trying it locally. `GET /api/health` is the health check. The step-by-step guide, every environment variable, the checklist before sharing a URL and what is not production ready are in [`docs/deploy.md`](docs/deploy.md). Host settings are in [`deploy/`](deploy/README.md); the decision is `docs/decisions/0010-one-container.md`.
+Run **exactly one** copy: the store is in memory (ADR 0003), so a restart or deploy resets the demo data and uploaded documents, and a second copy would hold different data. `AUTH_MODE=off` is only for trying it locally. `GET /api/health` is the health check. The step-by-step guide, every environment variable, the checklist before sharing a URL and what is not production ready are in [`docs/deploy.md`](docs/deploy.md). To host it for free on an Oracle Always Free VM with HTTPS, follow [`docs/deploy-oracle.md`](docs/deploy-oracle.md). Host settings are in [`deploy/`](deploy/README.md); the decision is `docs/decisions/0010-one-container.md`.
 
 ## Run the checks
 

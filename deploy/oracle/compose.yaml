@@ -1,0 +1,65 @@
+# Clearfile on one Oracle Always Free VM: the app, and Caddy in front of it for free HTTPS.
+# Guide: docs/deploy-oracle.md. Copied to /opt/clearfile on the VM by push-image.sh and run with:
+#   sudo docker compose -f /opt/clearfile/compose.yaml --env-file /opt/clearfile/.env up -d
+# Nothing here is secret. Secrets live in /opt/clearfile/app.env (root only, made by make-env.sh).
+name: clearfile
+
+services:
+  app:
+    # Built on the owner's Mac for linux/arm64 and sent over SSH, so it is never pulled from a registry.
+    image: clearfile-web:oracle
+    pull_policy: never
+    restart: unless-stopped
+    # Exactly ONE copy: the store is in memory (docs/decisions/0003-persistence.md). Never scale this.
+    deploy:
+      replicas: 1
+    init: true
+    # No "user" line: the image already runs as the unprivileged "node" user.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 6g
+    env_file:
+      # Overridable only so the local rehearsal can use a throwaway file. On the VM it is this path.
+      - ${APP_ENV_FILE:-/opt/clearfile/app.env}
+    # No "ports": only Caddy can reach the app, over the private compose network.
+    expose:
+      - "3000"
+    # No "healthcheck": the image has one (GET /api/health, from inside the container).
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      # From /opt/clearfile/.env, for example 203-0-113-10.sslip.io or your own domain.
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is not set; run make-env.sh and pass --env-file /opt/clearfile/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the account key. Keep this volume: a new one would ask Let's Encrypt again.
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:

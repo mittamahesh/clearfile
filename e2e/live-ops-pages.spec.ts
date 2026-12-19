@@ -184,6 +184,26 @@ test.describe("a file in the office", () => {
     await expect(dialog.getByText("Nothing matches")).toBeVisible();
   });
 
+  test("the command palette finds a team member by name, as the placeholder says it can", async ({
+    page,
+  }) => {
+    await signInOn(page, stack, "closer");
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+k");
+    const dialog = page.getByRole("dialog", { name: "Search files and screens" });
+    await expect(dialog.getByRole("combobox")).toHaveAttribute(
+      "placeholder",
+      "Search files, people, documents or screens",
+    );
+    await dialog.getByRole("combobox").fill("Cleo");
+    const option = dialog.getByRole("option", { name: /Cleo Example/ });
+    await expect(option).toBeVisible();
+    await expect(option).toContainText("Team member · Closer");
+    await expect(option).toContainText("Person");
+    await dialog.getByRole("combobox").press("Enter");
+    await expect(page).toHaveURL(/\/settings$/);
+  });
+
   test("shows every screen in a live office with no console errors", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

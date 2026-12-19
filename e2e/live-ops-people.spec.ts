@@ -55,3 +55,28 @@ test("a role changed by a manager applies to the person's open session on their 
   await expect(ro.getByRole("heading", { level: 2, name: "Your password" })).toBeVisible();
   await context.close();
 });
+
+test("the command palette finds a person who was added, and stops finding them once removed", async ({
+  page,
+}, testInfo) => {
+  const email = freshEmail("pal", testInfo.project.name);
+  await signInOn(page, stack, "manager", "/settings");
+  await addPerson(page, { name: "Pal Example", email, role: "Closer" });
+  const search = async () => {
+    await page.goto(`${stack.url}/`);
+    // The shortcut is listened for once the page's scripts have started; wait for them.
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+k");
+    const dialog = page.getByRole("dialog", { name: "Search files and screens" });
+    await dialog.getByRole("combobox").fill("Pal Example");
+    return dialog;
+  };
+  await expect((await search()).getByRole("option", { name: /Pal Example/ })).toBeVisible();
+
+  await page.goto(`${stack.url}/settings`);
+  await personRow(page, email).getByRole("button", { name: "Remove Pal Example" }).click();
+  await personRow(page, email).getByRole("button", { name: "Yes, remove" }).click();
+  await expect(personRow(page, email)).toHaveCount(0);
+  // The office still names them in its history, but they cannot sign in, so search skips them.
+  await expect((await search()).getByText("Nothing matches")).toBeVisible();
+});

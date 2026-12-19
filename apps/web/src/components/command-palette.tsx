@@ -5,21 +5,28 @@ import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { buildCommands, type Command, moveActive, searchCommands } from "../lib/command-search";
 
+const KIND_LABEL: Record<Command["group"], string> = {
+  "Go to": "Screen",
+  Files: "File",
+  People: "Person",
+  Documents: "Document",
+};
+
 export type CommandPaletteProps = {
   open: boolean;
   onClose: () => void;
-  /** Every file, built on the server from the shared workspace. */
-  fileCommands: Command[];
+  /** Every file, person and document, built on the server from the shared workspace. */
+  commands: Command[];
 };
 
-/** Cmd+K or Ctrl+K: jump to any screen or file. Built on a native dialog for focus and Escape. */
-export function CommandPalette({ open, onClose, fileCommands }: CommandPaletteProps) {
+/** Cmd+K or Ctrl+K: jump to any screen, file, person or document. Built on a native dialog for focus and Escape. */
+export function CommandPalette({ open, onClose, commands: found }: CommandPaletteProps) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
-  const commands = useMemo(() => buildCommands(fileCommands), [fileCommands]);
+  const commands = useMemo(() => buildCommands(found), [found]);
   const results = useMemo(() => searchCommands(commands, query), [commands, query]);
   const activeCommand = results[active];
 
@@ -71,7 +78,7 @@ export function CommandPalette({ open, onClose, fileCommands }: CommandPalettePr
           aria-activedescendant={activeCommand ? `${listId}-${activeCommand.id}` : undefined}
           aria-label="Search files and screens"
           autoComplete="off"
-          placeholder="Search files, people or screens"
+          placeholder="Search files, people, documents or screens"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -113,14 +120,14 @@ export function CommandPalette({ open, onClose, fileCommands }: CommandPalettePr
                 </span>
               </span>
               <span className={cx("text-xs", index !== active && "text-muted")}>
-                {command.group === "Files" ? "File" : "Screen"}
+                {KIND_LABEL[command.group]}
               </span>
             </div>
           ))}
         </div>
       ) : (
         <p role="status" className="m-0 px-5 py-8 text-center text-sm text-muted">
-          Nothing matches “{query}”. Try an address, a person's name or a screen.
+          Nothing matches “{query}”. Try an address, a person's name, a document or a screen.
         </p>
       )}
       <p className="m-0 hidden border-t border-line px-4 py-2.5 text-xs text-muted md:block">

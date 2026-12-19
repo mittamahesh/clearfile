@@ -2,7 +2,7 @@ import { navEntries } from "./navigation";
 
 export type Command = {
   id: string;
-  group: "Go to" | "Files";
+  group: "Go to" | "Files" | "People" | "Documents";
   label: string;
   hint: string;
   href: string;

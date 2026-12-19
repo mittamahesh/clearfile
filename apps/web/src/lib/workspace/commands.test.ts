@@ -287,6 +287,83 @@ describe("verifyAudit", () => {
   });
 });
 
+describe("approving a follow-up in a live workspace", () => {
+  /** The morning's draft, in a workspace that says it is live: nothing can be mailed from it. */
+  const live = async () => ({ ...(await fresh()), workspace: "live" as const });
+
+  it("records the approval but never marks the draft sent, and says so", async () => {
+    const rt = await live();
+    const draft = openDrafts(rt.ctx)[0];
+    const result = await approveFollowUp(rt, rt.actAs("closer"), draft?.id ?? "");
+    expect(result.ok).toBe(true);
+    expect(result.message).toMatch(
+      /^Approved\. It was not sent: this office cannot send email yet/,
+    );
+    expect(result.message).not.toMatch(/demo|outbox|sent to/i);
+    const kept = rt.ctx.store.drafts.get(rt.ctx.tenantId, draft?.id ?? "");
+    expect(kept).toMatchObject({ status: "approved" });
+    expect(kept?.sentAt).toBeUndefined();
+    expect(rt.outbox.sent).toHaveLength(0);
+    // It cannot be approved a second time, and is no longer waiting.
+    const again = await approveFollowUp(rt, rt.actAs("manager"), draft?.id ?? "");
+    expect(again).toEqual({
+      ok: false,
+      message: "That follow-up is no longer waiting for approval.",
+    });
+  });
+
+  it("refuses the person who wrote the draft without pointing at a switcher that is not there", async () => {
+    const rt = await live();
+    const draft = openDrafts(rt.ctx)[0];
+    const result = await approveFollowUp(rt, rt.actAs("processor"), draft?.id ?? "");
+    expect(result.ok).toBe(false);
+    expect(result.message).toMatch(
+      /Pat Processor wrote this draft, so someone else has to approve it\.$/,
+    );
+    expect(result.message).not.toMatch(/acting as/);
+    expect(rt.ctx.store.drafts.get(rt.ctx.tenantId, draft?.id ?? "")?.status).toBe("draft");
+  });
+
+  it("passes on any other refusal as it is", async () => {
+    const rt = await live();
+    const draft = openDrafts(rt.ctx)[0];
+    const result = await approveFollowUp(rt, rt.users.client, draft?.id ?? "");
+    expect(result.ok).toBe(false);
+    expect(result.message).not.toMatch(/wrote this draft/);
+  });
+});
+
+describe("running the chasing engine", () => {
+  it("says there is nobody to write to when late items have no contact saved", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    rt.ctx.ledger.contacts = {};
+    const result = await runChasingNow(rt, rt.actAs("processor"));
+    expect(result.ok).toBe(true);
+    expect(result.message).toMatch(
+      /^Nothing was drafted\. No contact is saved for who holds \d+ items? that needs? chasing, so there is nobody to write to yet\.$/,
+    );
+    expect(openDrafts(rt.ctx)).toEqual([]);
+  });
+
+  it("drafts what it can and says what it could not", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    delete rt.ctx.ledger.contacts["file-123-maple"]?.hoa;
+    const result = await runChasingNow(rt, rt.actAs("processor"));
+    expect(result.message).toMatch(
+      /^Drafted \d+ follow-ups?\. Nothing is sent until someone else approves\. No contact is saved for who holds 1 item that needs chasing/,
+    );
+  });
+
+  it("keeps the old words when everything late already has a follow-up", async () => {
+    const rt = await fresh();
+    await runChasingNow(rt, rt.actAs("processor"));
+    expect(await runChasingNow(rt, rt.actAs("processor"))).toEqual({
+      ok: true,
+      message: "Nothing to chase right now. Every late item already has a follow-up.",
+    });
+  });
+});
+
 describe("the demo tools in a live workspace", () => {
   const live = () =>
     createLiveRuntime(

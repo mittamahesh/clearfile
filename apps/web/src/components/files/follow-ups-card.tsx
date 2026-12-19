@@ -4,6 +4,13 @@ import { formatShortDate } from "../../lib/format";
 import type { FollowUpRow } from "../../lib/workspace/file-extras";
 import { ActionForm, SubmitButton } from "../action-form";
 
+const CHIP = {
+  draft: { tone: "review", label: "Draft" },
+  // Approved by a person, but this office cannot mail it yet: it is not "Sent".
+  approved: { tone: "waiting", label: "Approved, not sent" },
+  sent: { tone: "clear", label: "Sent" },
+} as const;
+
 /** Drafted messages. Nothing leaves until a second person approves it. */
 export function FollowUpsCard({ rows }: { rows: FollowUpRow[] }) {
   const waiting = rows.filter((row) => row.status === "draft").length;
@@ -24,9 +31,7 @@ export function FollowUpsCard({ rows }: { rows: FollowUpRow[] }) {
           {rows.map((row) => (
             <li key={row.id} className="flex flex-col gap-2 border-t border-line px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
-                <Chip tone={row.status === "draft" ? "review" : "clear"}>
-                  {row.status === "draft" ? "Draft" : "Sent"}
-                </Chip>
+                <Chip tone={CHIP[row.status].tone}>{CHIP[row.status].label}</Chip>
                 <p className="m-0 min-w-0 flex-1 font-medium">{row.subject}</p>
               </div>
               <p className="m-0 text-xs text-muted">

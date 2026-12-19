@@ -9,7 +9,7 @@ export type FollowUpRow = {
   to: string;
   subject: string;
   body: string;
-  status: "draft" | "sent";
+  status: "draft" | "approved" | "sent";
   writtenBy: string;
   /** Who is able to approve it (someone other than its writer), for the hint under the button. */
   approver: string | null;
@@ -22,7 +22,7 @@ function toRow(ctx: WorkflowContext, draft: DraftMessage): FollowUpRow {
     to: draft.to,
     subject: draft.subject,
     body: draft.body,
-    status: draft.status === "sent" ? "sent" : "draft",
+    status: draft.status === "sent" || draft.status === "approved" ? draft.status : "draft",
     writtenBy: actorName(ctx, draft.createdBy),
     approver: approverFor(ctx, draft)?.name ?? null,
     sentOn: draft.sentAt?.slice(0, 10) ?? null,

@@ -3,6 +3,7 @@ import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import { describe, expect, it } from "vitest";
 import {
   approveAndMarkSent,
+  approveDraftOnly,
   buildChaseContext,
   chaseLevelFor,
   contactKeyFor,
@@ -203,6 +204,53 @@ describe("approveAndMarkSent", () => {
     );
     expect(missing.ok).toBe(false);
     expect(rt.outbox.sent).toHaveLength(0);
+  });
+});
+
+describe("approveDraftOnly", () => {
+  async function oneDraft() {
+    const rt = createDemoRuntime({ env: {} });
+    const made = await runChasing(rt.ctx, DEMO_NOW, empty(), { fileId: "file-123-maple" });
+    return { rt, id: made[0]?.draftId ?? "" };
+  }
+
+  it("approves and links the draft but does not send it", async () => {
+    const { rt, id } = await oneDraft();
+    const approved = approveDraftOnly(rt.ctx, id, {
+      requester: rt.actAs("processor"),
+      approver: rt.actAs("closer"),
+    });
+    expect(approved.ok && approved.value).toMatchObject({ status: "approved" });
+    expect(rt.ctx.store.drafts.get(rt.ctx.tenantId, id)?.sentAt).toBeUndefined();
+    expect(rt.outbox.sent).toHaveLength(0);
+  });
+
+  it("refuses the writer, a client, and a draft that is gone", async () => {
+    const { rt, id } = await oneDraft();
+    const [pat, cleo] = [rt.actAs("processor"), rt.actAs("closer")];
+    expect(approveDraftOnly(rt.ctx, id, { requester: pat, approver: pat }).ok).toBe(false);
+    expect(approveDraftOnly(rt.ctx, id, { requester: rt.users.client, approver: cleo }).ok).toBe(
+      false,
+    );
+    expect(approveDraftOnly(rt.ctx, id, { requester: pat, approver: rt.users.client }).ok).toBe(
+      false,
+    );
+    expect(approveDraftOnly(rt.ctx, "no-draft", { requester: pat, approver: cleo }).ok).toBe(false);
+    expect(rt.ctx.store.drafts.get(rt.ctx.tenantId, id)?.status).toBe("draft");
+  });
+});
+
+describe("runChasing when nobody is saved to write to", () => {
+  it("tells the caller which requirements it could not draft for, and drafts nothing for them", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    rt.ctx.ledger.contacts = {};
+    const skipped: string[] = [];
+    const made = await runChasing(rt.ctx, DEMO_NOW, empty(), {
+      onNoContact: (requirement) => skipped.push(requirement.id),
+    });
+    expect(made).toEqual([]);
+    expect(skipped).toContain(MAPLE_HOA);
+    expect(openDrafts(rt.ctx)).toEqual([]);
   });
 });
 

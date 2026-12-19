@@ -536,6 +536,25 @@ test.describe("a person who approved and is then removed", () => {
   });
 });
 
+test.describe("the money screen in a live office", () => {
+  test("never says it is a demo and never offers to start a demo over", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same page on every screen size.");
+    const address = freshAddress("Magnolia", testInfo);
+    const cleo = await personSession(browser, testInfo, "closer", "/files/new");
+    await seedRelease(
+      await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }),
+      HELD_WIRE,
+    );
+    await openRelease(cleo.page, address);
+    await expect(cleo.page.getByRole("heading", { level: 2, name: address })).toBeVisible();
+    await expect(cleo.page.getByRole("button", { name: "Start the demo over" })).toHaveCount(0);
+    expect(await mainText(cleo.page)).not.toMatch(/demo workspace|sample files|demo over/i);
+    await cleo.context.close();
+  });
+});
+
 test.describe("the money screens, looked at as a whole", () => {
   test("have no accessibility violations and show no demo date, no made-up closing date and whole cents", async ({
     browser,

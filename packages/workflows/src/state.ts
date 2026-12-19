@@ -95,6 +95,9 @@ export interface Resolution {
 export interface Contact {
   name: string;
   email: string;
+  /** The user id of the person who typed this contact in, and when. Absent on seeded contacts. */
+  enteredBy?: string;
+  enteredAt?: string;
 }
 
 export type ContactKey =

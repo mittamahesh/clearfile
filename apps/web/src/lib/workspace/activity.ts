@@ -153,6 +153,8 @@ function sentenceFor(ctx: WorkflowContext, event: AuditEvent): string {
     case "payoff.instructions-entered":
     case "payoff.instructions-accepted":
       return `Payment instructions. ${after}.`;
+    case "contact.entered":
+      return `Contact: ${after}.`;
     case "settlement.cure-credit-added":
       return `Added a credit: ${after}.`;
     case "settlement.signed-off":

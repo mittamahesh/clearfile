@@ -1,0 +1,386 @@
+import AxeBuilder from "@axe-core/playwright";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  BASE_URL,
+  CLOSING_DATE,
+  checksCard,
+  DEMO_DAY,
+  forcePress,
+  freshAddress,
+  HELD_WIRE,
+  LENDER_PHONE,
+  mainText,
+  openRelease,
+  PAYOFF_TOTAL,
+  personSession,
+  ROUTING_BAD,
+  refusal,
+  seedRelease,
+  slugOf,
+  typeAFile,
+  wireChangeArrives,
+} from "./live-money-fixtures";
+import { addPerson, freshEmail, personRow } from "./people-fixtures";
+
+// Edge cases of the money release in a live workspace (see live-money.spec.ts for the main path).
+
+test.use({ baseURL: BASE_URL });
+
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const CONFLICT = "Someone else changed this file a moment ago. Reload and try again.";
+/** A file whose instructions were verified by phone already, so only the call and the approvals remain. */
+const VERIFIED = { ...HELD_WIRE, requested: HELD_WIRE.verified, changePending: false };
+
+type Session = { page: Page; context: BrowserContext };
+
+/** The call is recorded and the processor asks for the release: two approvers are now needed. */
+async function askedForRelease(cleo: Session, pat: Session, address: string): Promise<void> {
+  await openRelease(cleo.page, address);
+  await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+  await cleo.page.getByRole("button", { name: "Record the call" }).click();
+  await expect(cleo.page.getByText("6 of 7 passed")).toBeVisible();
+  await openRelease(pat.page, address);
+  await pat.page.getByRole("button", { name: "Ask for the release" }).click();
+  await expect(pat.page.getByText("Asked by Pat Example")).toBeVisible();
+}
+
+/** Remembers the request a button sends (and stops it), so it can be sent again, many times. */
+async function captureAction(page: Page, press: () => Promise<void>) {
+  let sent: { url: string; headers: Record<string, string>; body: Buffer } | undefined;
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const body = request.postDataBuffer();
+    if (
+      sent === undefined &&
+      request.method() === "POST" &&
+      body &&
+      request.headers()["next-action"]
+    ) {
+      sent = { url: request.url(), headers: request.headers(), body };
+      await route.abort();
+    } else await route.continue();
+  });
+  await press();
+  await expect.poll(() => sent !== undefined).toBe(true);
+  await page.unroute("**/*");
+  const captured = sent;
+  if (captured === undefined) throw new Error("no action was sent");
+  /** Sends the same press again from another person's browser. What comes back is the answer. */
+  return async (context: BrowserContext): Promise<{ ok: boolean; message: string }> => {
+    const response = await context.request.post(captured.url, {
+      headers: {
+        "content-type": captured.headers["content-type"] ?? "",
+        accept: "text/x-component",
+        "next-action": captured.headers["next-action"] ?? "",
+      },
+      data: captured.body,
+    });
+    const text = await response.text();
+    const answer = /"ok":(true|false),"tone":"\w+","message":"([^"]*)"/.exec(text);
+    return {
+      ok: answer?.[1] === "true",
+      message: answer?.[2] ?? `no answer (${response.status()})`,
+    };
+  };
+}
+
+test.describe("a change of wire instructions", () => {
+  test("after the phone check it holds the release again, and the old call does not count", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Quince", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/money"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    const fileId = await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE });
+    await seedRelease(fileId, VERIFIED);
+    await askedForRelease(cleo, pat, address);
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: /^Approve as/ }).click();
+    await openRelease(max.page, address);
+    await max.page.getByRole("button", { name: /^Approve as/ }).click();
+    await expect(max.page.getByText("7 of 7 passed")).toBeVisible();
+    await expect(max.page.getByRole("button", { name: "Authorise release" })).toBeEnabled();
+
+    // A lender's email asks for a different account. Nothing is authorised yet, so the page goes back to held.
+    await wireChangeArrives(fileId, { routing: "135792461", last4: "7731" });
+    await openRelease(max.page, address);
+    await expect(max.page.getByText("4 of 7 passed")).toBeVisible();
+    await expect(checksCard(max.page)).toContainText(
+      "Instructions changed since they were last verified",
+    );
+    await expect(checksCard(max.page)).toContainText(
+      "The call-back was made before the latest change",
+    );
+    await expect(max.page.getByText("•••7731")).toBeVisible();
+    await expect(max.page.getByRole("button", { name: "Authorise release" })).toBeDisabled();
+    await forcePress(max.page, "Authorise release");
+    await expect(
+      refusal(max.page, "Every check has to pass before a release can be authorised"),
+    ).toBeVisible();
+    await expect(max.page.getByText("Release authorised.")).toHaveCount(0);
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+
+  test("a routing number that fails its check digit is reported, never repaired, and blocks the request", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Rowan", testInfo);
+    const cleo = await personSession(browser, testInfo, "closer", "/files/new");
+    const bad = { routing: ROUTING_BAD, last4: "9082" };
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), {
+      ...VERIFIED,
+      verified: bad,
+      requested: bad,
+    });
+    await openRelease(cleo.page, address);
+    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await cleo.page.getByRole("button", { name: "Record the call" }).click();
+    await expect(cleo.page.getByText("5 of 7 passed")).toBeVisible();
+    await expect(checksCard(cleo.page)).toContainText(
+      "Routing number fails the check digit; it was not changed",
+    );
+    await expect(checksCard(cleo.page)).toContainText(
+      "Get a correct routing number from the lender. It is never repaired here.",
+    );
+    await expect(cleo.page.getByRole("button", { name: "Ask for the release" })).toBeDisabled();
+    await forcePress(cleo.page, "Ask for the release");
+    await expect(
+      refusal(cleo.page, "Not yet. Get a correct routing number from the lender"),
+    ).toBeVisible();
+    await expect(cleo.page.getByText("Asked by")).toHaveCount(0);
+    await cleo.context.close();
+  });
+});
+
+test.describe("a file with no closing date", () => {
+  test("cannot be released, shows no made-up date, and is unlocked only when a person types the date", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Elder", testInfo);
+    const cleo = await personSession(browser, testInfo, "closer", "/files/new");
+    const fileId = await typeAFile(cleo.page, { address });
+    // No payoff letter is read here: a file with a reading is settled on the review screen, not the typed form.
+    await seedRelease(fileId, { ...VERIFIED, payoff: false });
+    await openRelease(cleo.page, address);
+    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await cleo.page.getByRole("button", { name: "Record the call" }).click();
+    await expect(cleo.page.getByText("5 of 7 passed")).toBeVisible();
+    await expect(checksCard(cleo.page)).toContainText("The CD receipt or closing date is unknown");
+    const ask = cleo.page.getByRole("button", { name: "Ask for the release" });
+    await expect(ask).toBeDisabled();
+    await expect(
+      cleo.page.getByText(/Wait for the three-business-day Closing Disclosure clock/).first(),
+    ).toBeVisible();
+    await forcePress(cleo.page, "Ask for the release");
+    await expect(refusal(cleo.page, "Not yet. Wait for the three-business-day")).toBeVisible();
+    await expect(cleo.page.getByText("Asked by")).toHaveCount(0);
+    await cleo.page.goto(`/files/${slugOf(address)}/settlement`);
+    await expect(cleo.page.getByText("Closes Not set yet")).toBeVisible();
+    for (const page of [cleo.page]) {
+      const text = await mainText(page);
+      expect(text).not.toMatch(/2099|Dec 31/);
+    }
+
+    // The person types the closing date. Only then is the Closing Disclosure check met.
+    await cleo.page.goto(`/files/new?file=${fileId}`);
+    await cleo.page.waitForLoadState("networkidle");
+    await cleo.page.getByLabel("Closing date").fill(CLOSING_DATE);
+    const saved = cleo.page.waitForResponse((r) => r.request().method() === "POST");
+    await cleo.page.getByRole("button", { name: "Save details" }).click();
+    await saved;
+    // Saving the typed form rewrites the buyer and seller only, and it drops the lender that this
+    // test's seed added by hand. So the seed is put back (and the call made again) before looking.
+    await seedRelease(fileId, { ...VERIFIED, payoff: false });
+    await openRelease(cleo.page, address);
+    await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await cleo.page.getByRole("button", { name: "Record the call" }).click();
+    await expect(cleo.page.getByText("6 of 7 passed")).toBeVisible();
+    await expect(cleo.page.getByRole("button", { name: "Ask for the release" })).toBeEnabled();
+    await cleo.context.close();
+  });
+});
+
+test.describe("two people at once", () => {
+  test("only one authorisation is recorded, and the others are told why", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Hazel", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/money"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), VERIFIED);
+    await askedForRelease(cleo, pat, address);
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: /^Approve as/ }).click();
+    await openRelease(max.page, address);
+    await max.page.getByRole("button", { name: /^Approve as/ }).click();
+    await expect(max.page.getByText("7 of 7 passed")).toBeVisible();
+    await openRelease(cleo.page, address);
+
+    // Both can see an open button. Press it six times at once, three from each person's session.
+    const again = await captureAction(max.page, () =>
+      max.page.getByRole("button", { name: "Authorise release" }).click(),
+    );
+    const answers = await Promise.all(
+      [cleo, max, cleo, max, cleo, max].map((session) => again(session.context)),
+    );
+    expect(answers.filter((a) => a.ok)).toHaveLength(1);
+    for (const answer of answers.filter((a) => !a.ok)) {
+      expect([CONFLICT, "Release authorised. Funds are sent by the bank portal."]).toContain(
+        answer.message,
+      );
+    }
+
+    // One release is on the audit trail, not two, and the screen says so.
+    await cleo.page.goto(`/files/${slugOf(address)}`);
+    const activity = cleo.page.getByRole("region", { name: "Activity" });
+    await expect(
+      activity.getByRole("listitem").filter({ hasText: "money release authorised on" }),
+    ).toHaveCount(1);
+    await openRelease(pat.page, address);
+    await expect(
+      pat.page.getByText("Release authorised. Funds are sent by the bank portal.").first(),
+    ).toBeVisible();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+
+  test("one person cannot approve twice, and two approvers at once are counted once each", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Aspen", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/money"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), VERIFIED);
+    await askedForRelease(cleo, pat, address);
+    await openRelease(max.page, address);
+    const again = await captureAction(max.page, () =>
+      max.page.getByRole("button", { name: /^Approve as/ }).click(),
+    );
+
+    // Cleo and Max both approve, three presses each, all at once. Each counts once, at most.
+    const answers = await Promise.all(
+      [cleo, max, cleo, max, cleo, max].map((session) => again(session.context)),
+    );
+    expect(answers.filter((a) => a.ok).length).toBeGreaterThanOrEqual(1);
+    expect(answers.filter((a) => a.ok).length).toBeLessThanOrEqual(2);
+    for (const answer of answers.filter((a) => !a.ok)) {
+      expect([CONFLICT, "You have already approved this", "Already approved"]).toContain(
+        answer.message,
+      );
+    }
+    // Whoever lost a race tries again on a fresh page. Two different people end up approving, no more.
+    for (const session of [cleo, max]) {
+      await openRelease(session.page, address);
+      const approve = session.page.getByRole("button", { name: /^Approve as/ });
+      if ((await approve.count()) > 0 && (await approve.isEnabled())) await approve.click();
+    }
+    await openRelease(pat.page, address);
+    await expect(pat.page.getByText("7 of 7 passed")).toBeVisible();
+    await expect(pat.page.getByText("2 of 2 approved.")).toBeVisible();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+});
+
+test.describe("a person who is removed", () => {
+  test("cannot act any more, even with a request their browser sent a moment before", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Birch", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/settings"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), VERIFIED);
+    await askedForRelease(cleo, pat, address);
+
+    // Ada is added as a manager would, signs in and has the approve button in front of her.
+    const email = freshEmail("ada-money", testInfo.project.name);
+    const password = await addPerson(max.page, { name: "Ada Example", email, role: "Closer" });
+    const ada = await browser.newContext({ baseURL: BASE_URL });
+    const adaPage = await ada.newPage();
+    await adaPage.goto(`/login?next=${encodeURIComponent(`/money?file=${slugOf(address)}`)}`);
+    await adaPage.getByLabel("Email").fill(email);
+    await adaPage.getByLabel("Password", { exact: true }).fill(password);
+    await adaPage.getByRole("button", { name: "Sign in" }).click();
+    await expect(adaPage.getByRole("heading", { level: 2, name: address })).toBeVisible();
+    const again = await captureAction(adaPage, () =>
+      adaPage.getByRole("button", { name: /^Approve as/ }).click(),
+    );
+
+    // Max removes her. Her next request, and her open page, are turned away and nothing is approved.
+    await personRow(max.page, email).getByRole("button", { name: "Remove Ada Example" }).click();
+    await personRow(max.page, email).getByRole("button", { name: "Yes, remove" }).click();
+    await expect(personRow(max.page, email)).toHaveCount(0);
+    const answer = await again(ada);
+    expect(answer).toEqual({ ok: false, message: expect.stringContaining("no answer") });
+    await adaPage.reload();
+    await expect(adaPage).toHaveURL(/\/login/);
+    await openRelease(pat.page, address);
+    await expect(pat.page.getByText("Asked by Pat Example. Approved by no one yet.")).toBeVisible();
+    await expect(pat.page.getByText("6 of 7 passed")).toBeVisible();
+    await ada.close();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+});
+
+test.describe("the money screens, looked at as a whole", () => {
+  test("have no accessibility violations and show no demo date, no made-up closing date and whole cents", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Phone has its own check.");
+    const held = freshAddress("Maple", testInfo);
+    const cleo = await personSession(browser, testInfo, "closer", "/files/new");
+    await seedRelease(
+      await typeAFile(cleo.page, { address: held, closingDate: CLOSING_DATE }),
+      HELD_WIRE,
+    );
+    const open = freshAddress("Cedar", testInfo);
+    await seedRelease(await typeAFile(cleo.page, { address: open }), {
+      ...HELD_WIRE,
+      payoff: false,
+    });
+
+    const pages = [
+      `/money?file=${slugOf(held)}`,
+      `/money?file=${slugOf(open)}`,
+      `/files/${slugOf(held)}/settlement`,
+      `/files/${slugOf(open)}/settlement`,
+    ];
+    for (const path of pages) {
+      await cleo.page.goto(path);
+      await expect(cleo.page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+      const results = await new AxeBuilder({ page: cleo.page }).withTags(TAGS).analyze();
+      expect(
+        results.violations.map(
+          (v) => `${path} ${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`,
+        ),
+      ).toEqual([]);
+      const text = await mainText(cleo.page);
+      expect(text, path).not.toContain(DEMO_DAY);
+      expect(text, path).not.toMatch(/2099/);
+      expect(text, path).not.toMatch(/\$[\d,]+\.\d{3,}|\$[\d,]+\.\d(?!\d)|NaN|undefined|e\+\d/);
+    }
+    await cleo.page.goto(pages[0] ?? "/money");
+    await expect(cleo.page.getByText(PAYOFF_TOTAL).first()).toBeVisible();
+    await cleo.context.close();
+  });
+});

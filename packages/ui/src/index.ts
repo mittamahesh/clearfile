@@ -12,6 +12,7 @@ export {
   type TextareaProps,
 } from "./components/fields";
 export { Icon, type IconProps } from "./components/icon";
+export { Logo, type LogoProps } from "./components/logo";
 export { MobileTabBar, type MobileTabBarProps } from "./components/mobile-tab-bar";
 export {
   ProgressStepper,

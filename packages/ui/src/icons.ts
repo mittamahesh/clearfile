@@ -19,7 +19,6 @@ export const iconPaths = {
     "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z",
   x: "M6 6l12 12M18 6L6 18",
-  logo: "M5 12.5l4.5 4.5L19 7.5",
 } as const;
 
 export type IconName = keyof typeof iconPaths;

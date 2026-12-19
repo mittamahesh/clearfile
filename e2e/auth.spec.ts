@@ -54,6 +54,20 @@ test.describe("the gate", () => {
   test("keeps /api/health open to anyone", async ({ request }) => {
     expect((await request.get("/api/health")).status()).toBe(200);
   });
+
+  test("shows the logo as the tab icon on the sign-in page, without a session", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/login");
+    const href = await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href");
+    expect(href).toMatch(/^\/icon\.svg/);
+    const icon = await request.get(href ?? "/icon.svg");
+    expect(icon.status()).toBe(200);
+    expect(icon.headers()["content-type"]).toContain("image/svg+xml");
+    expect((await request.get("/apple-icon.png")).status()).toBe(200);
+    expect((await request.get("/favicon.ico")).status()).toBe(200);
+  });
 });
 
 test.describe("signing in", () => {

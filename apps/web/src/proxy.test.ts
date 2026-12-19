@@ -198,7 +198,7 @@ describe("with sign-in not set up", () => {
 });
 
 describe("the matcher", () => {
-  it("skips only the framework's built files and the favicon, never a path with a dot", () => {
+  it("skips only the framework's built files and the tab icons, never a path with a dot", () => {
     const [pattern] = config.matcher;
     const regex = new RegExp(`^${pattern}$`);
     for (const path of [
@@ -209,10 +209,18 @@ describe("the matcher", () => {
       "/api/health",
       "/_next/data/x.json",
       "/status/t",
+      "/icon.svgx",
+      "/icon.svg/x",
     ]) {
       expect(regex.test(path), path).toBe(true);
     }
-    for (const path of ["/_next/static/chunks/a.js", "/_next/image", "/favicon.ico"]) {
+    for (const path of [
+      "/_next/static/chunks/a.js",
+      "/_next/image",
+      "/favicon.ico",
+      "/icon.svg",
+      "/apple-icon.png",
+    ]) {
       expect(regex.test(path), path).toBe(false);
     }
   });

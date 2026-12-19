@@ -105,6 +105,14 @@ test.describe("Files", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("48 Oak Ave");
   });
 
+  test("the money screen in the demo says it is a demo, and offers to start over", async ({
+    page,
+  }) => {
+    await page.goto("/money");
+    await expect(page.getByText("This is a demo workspace.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start the demo over" })).toBeVisible();
+  });
+
   test("says a file is not there instead of showing someone else's", async ({ page }) => {
     await page.goto("/files/nope");
     await expect(page.getByText(/not found|cannot find/i).first()).toBeVisible();

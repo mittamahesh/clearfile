@@ -113,7 +113,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Search
               <ErrorState title="This release could not be checked">{gate.reason}</ErrorState>
             </Card>
           )}
-          <ResetDemo note="This is a demo workspace. Nothing here is sent to a bank, and starting over only restores the sample files." />
+          {rt.workspace === "live" ? null : (
+            <ResetDemo note="This is a demo workspace. Nothing here is sent to a bank, and starting over only restores the sample files." />
+          )}
         </>
       )}
     </div>

@@ -225,3 +225,54 @@ describe("the matcher", () => {
     }
   });
 });
+
+describe("a live workspace that cannot start", () => {
+  const stub = (values: Record<string, string>) => {
+    for (const [name, value] of Object.entries(values)) vi.stubEnv(name, value);
+  };
+
+  it("answers every page and action with a plain 503 and never falls back to the demo", async () => {
+    stub({ WORKSPACE_MODE: "live", ...passwordEnv() });
+    for (const path of ["/", "/login", "/files/x", "/status/t"]) {
+      const response = call(path);
+      expect(response.status, path).toBe(503);
+      expect(response.headers.get("content-type")).toContain("text/html");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.text()).toContain("Live mode is on but the database is not set up.");
+    }
+    expect(call("/", { method: "POST" }).status).toBe(503);
+  });
+
+  it("never repeats a setting, even a bad one", async () => {
+    stub({
+      WORKSPACE_MODE: "live",
+      ...passwordEnv(),
+      DATABASE_URL: "mysql://user:hunter2@x.test/db",
+    });
+    const text = await call("/").text();
+    expect(text).not.toContain("hunter2");
+    expect(text).not.toContain("mysql");
+  });
+
+  it("still lets the health check through, which says why in a word", () => {
+    stub({ WORKSPACE_MODE: "live", ...passwordEnv() });
+    expect(isPassThrough(call("/api/health"))).toBe(true);
+  });
+
+  it("is a 503 when live is asked for with sign-in off, or with a mode it does not know", async () => {
+    stub({ WORKSPACE_MODE: "live", DATABASE_URL: "postgres://u:p@db.synthetic.test/db" });
+    expect(call("/").status).toBe(503);
+    expect(await call("/").text()).toContain("sign-in is not turned on");
+    vi.stubEnv("WORKSPACE_MODE", "lvie");
+    expect(call("/").status).toBe(503);
+  });
+
+  it("goes on as usual once the database address is set", () => {
+    stub({
+      WORKSPACE_MODE: "live",
+      ...passwordEnv(),
+      DATABASE_URL: "postgres://u:p@db.synthetic.test/db",
+    });
+    expect(call("/login").status).toBe(200);
+  });
+});

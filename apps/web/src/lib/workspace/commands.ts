@@ -152,8 +152,12 @@ export function startFileNow(rt: DemoRuntime, actor: User, fileId: string): Acti
     : refused(started.reason);
 }
 
+/** The sample files and mail are for the demo. They never go into a live office's workspace. */
+export const DEMO_ONLY_MESSAGE = "This is a demo tool. It is not available in a live workspace.";
+
 /** Gives the intake screen a contract to read: the sample is attached and read once. */
 export async function readSampleContract(rt: DemoRuntime, actor: User): Promise<ActionResult> {
+  if (rt.workspace === "live") return refused(DEMO_ONLY_MESSAGE);
   const { fileId, documentId } = SAMPLE_CONTRACT;
   if (rt.ctx.store.documents.get(rt.ctx.tenantId, documentId) === undefined) {
     const sample = fixtureMail("email-birch-contract").attachments.find((a) => a.id === documentId);
@@ -189,6 +193,7 @@ export async function simulateInbound(
   actor: User,
   emailId: string,
 ): Promise<ActionResult> {
+  if (rt.workspace === "live") return refused(DEMO_ONLY_MESSAGE);
   if (actor.role === "client") return refused("A client link cannot feed the inbox.");
   if (listEmails().every((mail) => mail.id !== emailId))
     return refused("That email is not in the demo set.");

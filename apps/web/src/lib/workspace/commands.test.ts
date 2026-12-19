@@ -1,10 +1,17 @@
 import { verifyChain } from "@clearfile/core";
-import { createDemoRuntime, openDrafts, openQueue } from "@clearfile/workflows";
+import {
+  createDemoRuntime,
+  createLiveRuntime,
+  createLiveWorkspace,
+  openDrafts,
+  openQueue,
+} from "@clearfile/workflows";
 import { describe, expect, it } from "vitest";
 import { playMorning } from "../runtime";
 import {
   approveFollowUp,
   closeQueueItem,
+  DEMO_ONLY_MESSAGE,
   inboundChoices,
   markFlagReviewed,
   readDocumentNow,
@@ -277,5 +284,29 @@ describe("verifyAudit", () => {
     const result = verifyAudit(spy as typeof rt, rt.actAs("manager"));
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/^The audit chain is broken at event \d+:/);
+  });
+});
+
+describe("the demo tools in a live workspace", () => {
+  const live = () =>
+    createLiveRuntime(
+      createLiveWorkspace({
+        officeName: "Example Office",
+        people: [{ email: "cleo@example.test", name: "Cleo Example", role: "closer" }],
+      }),
+    );
+
+  it("refuse to put the sample contract or the sample mail into a real office", async () => {
+    const rt = live();
+    const cleo = rt.actAs("closer");
+    expect(await readSampleContract(rt, cleo)).toEqual({ ok: false, message: DEMO_ONLY_MESSAGE });
+    expect(await simulateInbound(rt, cleo, "email-maple-payoff")).toEqual({
+      ok: false,
+      message: DEMO_ONLY_MESSAGE,
+    });
+    expect(rt.ctx.store.files.list(rt.ctx.tenantId)).toEqual([]);
+    expect(rt.ctx.store.documents.list(rt.ctx.tenantId)).toEqual([]);
+    expect(rt.ctx.ledger.inbox).toEqual({});
+    expect(rt.ctx.store.audit.list(rt.ctx.tenantId)).toEqual([]);
   });
 });

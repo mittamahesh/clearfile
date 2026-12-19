@@ -7,7 +7,7 @@ import {
   RecordedResponseMissingError,
   RecordedTransport,
 } from "@clearfile/ai";
-import { testDeps } from "@clearfile/core";
+import { testDeps, UNKNOWN_CLOSING_DATE } from "@clearfile/core";
 import {
   CONTRACT_ALDER_SMUDGED,
   CONTRACT_HAWTHORN,
@@ -18,7 +18,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { recordReads } from "./demo-recordings";
 import { startFile } from "./intake";
-import { NEW_FILE_TITLE, UNKNOWN_CLOSING_DATE } from "./new-file";
+import { NEW_FILE_TITLE } from "./new-file";
 import { createFileFromContract } from "./read-new-file";
 import { resolveField } from "./review";
 import { createDemoRuntime } from "./runtime";
@@ -175,6 +175,48 @@ describe("createFileFromContract", () => {
       ok: false,
       reason: "Settle these contract fields first: Purchase price, Closing date",
     });
+  });
+
+  it("will not start a read file until the closing date is settled, and then builds real due dates", async () => {
+    const rt = runtime();
+    const pat = rt.actAs("processor");
+    const made = await createFileFromContract(
+      rt.ctx,
+      pat,
+      new RecordedByContent([CONTRACT_ALDER_SMUDGED]),
+      { fileName: "Pasted text", pages: pagesOf(CONTRACT_ALDER_SMUDGED) },
+    );
+    if (!made.ok) throw new Error(made.reason);
+    const { fileId, documentId } = made.value;
+    const mine = () =>
+      rt.ctx.store.requirements.list(rt.ctx.tenantId).filter((r) => r.fileId === fileId);
+    const price = resolveField(
+      rt.ctx,
+      pat,
+      documentId,
+      "purchase_price",
+      "$425,000",
+      "Price is on page 1",
+    );
+    expect(price.ok).toBe(true);
+    // The price is settled, the closing date is not: the file still cannot start.
+    expect(startFile(rt.ctx, pat, fileId).ok).toBe(false);
+    expect(mine()).toEqual([]);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, fileId)?.closingDate).toBe(UNKNOWN_CLOSING_DATE);
+    const date = resolveField(
+      rt.ctx,
+      pat,
+      documentId,
+      "closing_date",
+      "2027-03-12",
+      "Date is on page 1",
+    );
+    expect(date.ok).toBe(true);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, fileId)?.closingDate).toBe("2027-03-12");
+    const started = startFile(rt.ctx, pat, fileId);
+    expect(started.ok).toBe(true);
+    expect(mine().length).toBeGreaterThan(0);
+    expect(mine().some((r) => r.dueAt.startsWith("2099"))).toBe(false);
   });
 
   it("titles a file 'New file (address to confirm)' until a person gives the address", async () => {

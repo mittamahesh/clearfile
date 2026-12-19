@@ -31,7 +31,7 @@ export function StepList({ steps, current, label }: StepListProps) {
             <span
               className={cx(
                 "box-border flex size-7 flex-none items-center justify-center rounded-full text-[13px] font-medium",
-                state === "done" && "bg-indigo-600 text-white",
+                state === "done" && "border border-accent bg-fill text-on-fill",
                 state === "current" && "border-2 border-accent bg-surface text-accent",
                 state === "upcoming" && "border border-line-control text-muted",
               )}

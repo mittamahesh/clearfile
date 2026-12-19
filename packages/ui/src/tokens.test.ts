@@ -35,18 +35,20 @@ describe.each([
       ["muted on hover", palette.muted, palette.hover],
       ["muted on attention", palette.muted, palette.attention],
       ["ink on selected row", palette.ink, palette.selected],
-      ["white on indigo 600 (primary button)", WHITE, palette.indigo600],
-      ["white on indigo 700 (button hover)", WHITE, palette.indigo700],
       ["on-fill on fill (primary button)", palette.onFill, palette.fill],
       ["on-fill on fill hover", palette.onFill, palette.fillHover],
       ["on-tint on tint (selected item)", palette.onTint, palette.tint],
+      ["ink on tint (selected card)", palette.ink, palette.tint],
+      ["muted on tint", palette.muted, palette.tint],
+      ["on-tint on surface (active tab)", palette.onTint, palette.surface],
       ["on-panel on panel (sign-in panel)", palette.onPanel, palette.panel],
       ["accent on panel (bullets and links)", palette.accent, palette.panel],
       ["accent on surface (links)", palette.accent, palette.surface],
       ["accent on canvas", palette.accent, palette.canvas],
-      ["accent on indigo 50", palette.accent, palette.indigo50],
-      ["indigo 800 on indigo 50", palette.indigo800, palette.indigo50],
-      ["indigo 800 on surface (active tab)", palette.indigo800, palette.surface],
+      ["accent on tint", palette.accent, palette.tint],
+      ["accent on hover", palette.accent, palette.hover],
+      ["accent on selected row", palette.accent, palette.selected],
+      ["accent on row hover", palette.accent, palette.rowHover],
       ["held text on surface (reject button)", status.held.text, palette.surface],
       ["held text on hover", status.held.text, palette.hover],
       ["review text on surface (good-through date)", status.review.text, palette.surface],
@@ -76,6 +78,14 @@ describe.each([
     it("the focus ring is visible on canvas and surface", () => {
       expect(contrastRatio(palette.accent, palette.canvas)).toBeGreaterThanOrEqual(3);
       expect(contrastRatio(palette.accent, palette.surface)).toBeGreaterThanOrEqual(3);
+    });
+
+    it("the accent bars are visible on their track", () => {
+      expect(contrastRatio(palette.accent, palette.track)).toBeGreaterThanOrEqual(3);
+    });
+
+    it("accent borders are visible on the tint", () => {
+      expect(contrastRatio(palette.accent, palette.tint)).toBeGreaterThanOrEqual(3);
     });
 
     it("the status dots are visible on the surface", () => {
@@ -111,9 +121,9 @@ describe("the dark theme", () => {
     );
   });
 
-  it("keeps the indigo fills, and the white text on them, the same", () => {
-    expect(darkColors.indigo600).toBe(colors.indigo600);
-    expect(darkColors.indigo700).toBe(colors.indigo700);
+  it("keeps the same pastel fill, with dark text on it, as the light theme", () => {
+    expect(darkColors.fill).toBe(colors.fill);
+    expect(contrastRatio(darkColors.onFill, darkColors.fill)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("steps up from the canvas to the surface", () => {

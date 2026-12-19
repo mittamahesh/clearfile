@@ -52,7 +52,7 @@ export function SidebarBrand({ name, tenant }: { name: string; tenant: string })
   );
 }
 
-const badgeTones = { info: "bg-indigo-50 text-indigo-800", danger: "bg-held-bg text-held-fg" };
+const badgeTones = { info: "bg-tint text-on-tint", danger: "bg-held-bg text-held-fg" };
 
 /** The desktop navigation rail. Hidden below the md breakpoint by the shell. */
 export function Sidebar({
@@ -81,7 +81,7 @@ export function Sidebar({
               aria-current={active ? "page" : undefined}
               className={cx(
                 "flex min-h-10 items-center gap-2.5 rounded-control px-3 py-2 text-sm font-medium",
-                active ? "bg-indigo-50 text-indigo-800" : "text-waiting-fg hover:bg-hover",
+                active ? "bg-tint text-on-tint" : "text-waiting-fg hover:bg-hover",
               )}
             >
               <Icon name={item.icon} />

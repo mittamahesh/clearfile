@@ -19,7 +19,7 @@ export function Avatar({ name, size = "md", className }: AvatarProps) {
     <span
       aria-hidden="true"
       className={cx(
-        "inline-flex flex-none items-center justify-center rounded-full bg-indigo-50 font-medium text-indigo-800",
+        "inline-flex flex-none items-center justify-center rounded-full bg-tint font-medium text-on-tint",
         sizes[size],
         className,
       )}

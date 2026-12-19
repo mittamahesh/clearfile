@@ -39,7 +39,7 @@ export function SimulateInbound({ choices }: { choices: InboundChoice[] }) {
         aria-expanded={open}
         aria-controls="simulate-menu"
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-indigo-600 bg-indigo-600 px-3.5 text-[13px] font-medium whitespace-nowrap text-white hover:bg-indigo-700 md:min-h-9"
+        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-fill bg-fill px-3.5 text-[13px] font-medium whitespace-nowrap text-on-fill hover:border-fill-hover hover:bg-fill-hover md:min-h-9"
       >
         <Icon name="inbox" size={16} />
         Simulate inbound

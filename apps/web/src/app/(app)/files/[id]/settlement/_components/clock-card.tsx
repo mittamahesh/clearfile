@@ -3,7 +3,7 @@ import type { ClockDay, ClockModel } from "../../../../../../lib/settlement-cloc
 
 const KIND_STYLE: Record<ClockDay["kind"], string> = {
   received: "border-line-control bg-waiting-bg text-waiting-fg",
-  counted: "border-accent bg-indigo-50 text-indigo-800",
+  counted: "border-accent bg-tint text-on-tint",
   skipped: "border-dashed border-line-control bg-transparent text-muted",
   after: "border-line bg-surface text-ink",
 };

@@ -198,7 +198,7 @@ export function NextSteps({ model }: { model: GateModel }) {
             <span
               className={cx(
                 "box-border flex size-7 flex-none items-center justify-center rounded-full text-[13px] font-medium",
-                step.state === "done" && "bg-indigo-600 text-white",
+                step.state === "done" && "border border-accent bg-fill text-on-fill",
                 step.state === "current" && "border-2 border-accent bg-surface text-accent",
                 step.state === "upcoming" && "border border-line-control text-muted",
               )}

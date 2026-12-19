@@ -31,7 +31,7 @@ clearfile/
   packages/ai     one model-call factory, schemas, three-read voting, cost budgets
   packages/docs   document pipeline: identify, extract with quote and page, review rules
   packages/mail   inbound parsing, matching to files, draft writer
-  packages/ui     Indigo tokens and components
+  packages/ui     Lavender tokens and components
   packages/fixtures  synthetic documents, the messy demo file, frozen test set
   e2e/            Playwright tests
   docs/           short decision records
@@ -74,7 +74,7 @@ clearfile/
 | --- | ---------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------- |
 | 0   | Factory: monorepo, CI, coverage gate, merges-per-hour script, preview deploys, seed data | none       | A trivial change merges automatically in under 5 minutes.                                           |
 | 1   | Core: file model, state machine, append-only audit log, roles and tenant isolation       | 0          | A file can move through all eight stages in tests, and every change is in the audit log.            |
-| 2   | Design system and shell: Indigo tokens, sidebar, mobile tab bar, Today queue             | 0          | The Today screen matches the prototype on fake data.                                                |
+| 2   | Design system and shell: Lavender tokens, sidebar, mobile tab bar, Today queue           | 0          | The Today screen matches the prototype on fake data.                                                |
 | 3   | Requirements engine and queue                                                            | 1          | A new file builds its checklist, and exceptions land in the queue.                                  |
 | 4   | Inbox and matching                                                                       | 1          | Fixture emails attach to the right file, and the inbox agent cannot send.                           |
 | 5   | Document pipeline and review screen                                                      | 1, 4       | A payoff letter is read three times, quotes and pages are shown, and disagreement goes to a person. |

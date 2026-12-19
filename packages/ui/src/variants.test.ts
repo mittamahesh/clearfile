@@ -28,6 +28,14 @@ describe("buttonClasses", () => {
     },
   );
 
+  it("makes the primary button a pastel fill with dark text, not white", () => {
+    const classes = buttonClasses({ variant: "primary" });
+    expect(classes).toContain("bg-fill");
+    expect(classes).toContain("text-on-fill");
+    expect(classes).toContain("hover:bg-fill-hover");
+    expect(classes).not.toContain("text-white");
+  });
+
   it("appends extra class names", () => {
     expect(buttonClasses({ className: "w-full" }).endsWith("w-full")).toBe(true);
   });
@@ -37,7 +45,7 @@ describe("chip tones", () => {
   const tones: ChipTone[] = ["clear", "review", "held", "waiting", "info"];
 
   it.each(tones)("%s uses its own colour pair", (tone) => {
-    expect(chipClasses(tone)).toContain(tone === "info" ? "bg-indigo-50" : `bg-${tone}-bg`);
+    expect(chipClasses(tone)).toContain(tone === "info" ? "bg-tint" : `bg-${tone}-bg`);
   });
 
   it.each(tones)("%s text passes 4.5:1", (tone) => {

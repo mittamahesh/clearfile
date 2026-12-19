@@ -1,5 +1,5 @@
 /*
- * Indigo theme for Tailwind CSS v4. Values mirror src/tokens.ts; theme.test.ts
+ * Lavender theme for Tailwind CSS v4. Values mirror src/tokens.ts; theme.test.ts
  * fails if the two drift apart. The default Tailwind palette is switched off so
  * nothing outside the design system can sneak in.
  */
@@ -9,17 +9,13 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  --color-canvas: #f6f7fb;
+  --color-canvas: #f7f5ff;
   --color-surface: #ffffff;
-  --color-line: #e3e5ef;
-  --color-line-control: #d5d8e8;
+  --color-line: #e4e0f7;
+  --color-line-control: #cfc8ee;
   --color-ink: #1b1d2a;
   --color-muted: #5a5f7d;
-  --color-indigo-50: #eef0ff;
-  --color-indigo-600: #4f46e5;
-  --color-indigo-700: #4338ca;
-  --color-indigo-800: #3730a3;
-  --color-accent: #4f46e5;
+  --color-accent: #5b4bcf;
   --color-fill: #cfc9ff;
   --color-fill-hover: #bdb5ff;
   --color-on-fill: #2a2370;
@@ -27,11 +23,11 @@
   --color-on-tint: #3b2fa0;
   --color-panel: #dcd7ff;
   --color-on-panel: #2a2370;
-  --color-hover: #f3f4fa;
-  --color-row-hover: #fafafe;
-  --color-selected: #f5f6ff;
+  --color-hover: #f1eeff;
+  --color-row-hover: #faf8ff;
+  --color-selected: #f3f0ff;
   --color-attention: #fffbf0;
-  --color-track: #e9eaf2;
+  --color-track: #e9e5f8;
 
   --color-clear-bg: #e6f4ea;
   --color-clear-fg: #1e6b34;
@@ -42,9 +38,9 @@
   --color-waiting-bg: #eef0f6;
   --color-waiting-fg: #4a4f6a;
 
-  --color-info-bg: #eef0ff;
-  --color-info-fg: #3730a3;
-  --color-info-line: #d7dbfa;
+  --color-info-bg: #ede9ff;
+  --color-info-fg: #3b2fa0;
+  --color-info-line: #dad4fa;
   --color-warning-bg: #fff1d6;
   --color-warning-fg: #6b4000;
   --color-warning-line: #f0d79b;
@@ -65,7 +61,7 @@
 
   --color-dot-danger: #d6372a;
   --color-dot-clear: #2e9e4f;
-  --color-dot-info: #4f46e5;
+  --color-dot-info: #5b4fd6;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --radius-control: 10px;
@@ -108,17 +104,13 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-canvas: #0e1020;
-    --color-surface: #161829;
-    --color-line: #2a2d45;
-    --color-line-control: #3b3f5e;
-    --color-ink: #eceef8;
-    --color-muted: #a6abcb;
-    --color-indigo-50: #23264f;
-    --color-indigo-600: #4f46e5;
-    --color-indigo-700: #4338ca;
-    --color-indigo-800: #cbceff;
-    --color-accent: #9a95ff;
+    --color-canvas: #13111f;
+    --color-surface: #1b1830;
+    --color-line: #2e2a4a;
+    --color-line-control: #403a66;
+    --color-ink: #eeebff;
+    --color-muted: #a9a4cc;
+    --color-accent: #b7aeff;
     --color-fill: #cfc9ff;
     --color-fill-hover: #ddd8ff;
     --color-on-fill: #241d63;
@@ -126,11 +118,11 @@
     --color-on-tint: #ddd8ff;
     --color-panel: #2b2655;
     --color-on-panel: #eeebff;
-    --color-hover: #20233a;
-    --color-row-hover: #1b1e32;
-    --color-selected: #212449;
+    --color-hover: #241f40;
+    --color-row-hover: #1f1b36;
+    --color-selected: #262148;
     --color-attention: #2b2512;
-    --color-track: #2a2d45;
+    --color-track: #2e2a4a;
     --color-clear-bg: #12301d;
     --color-clear-fg: #8fdda6;
     --color-review-bg: #3a2a08;
@@ -139,9 +131,9 @@
     --color-held-fg: #ff9c92;
     --color-waiting-bg: #23263a;
     --color-waiting-fg: #b8bdd9;
-    --color-info-bg: #23264f;
-    --color-info-fg: #cbceff;
-    --color-info-line: #3b3f7e;
+    --color-info-bg: #2b2655;
+    --color-info-fg: #ddd8ff;
+    --color-info-line: #3f3977;
     --color-warning-bg: #3a2a08;
     --color-warning-fg: #f5d38a;
     --color-warning-line: #5e4513;
@@ -159,23 +151,19 @@
     --color-highlight-fg: #fff2b8;
     --color-dot-danger: #f26b5e;
     --color-dot-clear: #4cc774;
-    --color-dot-info: #8f89ff;
+    --color-dot-info: #b7aeff;
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --color-canvas: #0e1020;
-      --color-surface: #161829;
-      --color-line: #2a2d45;
-      --color-line-control: #3b3f5e;
-      --color-ink: #eceef8;
-      --color-muted: #a6abcb;
-      --color-indigo-50: #23264f;
-      --color-indigo-600: #4f46e5;
-      --color-indigo-700: #4338ca;
-      --color-indigo-800: #cbceff;
-      --color-accent: #9a95ff;
+      --color-canvas: #13111f;
+      --color-surface: #1b1830;
+      --color-line: #2e2a4a;
+      --color-line-control: #403a66;
+      --color-ink: #eeebff;
+      --color-muted: #a9a4cc;
+      --color-accent: #b7aeff;
       --color-fill: #cfc9ff;
       --color-fill-hover: #ddd8ff;
       --color-on-fill: #241d63;
@@ -183,11 +171,11 @@
       --color-on-tint: #ddd8ff;
       --color-panel: #2b2655;
       --color-on-panel: #eeebff;
-      --color-hover: #20233a;
-      --color-row-hover: #1b1e32;
-      --color-selected: #212449;
+      --color-hover: #241f40;
+      --color-row-hover: #1f1b36;
+      --color-selected: #262148;
       --color-attention: #2b2512;
-      --color-track: #2a2d45;
+      --color-track: #2e2a4a;
       --color-clear-bg: #12301d;
       --color-clear-fg: #8fdda6;
       --color-review-bg: #3a2a08;
@@ -196,9 +184,9 @@
       --color-held-fg: #ff9c92;
       --color-waiting-bg: #23263a;
       --color-waiting-fg: #b8bdd9;
-      --color-info-bg: #23264f;
-      --color-info-fg: #cbceff;
-      --color-info-line: #3b3f7e;
+      --color-info-bg: #2b2655;
+      --color-info-fg: #ddd8ff;
+      --color-info-line: #3f3977;
       --color-warning-bg: #3a2a08;
       --color-warning-fg: #f5d38a;
       --color-warning-line: #5e4513;
@@ -216,7 +204,7 @@
       --color-highlight-fg: #fff2b8;
       --color-dot-danger: #f26b5e;
       --color-dot-clear: #4cc774;
-      --color-dot-info: #8f89ff;
+      --color-dot-info: #b7aeff;
     }
   }
 }

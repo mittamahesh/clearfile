@@ -55,7 +55,7 @@ export function Tabs({ tabs, label, defaultTab, className }: TabsProps) {
               className={cx(
                 "-mb-px min-h-11 border-b-2 px-3.5 text-sm font-medium md:min-h-10",
                 selected
-                  ? "border-accent text-indigo-800"
+                  ? "border-accent text-on-tint"
                   : "border-transparent text-muted hover:text-ink",
               )}
             >

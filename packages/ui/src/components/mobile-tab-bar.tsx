@@ -11,7 +11,7 @@ export type MobileTabBarProps = {
 
 const DefaultLink: LinkComponent = (props) => <a {...props} />;
 
-const badgeTones = { info: "bg-indigo-600 text-white", danger: "bg-badge-danger text-white" };
+const badgeTones = { info: "bg-fill text-on-fill", danger: "bg-badge-danger text-white" };
 
 /** Bottom tab bar for phones. Every tab is at least 48px tall. */
 export function MobileTabBar({
@@ -34,7 +34,7 @@ export function MobileTabBar({
             aria-current={active ? "page" : undefined}
             className={cx(
               "flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] text-xs font-medium",
-              active ? "bg-indigo-50 text-indigo-800" : "text-waiting-fg",
+              active ? "bg-tint text-on-tint" : "text-waiting-fg",
             )}
           >
             <span className="relative flex">

@@ -22,6 +22,7 @@ import { NEW_FILE_TITLE } from "./new-file";
 import { createFileFromContract } from "./read-new-file";
 import { resolveField } from "./review";
 import { createDemoRuntime } from "./runtime";
+import { exportWorkspace, importWorkspace } from "./snapshot";
 
 /**
  * Hand-written model answers for the synthetic contracts in packages/fixtures. The document id is
@@ -175,6 +176,32 @@ describe("createFileFromContract", () => {
       ok: false,
       reason: "Settle these contract fields first: Purchase price, Closing date",
     });
+  });
+
+  it("survives being saved and loaded as a live workspace, with its quotes, pages and unknowns", async () => {
+    const rt = runtime();
+    const pat = rt.actAs("processor");
+    const made = await createFileFromContract(
+      rt.ctx,
+      pat,
+      new RecordedByContent([CONTRACT_ALDER_SMUDGED]),
+      { fileName: "Pasted text", pages: pagesOf(CONTRACT_ALDER_SMUDGED) },
+    );
+    if (!made.ok) throw new Error(made.reason);
+    // The saved form is plain JSON: a NUL character would be refused by the database.
+    const saved = JSON.stringify(exportWorkspace(rt.ctx));
+    expect(saved).not.toContain("\\u0000");
+    const loaded = importWorkspace(JSON.parse(saved));
+    const { fileId, documentId } = made.value;
+    const file = loaded.store.files.get(loaded.tenantId, fileId);
+    expect(file?.address).toBe("5 Alder Row, Cedar Park, TX 78613");
+    expect(file?.closingDate).toBe(UNKNOWN_CLOSING_DATE);
+    expect(loaded.ledger.readings[documentId]).toEqual(rt.ctx.ledger.readings[documentId]);
+    expect(loaded.ledger.facts[fileId]?.purchasePriceCents).toBeNull();
+    expect(loaded.audit.verify(loaded.tenantId)).toEqual({ ok: true });
+    expect(loaded.store.audit.list(loaded.tenantId).map((e) => e.action)).toContain(
+      "file.details-from-contract",
+    );
   });
 
   it("will not start a read file until the closing date is settled, and then builds real due dates", async () => {

@@ -168,10 +168,10 @@ export async function enterDetailsAction(_: TypedState, data: FormData): Promise
   const fileId = text(data, "fileId");
   await requireSession();
   const typed = typedFromForm((key) => text(data, key));
-  const result = await withWorkspace(
+  const result = await withWorkspace<NonNullable<TypedState>>(
     async (rt) =>
       enterDetailsNow(rt, await getActor(rt), typed, fileId === "" ? undefined : fileId),
-    { onConflict: (message): TypedState => ({ ok: false, message }) },
+    { onConflict: (message) => ({ ok: false, message, problems: {} }) },
   );
   revalidatePath("/", "layout");
   if (result.ok && fileId === "" && result.fileId !== undefined) {

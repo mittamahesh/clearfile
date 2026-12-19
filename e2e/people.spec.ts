@@ -54,8 +54,12 @@ test.describe("people in the app", () => {
     const added = personRow(page, email);
     await expect(added).toContainText("Added in app");
     await expect(added).toContainText("Closer");
+    // Other runs' Adas are in the same list, so the line is matched by this test's own email.
     await expect(
-      page.getByText(/Ada Example \(.*\) was added as closer, added by Max Example/),
+      page
+        .getByRole("region", { name: "Recent changes to people" })
+        .getByRole("listitem")
+        .filter({ hasText: `Ada Example (${email}) was added as closer, added by Max Example` }),
     ).toBeVisible();
     // The form is empty again, and the password goes away with Done.
     await expect(addForm(page).getByLabel("Name")).toHaveValue("");

@@ -1,3 +1,9 @@
+export {
+  accountFingerprint,
+  deriveFingerprintKey,
+  PARTIAL_INSTRUCTIONS_MESSAGE,
+  partialInstructionsProblem,
+} from "./account-fingerprint";
 export type { Attachment, InboundMail } from "./adapters";
 export { fixtureMail, mailFromFixture } from "./adapters";
 export type { ChaseLevel, ChaseOptions, ChaseResult, SendPeople } from "./chasing";

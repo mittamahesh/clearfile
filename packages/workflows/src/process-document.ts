@@ -125,10 +125,15 @@ function applyWireInstructions(ctx: WorkflowContext, reading: DocumentReading): 
   }
   state.requested = { payeeName: payee, routingNumber: routing, accountNumber: `****${last4}` };
   const verified = state.verified;
-  const same = verified !== null && sameWire(verified, state.requested);
+  // A document only gives the last four digits. If what was verified was typed in full, the last
+  // four cannot show that it is the same account, so the document counts as a change.
+  const same =
+    verified !== null && verified.fingerprint === undefined && sameWire(verified, state.requested);
   // A new ask that is not the verified one is a change. Reading the same ask again (a person
   // settled a field), or the verified instructions themselves, is not.
-  if (!same && !sameWire(previous, state.requested)) state.changedAt = ctx.deps.now();
+  // A document's ask replacing typed instructions is a new ask even when the last four match.
+  const sameAsBefore = previous?.fingerprint === undefined && sameWire(previous, state.requested);
+  if (!same && !sameAsBefore) state.changedAt = ctx.deps.now();
   if (verified !== null && !same) {
     const wasPending = state.changePending;
     state.changePending = true;

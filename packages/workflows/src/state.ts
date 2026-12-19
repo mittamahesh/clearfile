@@ -113,11 +113,20 @@ export interface InstructionDetails {
   documentId: string | null;
 }
 
+/**
+ * A keyed fingerprint of routing and the whole account number (see account-fingerprint.ts), kept
+ * next to the last four digits. Absent on older and demo data, and on instructions read from a
+ * document, which only shows the last four.
+ */
+export interface Fingerprinted {
+  fingerprint?: string;
+}
+
 /** Payment instructions for a file's payoff. Only a person can move `requested` to `verified`. */
 export interface InstructionsState {
-  verified: VerifiedInstructions | null;
+  verified: (VerifiedInstructions & Fingerprinted) | null;
   /** What a document or email now asks us to pay. Null when none has been read. */
-  requested: PaymentInstructions | null;
+  requested: (PaymentInstructions & Fingerprinted) | null;
   /** True from the moment a change is reported until a person verifies it. */
   changePending: boolean;
   changedAt: string | null;

@@ -85,9 +85,10 @@ export function saveInstructions(
   actor: User,
   fileId: string,
   input: InstructionsInput,
+  key: Buffer | null,
 ): Saved {
   return answer(
-    enterPaymentInstructions(rt.ctx, actor, fileId, input),
+    enterPaymentInstructions(rt.ctx, actor, fileId, input, key),
     ({ outcome }) => OUTCOME[outcome],
   );
 }

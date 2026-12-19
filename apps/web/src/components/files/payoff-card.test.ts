@@ -61,7 +61,7 @@ describe("PayoffCard", () => {
     const page = html(empty);
     expect(page).toContain("Where you got this number");
     expect(page).toContain("Not the wire instructions, and not an email asking for a change");
-    expect(page).toContain("Only the last four digits are kept.");
+    expect(page).toContain("Only the last four digits and a one-way fingerprint are kept");
     expect(page).toContain('autoComplete="off" spellCheck="false" name="account"');
   });
 
@@ -82,6 +82,7 @@ describe("PayoffCard", () => {
           { label: "Account", value: "•••4417" },
         ],
         entry: "Typed in by Cleo Example on Dec 17, 2026.",
+        partial: null,
       },
     });
     expect(page).toContain("Needs verifying");
@@ -94,6 +95,21 @@ describe("PayoffCard", () => {
     expect(page).toContain("Change the payoff lender");
     expect(page).toContain("Change the instructions");
     expect(page).toContain('href="/money?file=9-example-row"');
+  });
+
+  it("says plainly when only the last four digits are known", () => {
+    const page = html({
+      ...empty,
+      instructions: {
+        label: "Change held, needs verifying",
+        tone: "held",
+        detail: "These differ.",
+        rows: [{ label: "Account", value: "•••4417" }],
+        entry: null,
+        partial: "Only the last four digits of the account are known from the document.",
+      },
+    });
+    expect(page).toContain("Only the last four digits of the account are known from the document.");
   });
 
   it("shows a processor what is entered and no form at all", () => {

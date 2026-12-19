@@ -162,7 +162,7 @@ export function InstructionsForm({ model }: { model: PayoffSectionModel }) {
         inputMode="numeric"
         autoComplete="off"
         spellCheck={false}
-        hint="Digits only. Only the last four digits are kept."
+        hint="Digits only. Only the last four digits and a one-way fingerprint are kept, so a different account that ends the same still counts as a change."
         {...problem(state, "account")}
       />
       <Input

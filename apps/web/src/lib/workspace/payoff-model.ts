@@ -3,6 +3,7 @@ import { checkRoutingNumber } from "@clearfile/rules";
 import {
   type InstructionsState,
   money,
+  partialInstructionsProblem,
   readInstructionsOf,
   readingOf,
   shortDate,
@@ -33,6 +34,8 @@ export type PayoffSectionModel = {
     detail: string;
     rows: { label: string; value: string }[];
     entry: string | null;
+    /** Set when only the last four digits are known: a person must type the whole number to verify. */
+    partial: string | null;
   } | null;
   read: {
     rows: { label: string; value: string; quote: string; page: number | null }[];
@@ -102,7 +105,7 @@ function instructionsModel(
     details == null
       ? null
       : `${details.source === "typed" ? "Typed in" : "Read from the wire document and accepted"} by ${actorName(ctx, details.enteredBy)} on ${on(details.enteredAt)}.`;
-  return { label, tone, detail, rows, entry };
+  return { label, tone, detail, rows, entry, partial: partialInstructionsProblem(state) };
 }
 
 function readModel(

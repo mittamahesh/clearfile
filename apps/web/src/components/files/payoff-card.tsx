@@ -44,6 +44,9 @@ function InstructionsSummary({ model }: { model: PayoffSectionModel }) {
         <span className="text-[13px] text-muted">{instructions.detail}</span>
       </div>
       <Facts rows={instructions.rows} />
+      {instructions.partial === null ? null : (
+        <Callout tone="warning">{instructions.partial}</Callout>
+      )}
       {instructions.entry === null ? null : <Muted>{instructions.entry}</Muted>}
     </div>
   );

@@ -76,3 +76,36 @@ export const shortDate = (iso: string): string =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(
     new Date(`${iso}T00:00:00Z`),
   );
+
+/**
+ * Saves a contact (who holds a document) on a file. A live office has no screen for this yet, so a
+ * follow-up can only be drafted when the saved office already has one. It is written the way the
+ * app saves it, and the version moves on so every server reads it again.
+ */
+export async function seedContact(
+  stack: LiveStack,
+  fileId: string,
+  key: "agent" | "hoa" | "lender" | "manager" | "buyer" | "payoffLender" | "titlePlant",
+  contact: { name: string; email: string },
+): Promise<void> {
+  const [row] = await stack.database.query<{ data: Record<string, unknown> }>(
+    "select data from workspace_snapshots where tenant_id = 'office'",
+  );
+  const data = row?.data as { ledger: { $entries: Array<[string, Record<string, unknown>]> } };
+  const contacts = data.ledger.$entries.find(([name]) => name === "contacts")?.[1] ?? {};
+  contacts[fileId] = { ...(contacts[fileId] as object | undefined), [key]: contact };
+  await stack.database.query(
+    "update workspace_snapshots set data = $1::jsonb, version = version + 1 where tenant_id = 'office'",
+    [JSON.stringify(data)],
+  );
+}
+
+/** The saved drafts, straight from the database: what was really kept, not what a screen says. */
+export async function savedDrafts(
+  stack: LiveStack,
+): Promise<Array<{ status: string; to: string; sentAt?: string }>> {
+  const [row] = await stack.database.query<{
+    drafts: Array<{ status: string; to: string; sentAt?: string }>;
+  }>("select data->'drafts' as drafts from workspace_snapshots where tenant_id = 'office'");
+  return row?.drafts ?? [];
+}

@@ -62,7 +62,10 @@ for (const zone of ["Asia/Kolkata", "America/Chicago", "Pacific/Auckland"]) {
     // Just done, so it is "Today", at the time on the viewer's clock (not the server's UTC).
     const minutes = stampMinutes(text);
     expect(minutes, text).not.toBeNull();
-    expect(apart(minutes ?? 0, minutesNow(zone)), `${text} vs the clock in ${zone}`).toBeLessThanOrEqual(3);
+    expect(
+      apart(minutes ?? 0, minutesNow(zone)),
+      `${text} vs the clock in ${zone}`,
+    ).toBeLessThanOrEqual(3);
     await context.close();
   });
 }

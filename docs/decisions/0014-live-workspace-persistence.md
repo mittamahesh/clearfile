@@ -20,3 +20,11 @@ Status: accepted
 - **Outbox.** The demo `OutboxSender` is not saved. Nothing is sent from a live workspace until a real sender is wired with its own record.
 - **No row-level security, no per-record audit table** (decision 0003 still lists both for later).
 - **Backups** are Neon's point-in-time restore. See `docs/deploy-vercel.md`.
+
+## How the web app uses it
+
+- `WORKSPACE_MODE=live` selects it; unset is the demo, unchanged. A live workspace needs sign-in, a Postgres address (`DATABASE_URL`, or `POSTGRES_URL`) and starts empty. Anything missing answers 503 ("Live mode is on but the database is not set up."), never a fallback to memory (`proxy.ts`, `lib/live-mode.ts`).
+- `lib/live-workspace.ts` holds one pool and one session per server process. `getWorkspace()` gives a page a fresh copy per request (never saved, so a read cannot write). Every action that writes goes through `withWorkspace` (`lib/with-workspace.ts`): run on a fresh copy, save with compare-and-swap, answer a lost race with the plain sentence. The sign-in audit entries use the same path and retry, because they have no effect outside the workspace.
+- The signed-in person is the office's own record for their email (`livePersonId`), so the audit trail names them. Two people with the same role stay two people.
+- The client status page creates its link user while rendering. In a live workspace that copy is never saved and the user is made again on the next view, so it is harmless.
+- Money actions are off until their change is reviewed: the money screens read, and the money-gate actions refuse because `getRuntime()` (the demo's synchronous workspace) refuses in live mode.

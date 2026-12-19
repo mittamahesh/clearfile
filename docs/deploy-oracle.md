@@ -173,7 +173,7 @@ It builds the image for ARM (`linux/arm64`, which an Apple-silicon Mac does nati
 takes several minutes), keeps the image that was running as `clearfile-web:oracle-prev`, streams the
 new one to the VM, copies `compose.yaml` and `Caddyfile`, starts everything, and then checks:
 
-- `https://<site>/api/health` answers `{"status":"ok"}` (it retries for up to 2 minutes while the free
+- `https://<site>/api/health` answers with `"status":"ok"` (it retries for up to 2 minutes while the free
   certificate is issued),
 - `http://<site>/` redirects to `https://`,
 - `https://<site>/` answers `307` to `/login`, which proves sign-in is on.

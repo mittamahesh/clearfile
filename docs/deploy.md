@@ -7,14 +7,18 @@ you can use a terminal but have not run a server before. Read "Before you start"
 
 **One container, exactly one copy.** The app keeps everything (demo files, uploaded PDFs' text, the
 review decisions, the audit trail) in the server's memory (`docs/decisions/0003-persistence.md`).
-There is no database yet. That has three consequences:
+There is no database in this mode (the demo). That has three consequences:
 
 - A restart, a crash or a new deploy **empties it**. The demo goes back to its starting data and
   every uploaded document is gone. That is fine for a demo. It is not fine for real work.
 - A second copy would have its own, different memory. Two people could see two different truths. So
   the host must be told: one machine, no autoscaling, no "scale to zero", no blue-green deploys.
 - Serverless hosts (Vercel functions, Lambda and the like) run many short-lived copies. They do not
-  fit this app. See `docs/decisions/0010-one-container.md`.
+  fit the demo. See `docs/decisions/0010-one-container.md`.
+
+A **live workspace** (`WORKSPACE_MODE=live`) is different: it saves to Postgres, starts empty, and is
+the same on every copy, so it is the mode for a host with many copies. It is set up in
+`docs/deploy-vercel.md` ("Live mode"). Everything below describes the demo in one container.
 
 **Sign-in comes first.** The app runs behind its own sign-in (`AUTH_MODE=password`, set in the image;
 `docs/decisions/0011-sign-in.md`). With no `SESSION_SECRET` or no valid user it answers every page with
@@ -33,8 +37,8 @@ One image, built from the `Dockerfile` in the repo root:
 - Only the built server, its static files and the few packages it needs. About 480 MB on disk (112 MB compressed), most of it Node and the base system.
 - Runs as the unprivileged `node` user. It writes nothing to disk, so it also runs with a read-only
   filesystem (`docker run --read-only --tmpfs /tmp`). The `/tmp` folder is only there for Node itself.
-- Listens on port 3000 on every address. `GET /api/health` answers `{"status":"ok"}` with no sign-in
-  and no other detail. The image has a built-in health check that calls it.
+- Listens on port 3000 on every address. `GET /api/health` answers `{"status":"ok","mode":"demo","database":"not-configured"}` with no
+  sign-in and no other detail. The image has a built-in health check that calls it.
 - Needs about 1 GB of memory (drawing a scanned page and reading a 25 MB PDF).
 
 Try it on your own computer first (Docker must be running):
@@ -150,7 +154,7 @@ puts an older build back. The data is lost again.
 - [ ] The address starts with `https://` and an `http://` address redirects to it. Share only that.
 - [ ] You can sign in with the test user, and without signing in you get the sign-in page (not data).
 - [ ] You made exactly **one** test user, with a strong password you keep in a password manager.
-- [ ] `https://<app>/api/health` answers `{"status":"ok"}` and shows nothing else.
+- [ ] `https://<app>/api/health` answers `"status":"ok"` (with the mode and the database word) and shows nothing else.
 - [ ] You uploaded a **synthetic** PDF (made-up names and numbers) and it was read and reviewed.
 - [ ] You read the privacy notice next to the upload control and it says what the data does.
 - [ ] The AI provider's plan is confirmed **not to train on inputs**, in writing, for this account.

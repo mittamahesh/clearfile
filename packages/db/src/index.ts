@@ -5,7 +5,7 @@ export { MIGRATIONS } from "./migrations";
 export type { PgConnection } from "./pg-query";
 export { connectPg } from "./pg-query";
 export type { QueryFn } from "./postgres-repository";
-export { createPostgresSnapshotRepository } from "./postgres-repository";
+export { createPostgresSnapshotRepository, ensureSchema } from "./postgres-repository";
 export type {
   RepositoryOptions,
   SaveOutcome,
@@ -14,6 +14,16 @@ export type {
   StoredSnapshot,
 } from "./types";
 export { NO_SNAPSHOT_YET, UnsupportedSchemaError } from "./types";
+export type {
+  AddUserOutcome,
+  ChangeRoleOutcome,
+  NewStoredUser,
+  RemoveUserOutcome,
+  StoredRole,
+  StoredUser,
+  UserRepository,
+} from "./user-repository";
+export { createPostgresUserRepository, STORED_ROLES } from "./user-repository";
 export type {
   OpenWorkspace,
   WorkspaceCodec,

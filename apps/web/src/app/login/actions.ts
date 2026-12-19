@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { recordFailedSignIn, recordSignedIn, recordSignedOut } from "../../lib/auth/audit";
 import { currentAuthConfig, SIGN_IN_NOT_SET_UP } from "../../lib/auth/config";
 import { currentSession } from "../../lib/auth/current";
+import { signInLookup } from "../../lib/auth/live-directory";
 import { attemptLogin, loginThrottle, TOO_MANY_ATTEMPTS, WRONG_LOGIN } from "../../lib/auth/login";
 import { safeNextPath } from "../../lib/auth/next-path";
-import { isSecure, SESSION_COOKIE, sessionCookieSettings } from "../../lib/auth/session";
+import { SESSION_COOKIE, secureCookieFor, sessionCookieSettings } from "../../lib/auth/session";
 import { clientAddress } from "../../lib/auth/throttle";
 
 /** What the sign-in form shows after a try. The email comes back so it is not typed twice. */
@@ -18,13 +19,6 @@ const text = (data: FormData, key: string): string => {
   const value = data.get(key);
   return typeof value === "string" ? value.slice(0, MAX_FIELD) : "";
 };
-
-/** Secure when the request came over https (as the proxy or framework says) and in production. */
-const secureFor = (sent: { get(name: string): string | null }): boolean =>
-  isSecure({
-    nodeEnv: process.env.NODE_ENV,
-    protocol: sent.get("x-forwarded-proto")?.split(",")[0]?.trim(),
-  });
 
 /**
  * Signs a person in. Every failure gets the same words, and a blocked email or address gets one
@@ -45,6 +39,7 @@ export async function loginAction(_: LoginState, data: FormData): Promise<LoginS
     address: clientAddress(sent.get("x-forwarded-for"), process.env.TRUST_PROXY),
     email,
     password: text(data, "password"),
+    lookup: signInLookup(config),
   });
   if (!result.ok) {
     await recordFailedSignIn(result.fingerprint, result.reason, now);
@@ -53,7 +48,7 @@ export async function loginAction(_: LoginState, data: FormData): Promise<LoginS
   (await cookies()).set(
     SESSION_COOKIE,
     result.token,
-    sessionCookieSettings(result.session.payload, now, secureFor(sent)),
+    sessionCookieSettings(result.session.payload, now, secureCookieFor(sent)),
   );
   await recordSignedIn(result.session);
   redirect(safeNextPath(text(data, "next")));
@@ -67,7 +62,7 @@ export async function logoutAction(): Promise<void> {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    secure: secureFor(await headers()),
+    secure: secureCookieFor(await headers()),
     maxAge: 0,
   });
   if (session !== null) await recordSignedOut(session);

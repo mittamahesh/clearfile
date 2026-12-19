@@ -24,6 +24,7 @@ export async function freshDatabase(): Promise<void> {
   testDb.down = false;
   testDb.beforeSave = null;
   await testDb.pglite.query("drop table if exists workspace_snapshots");
+  await testDb.pglite.query("drop table if exists app_users");
 }
 
 /**

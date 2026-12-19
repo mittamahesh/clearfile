@@ -12,6 +12,7 @@ import {
 import type { Metadata } from "next";
 import { ActAsSwitcher } from "../../../components/act-as";
 import { PageHeader } from "../../../components/page-header";
+import { PeoplePanel } from "../../../components/people/people-panel";
 import { ResetDemo } from "../../../components/reset-demo";
 import { SignedInPanel } from "../../../components/sign-out";
 import { ThemeSwitcher } from "../../../components/theme-switcher";
@@ -64,6 +65,7 @@ export default async function SettingsPage() {
           />
         </Card>
       )}
+      <PeoplePanel />
       <Card as="section" aria-labelledby="appearance" padding="lg">
         <h2 id="appearance" className="m-0 mb-1 text-base font-medium">
           Appearance

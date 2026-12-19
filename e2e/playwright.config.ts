@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 import { hashPassword } from "../apps/web/src/lib/auth/password.ts";
 import { AUTH_PASSWORD, AUTH_PEOPLE, AUTH_PORT } from "./auth-fixtures";
+import { E2E_DATABASE_PORT, E2E_DATABASE_URL, PEOPLE_PORT } from "./people-fixtures";
 
 const PORT = 3100;
 /** A second copy of the app with live AI switched on (with a made-up key), for the upload checks. */
@@ -99,6 +100,29 @@ export default defineConfig({
         // No database address, on purpose, and none inherited from the machine this runs on.
         DATABASE_URL: "",
         POSTGRES_URL: "",
+      },
+    },
+    {
+      // A throwaway Postgres for the live copy below: pglite behind a local socket. Nothing real.
+      command: "node test-database.ts",
+      port: E2E_DATABASE_PORT,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // A live workspace on that database, with sign-in on and the three made-up people. People
+      // added in the app are saved in it. AI stays in recorded mode, so nothing leaves the machine.
+      command: `pnpm --filter @clearfile/web exec next start -p ${PEOPLE_PORT}`,
+      url: `http://localhost:${PEOPLE_PORT}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: {
+        WORKSPACE_MODE: "live",
+        AUTH_MODE: "password",
+        SESSION_SECRET: randomBytes(48).toString("base64"),
+        CLEARFILE_USERS: authUsers,
+        DATABASE_URL: E2E_DATABASE_URL,
+        OFFICE_NAME: "Example Title Office",
       },
     },
   ],

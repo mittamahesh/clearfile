@@ -38,6 +38,22 @@ function toVersion(value: unknown): number {
 }
 
 /**
+ * Creates every table that is missing (the snapshots and the people added in the app). Safe to run
+ * on every start, and from several servers at once.
+ */
+export async function ensureSchema(query: QueryFn): Promise<void> {
+  for (const statement of MIGRATIONS) {
+    try {
+      await query(statement);
+    } catch {
+      // Two servers starting for the first time can both try to create the table, and the
+      // loser gets a duplicate error. The second try is then a no-op, or fails for real.
+      await query(statement);
+    }
+  }
+}
+
+/**
  * Snapshots in the `workspace_snapshots` table. It works with any driver that can run a
  * parameterised statement (`pg` in the app, pglite in tests). It never names a prepared
  * statement, so it is safe behind a pooled connection (Neon, PgBouncer).
@@ -48,17 +64,7 @@ export function createPostgresSnapshotRepository(
 ): SnapshotRepository {
   const writable = { ...options, supportedSchemas: [options.currentSchema] };
   return {
-    async ensureSchema() {
-      for (const statement of MIGRATIONS) {
-        try {
-          await query(statement);
-        } catch {
-          // Two servers starting for the first time can both try to create the table, and the
-          // loser gets a duplicate error. The second try is then a no-op, or fails for real.
-          await query(statement);
-        }
-      }
-    },
+    ensureSchema: () => ensureSchema(query),
     async ping() {
       await query("select 1 as ok");
     },

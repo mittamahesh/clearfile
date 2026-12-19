@@ -3,6 +3,7 @@ import { can, verifyChain } from "@clearfile/core";
 import { getEmail, listEmails } from "@clearfile/fixtures";
 import {
   approveAndMarkSent,
+  approveDraftOnly,
   type DemoRuntime,
   fixtureMail,
   openDrafts,
@@ -101,15 +102,25 @@ export async function runChasingNow(
   if (!can(actor, "draft:create", { tenantId: rt.ctx.tenantId })) {
     return refused(`A ${ROLE_LABEL[actor.role].toLowerCase()} cannot draft messages.`);
   }
+  const noContact: string[] = [];
   const made = await runChasing(rt.ctx, rt.ctx.deps.now(), rt.transport, {
     author: actor,
     ...(fileId === undefined ? {} : { fileId }),
+    onNoContact: (requirement) => noContact.push(requirement.id),
   });
-  return made.length === 0
-    ? done("Nothing to chase right now. Every late item already has a follow-up.")
-    : done(
-        `Drafted ${plural(made.length, "follow-up")}. Nothing is sent until someone else approves.`,
-      );
+  // A late item with nobody saved to write to cannot be drafted: say so, never "all followed up".
+  const nobody = (n: number) =>
+    `No contact is saved for who holds ${plural(n, "item")} that need${n === 1 ? "s" : ""} chasing, so there is nobody to write to yet.`;
+  if (made.length === 0) {
+    return noContact.length === 0
+      ? done("Nothing to chase right now. Every late item already has a follow-up.")
+      : done(`Nothing was drafted. ${nobody(noContact.length)}`);
+  }
+  return done(
+    `Drafted ${plural(made.length, "follow-up")}. Nothing is sent until someone else approves.${
+      noContact.length === 0 ? "" : ` ${nobody(noContact.length)}`
+    }`,
+  );
 }
 
 /**
@@ -121,11 +132,27 @@ export async function approveFollowUp(
   actor: User,
   draftId: string,
 ): Promise<ActionResult> {
-  const draft = openDrafts(rt.ctx).find((d) => d.id === draftId);
+  const draft = openDrafts(rt.ctx).find((d) => d.id === draftId && d.status === "draft");
   if (draft === undefined) return refused("That follow-up is no longer waiting for approval.");
   const requester = rt.ctx.store.users.get(rt.ctx.tenantId, draft.createdBy);
   if (requester === undefined)
     return refused("The person who wrote this draft is not on the team.");
+  const name = draft.to.split("<")[0]?.trim() ?? draft.to;
+  if (rt.workspace === "live") {
+    // Nothing can be mailed from a live office yet. The approval is real and is kept; the message
+    // stays here as approved, and is never marked sent.
+    const approved = approveDraftOnly(rt.ctx, draftId, { requester, approver: actor });
+    if (approved.ok) {
+      return done(
+        `Approved. It was not sent: this office cannot send email yet, so the message to ${name} stays here, approved.`,
+      );
+    }
+    return refused(
+      requester.id === actor.id
+        ? `${approved.reason}. ${requester.name} wrote this draft, so someone else has to approve it.`
+        : approved.reason,
+    );
+  }
   const sent = await approveAndMarkSent(
     rt.ctx,
     draftId,
@@ -134,7 +161,7 @@ export async function approveFollowUp(
   );
   if (sent.ok) {
     return done(
-      `Approved and sent to ${draft.to.split("<")[0]?.trim() ?? draft.to}. This demo keeps a copy in the outbox instead of mailing it.`,
+      `Approved and sent to ${name}. This demo keeps a copy in the outbox instead of mailing it.`,
     );
   }
   return refused(

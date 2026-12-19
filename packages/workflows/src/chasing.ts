@@ -72,6 +72,11 @@ export interface ChaseOptions {
   /** Also draft a first request for requirements that are not due yet and were never asked for. */
   initialRequests?: boolean;
   author?: User;
+  /**
+   * Called for a requirement that is due for a chase but has nobody saved to write to, so no draft
+   * could be made. Lets a screen say why nothing happened instead of saying nothing is late.
+   */
+  onNoContact?: (requirement: Requirement) => void;
 }
 
 function contactFor(ctx: WorkflowContext, fileId: string, key: ContactKey): Contact | undefined {
@@ -191,7 +196,10 @@ export async function runChasing(
       );
       if (level === null) continue;
       const context = buildChaseContext(ctx, file, req, level, nowIso, author);
-      if (context === null) continue;
+      if (context === null) {
+        options.onNoContact?.(req);
+        continue;
+      }
       const written = await draftMessage(context, transport);
       const saved = createDraft(ctx, author, {
         fileId: file.id,
@@ -248,6 +256,22 @@ export interface SendPeople {
 }
 
 /**
+ * Asks for the approval, records it and links it to the draft. The draft is then `approved` and
+ * still not sent. Any refusal along the way stops the chain and the draft stays a draft.
+ */
+export function approveDraftOnly(
+  ctx: WorkflowContext,
+  draftId: string,
+  people: Pick<SendPeople, "requester" | "approver">,
+): Result<DraftMessage> {
+  const asked = requestApproval(ctx, people.requester, { type: "draft", id: draftId }, 1);
+  if (!asked.ok) return refuse(asked.reason);
+  const approved = recordApproval(ctx, people.approver, asked.value.id);
+  if (!approved.ok) return refuse(approved.reason);
+  return approveDraft(ctx, people.approver, draftId, asked.value.id);
+}
+
+/**
  * The only path from draft to "sent": request approval, record it, link it to the draft, mark
  * the draft sent, then hand it to the `Sender`. With the demo's `OutboxSender` nothing leaves
  * the machine. Any refusal along the way stops the chain and the draft stays a draft.
@@ -258,11 +282,7 @@ export async function approveAndMarkSent(
   people: SendPeople,
   sender: Sender,
 ): Promise<Result<DraftMessage>> {
-  const asked = requestApproval(ctx, people.requester, { type: "draft", id: draftId }, 1);
-  if (!asked.ok) return refuse(asked.reason);
-  const approved = recordApproval(ctx, people.approver, asked.value.id);
-  if (!approved.ok) return refuse(approved.reason);
-  const linked = approveDraft(ctx, people.approver, draftId, asked.value.id);
+  const linked = approveDraftOnly(ctx, draftId, people);
   if (!linked.ok) return refuse(linked.reason);
   const sent = markDraftSent(ctx, people.sender, draftId);
   if (!sent.ok) return refuse(sent.reason);

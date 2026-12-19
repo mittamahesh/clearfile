@@ -1,7 +1,13 @@
 export type { Attachment, InboundMail } from "./adapters";
 export { fixtureMail, mailFromFixture } from "./adapters";
 export type { ChaseLevel, ChaseOptions, ChaseResult, SendPeople } from "./chasing";
-export { approveAndMarkSent, chaseLevelFor, openDrafts, runChasing } from "./chasing";
+export {
+  approveAndMarkSent,
+  approveDraftOnly,
+  chaseLevelFor,
+  openDrafts,
+  runChasing,
+} from "./chasing";
 export { createDemoTransport } from "./demo-recordings";
 export { PAYOFF_VARIANCE_LIMIT_CENTS, PER_DIEM_TOLERANCE_CENTS } from "./document-checks";
 export { money, shortDate } from "./format";

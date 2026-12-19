@@ -81,7 +81,7 @@ test("when someone else approves, says nothing was mailed and does not call it s
   await expect(followUps.getByText("Sent", { exact: true })).toHaveCount(0);
   await expect(followUps.getByText("Approved, not sent")).toBeVisible();
   await expect(followUps.getByRole("button", { name: /Approve and send/ })).toHaveCount(0);
-  await expect(followUps).toContainText("0 waiting for approval");
+  await expect(followUps).toContainText("Nothing waiting");
 
   // It is not counted as waiting for approval, nor as sent, on the reports.
   await page.goto(`${stack.url}/reports`);

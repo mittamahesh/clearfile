@@ -152,6 +152,38 @@ describe("enterFileDetails", () => {
     });
   });
 
+  it("keeps the lender and any other party it did not edit, with the phone kept for call-backs", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const made = enterFileDetails(rt.ctx, pat, typed({ seller: "" }));
+    if (!made.ok) throw new Error(made.reason);
+    const id = made.value.fileId;
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, id);
+    if (file === undefined) throw new Error("no file");
+    const lender = { role: "payoffLender" as const, name: "Harbor Example", phone: "555-010-0188" };
+    const agent = { role: "agent" as const, name: "Ava Example" };
+    rt.ctx.store.files.put(rt.ctx.tenantId, { ...file, parties: [...file.parties, lender, agent] });
+    const again = enterFileDetails(
+      rt.ctx,
+      pat,
+      typed({ buyer: "Priya N. Natarajan", seller: "Tomas Brandvold" }),
+      id,
+    );
+    expect(again.ok).toBe(true);
+    const parties = rt.ctx.store.files.get(rt.ctx.tenantId, id)?.parties ?? [];
+    expect(parties).toEqual([
+      { role: "buyer", name: "Priya N. Natarajan" },
+      { role: "seller", name: "Tomas Brandvold" },
+      lender,
+      agent,
+    ]);
+    // Clearing the buyer removes the buyer, and only the buyer.
+    enterFileDetails(rt.ctx, pat, typed({ buyer: "", seller: "Tomas Brandvold" }), id);
+    expect((rt.ctx.store.files.get(rt.ctx.tenantId, id)?.parties ?? []).map((p) => p.role)).toEqual(
+      ["seller", "payoffLender", "agent"],
+    );
+  });
+
   it("refuses to start while the closing date is unknown, builds nothing, then starts once it is set", () => {
     const rt = createDemoRuntime({ env: {} });
     const pat = rt.actAs("processor");

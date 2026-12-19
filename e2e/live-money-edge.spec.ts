@@ -329,7 +329,7 @@ test.describe("two people at once", () => {
     await cleo.page.goto(`/files/${slugOf(address)}`);
     const activity = cleo.page.getByRole("region", { name: "Activity" });
     await expect(
-      activity.getByRole("listitem").filter({ hasText: "money release authorised on" }),
+      activity.getByRole("listitem").filter({ hasText: "Authorised the release of the payoff" }),
     ).toHaveCount(1);
     await openRelease(pat.page, address);
     await expect(

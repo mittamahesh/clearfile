@@ -73,6 +73,9 @@ function readText(ctx: WorkflowContext, event: AuditEvent): string {
   return `Read the ${name} three times. ${accepted} of ${fields.length} values were accepted.`;
 }
 
+/** A person's note as the end of a sentence: one full stop, never two. */
+const sentence = (text: string): string => `${text.trim().replace(/[.\s]+$/, "")}.`;
+
 /** One plain sentence for an audit event. The actor is shown beside it, not inside it. */
 export function describeEvent(ctx: WorkflowContext, event: AuditEvent): string {
   const after = event.after ?? "";
@@ -125,6 +128,14 @@ export function describeEvent(ctx: WorkflowContext, event: AuditEvent): string {
       return `Recorded a call-back: ${after}.`;
     case "money.instructions-verified":
       return `Verified new payment instructions: ${after}.`;
+    // The money gate's own events (apps/web/src/features/money-gate/gate-commands.ts). Their names
+    // are written here as text because the activity feed must not depend on a feature folder.
+    case "money.release-authorised":
+      return "Authorised the release of the payoff. The bank portal sends the funds.";
+    case "money.call-back-noted":
+      return after === ""
+        ? "Added a note about the call."
+        : `Noted from the call: ${sentence(after)}`;
     case "settlement.cure-credit-added":
       return `Added a credit: ${after}.`;
     case "settlement.signed-off":

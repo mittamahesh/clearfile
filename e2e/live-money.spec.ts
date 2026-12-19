@@ -145,12 +145,15 @@ test.describe("the money release, start to finish", () => {
     ).toHaveCount(1);
     await expect(row(NAMES.closer, "Recorded a call-back: called a number on file")).toHaveCount(1);
     await expect(
+      row(NAMES.closer, "Noted from the call: Spoke with a payoff specialist."),
+    ).toHaveCount(1);
+    await expect(
       row(NAMES.closer, "Verified new payment instructions: account ending 4417"),
     ).toHaveCount(1);
     await expect(row(NAMES.processor, "Asked for approval")).toHaveCount(1);
     await expect(row(NAMES.closer, "Approved (pending 1/2)")).toHaveCount(1);
     await expect(row(NAMES.manager, "Approved (approved 2/2)")).toHaveCount(1);
-    await expect(row(NAMES.manager, "money release authorised on")).toHaveCount(1);
+    await expect(row(NAMES.manager, "Authorised the release of the payoff")).toHaveCount(1);
     await expect(activity.getByText(/sent/i)).toHaveCount(0);
     expect(await mainText(cleo.page)).not.toContain(DEMO_DAY);
     // The saved chain still links, event to event, after all those saves.

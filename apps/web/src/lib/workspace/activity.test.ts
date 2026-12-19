@@ -118,6 +118,18 @@ describe("describeEvent and eventFileId", () => {
     expect(
       say({ action: "requirement.satisfied", subject: { type: "requirement", id: "nope" } }),
     ).toBe("A requirement is satisfied: a requirement.");
+    expect(say({ action: "money.release-authorised", after: "all seven checks passed" })).toBe(
+      "Authorised the release of the payoff. The bank portal sends the funds.",
+    );
+    expect(say({ action: "money.call-back-noted", after: "Spoke with a specialist." })).toBe(
+      "Noted from the call: Spoke with a specialist.",
+    );
+    expect(say({ action: "money.call-back-noted", after: "Left a message" })).toBe(
+      "Noted from the call: Left a message.",
+    );
+    expect(say({ action: "money.call-back-noted", after: "" })).toBe(
+      "Added a note about the call.",
+    );
     expect(say({ action: "something.new-thing" })).toBe("something new thing on 123 Maple St.");
     expect(say({ action: "something.else", subject: { type: "tenant", id: "t" } })).toBe(
       "something else on no file.",

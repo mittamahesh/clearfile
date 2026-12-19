@@ -15,6 +15,7 @@ export const ACTIONS = [
   "money:prepare",
   "money:callback",
   "money:approve",
+  "payoff:enter",
   "audit:read",
   "status:read",
 ] as const;
@@ -47,6 +48,9 @@ const CLOSER: Action[] = [
   "requirement:waive",
   "settlement:signoff",
   "money:approve",
+  // The payoff lender, the phone kept for call-backs and the payment instructions decide where
+  // money may go, so only the people who approve money enter them.
+  "payoff:enter",
   "audit:read",
 ];
 

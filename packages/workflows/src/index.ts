@@ -47,6 +47,26 @@ export {
   NEW_FILE_TITLE,
   openNewFile,
 } from "./new-file";
+export type {
+  InstructionsField,
+  InstructionsInput,
+  LenderField,
+  LenderInput,
+} from "./payoff-checks";
+export { checkInstructions, checkLender, checkPayoffAmount } from "./payoff-checks";
+export type { EntryResult } from "./payoff-details";
+export {
+  enterPayoffAmount,
+  enterPayoffLender,
+  mayEnterPayoff,
+  PAYOFF_ENTRY_REFUSAL,
+} from "./payoff-details";
+export type { InstructionsOutcome, ReadInstructions } from "./payoff-instructions";
+export {
+  acceptReadInstructions,
+  enterPaymentInstructions,
+  readInstructionsOf,
+} from "./payoff-instructions";
 export type { ProcessOptions } from "./process-document";
 export { processDocument, TYPE_MISMATCH_MESSAGE, TYPE_UNCHECKED_MESSAGE } from "./process-document";
 export { fileSummaries, processInbound } from "./process-inbound";
@@ -75,7 +95,7 @@ export {
 } from "./snapshot";
 export { SnapshotEncodeError } from "./snapshot-codec";
 export type * from "./state";
-export { SYSTEM_ACTOR, UNFILED } from "./state";
+export { readingOf, SYSTEM_ACTOR, UNFILED } from "./state";
 export type { UploadedPdf } from "./uploads";
 export {
   addUploadedPdf,

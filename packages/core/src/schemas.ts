@@ -35,6 +35,11 @@ export const PartySchema = z.object({
   name: z.string().min(1),
   /** A phone number kept on the file, for call-back checks. Never one taken from an email. */
   phone: z.string().optional(),
+  /** Who typed that phone number in, and when. A number nobody typed in has no entry here. */
+  phoneEnteredBy: id.optional(),
+  phoneEnteredAt: isoTime.optional(),
+  /** Where the person got the number. It is never the payment instructions or an email. */
+  phoneSource: z.string().optional(),
 });
 export type Party = z.infer<typeof PartySchema>;
 

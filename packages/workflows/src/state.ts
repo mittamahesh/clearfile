@@ -100,6 +100,19 @@ export interface Contact {
 export type ContactKey =
   "hoa" | "payoffLender" | "lender" | "titlePlant" | "agent" | "buyer" | "manager";
 
+/** Where a file's payment instructions came from and who put them there (never the account number). */
+export interface InstructionDetails {
+  /** A person typed them in, or a person accepted what the AI read from a wire document. */
+  source: "typed" | "wire-document";
+  bankName: string | null;
+  /** The phone printed on the instructions. For reference only: a call-back never uses it. */
+  phoneOnInstructions: string | null;
+  /** The user id of the person who typed or accepted them, and when. */
+  enteredBy: string;
+  enteredAt: string;
+  documentId: string | null;
+}
+
 /** Payment instructions for a file's payoff. Only a person can move `requested` to `verified`. */
 export interface InstructionsState {
   verified: VerifiedInstructions | null;
@@ -110,6 +123,8 @@ export interface InstructionsState {
   changedAt: string | null;
   callBack: CallBackRecord | null;
   releaseApprovalId: string | null;
+  /** Who entered the current `requested` instructions. Absent on files saved before this was kept. */
+  details?: InstructionDetails | null;
 }
 
 export interface ChaseRecord {
@@ -149,6 +164,8 @@ export interface FileFacts {
   settlementSignoff: { userId: string; at: string } | null;
   /** The purchase price a person typed in when the file was started by hand, in cents. */
   purchasePriceCents?: number | null;
+  /** Who typed `payoffEstimateCents` in, and when. Absent when it came from the order. */
+  payoffEnteredBy?: { userId: string; at: string } | null;
 }
 
 export interface TrustAccount {

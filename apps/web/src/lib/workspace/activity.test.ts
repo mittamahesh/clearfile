@@ -130,6 +130,17 @@ describe("describeEvent and eventFileId", () => {
     expect(say({ action: "money.call-back-noted", after: "" })).toBe(
       "Added a note about the call.",
     );
+    expect(say({ action: "payoff.lender-entered", after: "Harbor (entered by Cleo)" })).toBe(
+      "Payoff lender: Harbor (entered by Cleo).",
+    );
+    expect(say({ action: "payoff.amount-entered", after: "$1.00 (entered by Cleo)" })).toBe(
+      "Payoff amount: $1.00 (entered by Cleo).",
+    );
+    for (const action of ["payoff.instructions-entered", "payoff.instructions-accepted"]) {
+      expect(say({ action, after: "account ending 4417" })).toBe(
+        "Payment instructions. account ending 4417.",
+      );
+    }
     expect(say({ action: "something.new-thing" })).toBe("something new thing on 123 Maple St.");
     expect(say({ action: "something.else", subject: { type: "tenant", id: "t" } })).toBe(
       "something else on no file.",

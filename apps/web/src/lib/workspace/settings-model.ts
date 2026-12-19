@@ -27,6 +27,7 @@ const ACTION_WORDS: Record<Action, string> = {
   "money:prepare": "Prepare a release of money",
   "money:callback": "Record a call-back and verify instructions",
   "money:approve": "Approve a release of money",
+  "payoff:enter": "Enter the payoff lender, its phone number and the payment instructions",
   "audit:read": "Read and verify the audit trail",
   "status:read": "Open a client status link",
 };

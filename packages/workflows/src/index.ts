@@ -5,7 +5,7 @@ export { approveAndMarkSent, chaseLevelFor, openDrafts, runChasing } from "./cha
 export { createDemoTransport } from "./demo-recordings";
 export { PAYOFF_VARIANCE_LIMIT_CENTS, PER_DIEM_TOLERANCE_CENTS } from "./document-checks";
 export { money, shortDate } from "./format";
-export { startFile, uploadDocument } from "./intake";
+export { isRequiredContractField, startFile, uploadDocument } from "./intake";
 export type { LivePerson } from "./live";
 export {
   createLiveWorkspace,
@@ -45,6 +45,8 @@ export { processDocument, TYPE_MISMATCH_MESSAGE, TYPE_UNCHECKED_MESSAGE } from "
 export { fileSummaries, processInbound } from "./process-inbound";
 export type { QueueEntry } from "./queue-sync";
 export { openQueue, resolveQueueItem, syncQueue } from "./queue-sync";
+export type { ContractSource, NewFileRead } from "./read-new-file";
+export { createFileFromContract, READ_FAILED_MESSAGE } from "./read-new-file";
 export { resolveField, resolveReview } from "./review";
 export type { AiMode, DemoRuntime } from "./runtime";
 export { createDemoRuntime } from "./runtime";
@@ -68,4 +70,10 @@ export { SnapshotEncodeError } from "./snapshot-codec";
 export type * from "./state";
 export { SYSTEM_ACTOR, UNFILED } from "./state";
 export type { UploadedPdf } from "./uploads";
-export { addUploadedPdf, holdForPerson, unreadableQueueId } from "./uploads";
+export {
+  addUploadedPdf,
+  flagNeedsPerson,
+  holdForPerson,
+  recordUnread,
+  unreadableQueueId,
+} from "./uploads";

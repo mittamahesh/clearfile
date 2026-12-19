@@ -38,7 +38,9 @@ One image, built from the `Dockerfile` in the repo root:
 - Runs as the unprivileged `node` user. It writes nothing to disk, so it also runs with a read-only
   filesystem (`docker run --read-only --tmpfs /tmp`). The `/tmp` folder is only there for Node itself.
 - Listens on port 3000 on every address. `GET /api/health` answers `{"status":"ok","mode":"demo","database":"not-configured"}` with no
-  sign-in and no other detail. The image has a built-in health check that calls it.
+  sign-in and no other detail. The image has a built-in health check that calls it. For an uptime
+  monitor use `GET /api/health?deep=1`, which answers 503 when a live office's database is down
+  (see `docs/deploy-vercel.md`).
 - Needs about 1 GB of memory (drawing a scanned page and reading a 25 MB PDF).
 
 Try it on your own computer first (Docker must be running):

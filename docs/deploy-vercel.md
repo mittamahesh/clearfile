@@ -102,6 +102,18 @@ office is never open to anyone who finds the address.
   restore also brings back anyone removed after that moment.
 - Details and limits: `docs/decisions/0015-people-in-the-app.md`.
 
+### Watching it from outside (uptime monitors)
+
+- `GET /api/health` is for **liveness**. It answers 200 whenever the server is running, even if the
+  database is down, and says so in a word (`"database":"unreachable"`). Use it for the host's own
+  health check, so a database outage does not make the host restart a healthy server.
+- `GET /api/health?deep=1` is for **uptime monitors** (UptimeRobot, Better Stack and the like). In a
+  live office it answers **503** with `{"status":"unavailable","mode":"live","database":"unreachable"}`
+  (or `"not-configured"`) when the database cannot be used, and 200 with `"status":"ok"` when one cheap
+  query answers. In the demo there is no database to ask, so it answers 200. Point the monitor at the
+  deep address and alert on any non-200. Like the plain check it needs no sign-in, is never cached and
+  shows no address, version or driver error. `?deep=true` works too; any other value is the plain check.
+
 ### If something is missing
 
 - No usable `DATABASE_URL`: every page and action answers **503** with "Live mode is on but the

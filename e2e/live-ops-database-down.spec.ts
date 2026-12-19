@@ -76,12 +76,25 @@ test("every staff page says the database cannot be reached, in plain words, and 
     }
     // The health check still answers, and says so in one word.
     const health = await page.request.get(`${stack.url}/api/health`);
+    expect(health.status()).toBe(200);
     expect(await health.json()).toEqual({ status: "ok", mode: "live", database: "unreachable" });
+    // The deep check, for an uptime monitor, says 503 while it is down.
+    const deep = await page.request.get(`${stack.url}/api/health?deep=1`);
+    expect(deep.status()).toBe(503);
+    expect(await deep.json()).toEqual({
+      status: "unavailable",
+      mode: "live",
+      database: "unreachable",
+    });
   } finally {
     await stack.database.start();
   }
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Files" })).toBeVisible();
+  // Back up: the deep check is 200 again.
+  const deep = await page.request.get(`${stack.url}/api/health?deep=1`);
+  expect(deep.status()).toBe(200);
+  expect(await deep.json()).toEqual({ status: "ok", mode: "live", database: "ok" });
 });
 
 test("a client's link says it cannot be shown right now, and gives the office's number", async ({

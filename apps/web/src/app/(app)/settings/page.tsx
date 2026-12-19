@@ -14,17 +14,19 @@ import { ActAsSwitcher } from "../../../components/act-as";
 import { PageHeader } from "../../../components/page-header";
 import { ResetDemo } from "../../../components/reset-demo";
 import { SignedInPanel } from "../../../components/sign-out";
+import { ThemeSwitcher } from "../../../components/theme-switcher";
 import { parseActingRole } from "../../../lib/acting-user";
 import { getActor } from "../../../lib/actor";
 import { actAsAvailable } from "../../../lib/auth/current";
 import { getWorkspace } from "../../../lib/runtime";
+import { getTheme } from "../../../lib/theme-server";
 import { permissionRows, rulesInForce } from "../../../lib/workspace/settings-model";
 import { ROLE_LABEL } from "../../../lib/workspace/team";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const [rt, actor] = [await getWorkspace(), await getActor()];
+  const [rt, actor, theme] = [await getWorkspace(), await getActor(), await getTheme()];
   const rules = rulesInForce(rt);
   const { roles, rows } = permissionRows(rt);
   return (
@@ -62,6 +64,15 @@ export default async function SettingsPage() {
           />
         </Card>
       )}
+      <Card as="section" aria-labelledby="appearance" padding="lg">
+        <h2 id="appearance" className="m-0 mb-1 text-base font-medium">
+          Appearance
+        </h2>
+        <p className="m-0 mb-3 text-[13px] text-muted">
+          Light, dark, or whatever your device uses. It is saved in this browser only.
+        </p>
+        <ThemeSwitcher theme={theme} className="max-w-sm" />
+      </Card>
       <Card as="section" aria-labelledby="demo" padding="lg">
         <h2 id="demo" className="m-0 mb-1 text-base font-medium">
           Demo workspace

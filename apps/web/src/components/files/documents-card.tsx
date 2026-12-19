@@ -50,7 +50,7 @@ export function DocumentsCard({
                 <Link
                   href={`/files/${fileId}?doc=${doc.id}#review`}
                   aria-current={doc.id === selectedId ? "true" : undefined}
-                  className="inline-flex min-h-11 items-center rounded-sm px-1 text-[13px] font-medium text-indigo-600 underline underline-offset-2 md:min-h-0"
+                  className="inline-flex min-h-11 items-center rounded-sm px-1 text-[13px] font-medium text-accent underline underline-offset-2 md:min-h-0"
                 >
                   Review<span className="sr-only"> {doc.name}</span>
                 </Link>

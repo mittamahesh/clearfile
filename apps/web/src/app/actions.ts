@@ -7,6 +7,7 @@ import { ACTOR_COOKIE, parseActingRole } from "../lib/acting-user";
 import { getActor } from "../lib/actor";
 import { assertActAsAllowed, requireSession, signedInEmail } from "../lib/auth/current";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
+import { parseTheme, THEME_COOKIE } from "../lib/theme";
 import {
   type ActionResult,
   approveFollowUp,
@@ -51,6 +52,16 @@ export async function setActAs(data: FormData): Promise<void> {
     path: "/",
     sameSite: "lax",
     httpOnly: true,
+  });
+  revalidatePath("/", "layout");
+}
+
+/** A preference only: it changes colours, never what a person may do, so it needs no sign-in. */
+export async function setTheme(data: FormData): Promise<void> {
+  (await cookies()).set(THEME_COOKIE, parseTheme(text(data, "theme")), {
+    path: "/",
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 365,
   });
   revalidatePath("/", "layout");
 }

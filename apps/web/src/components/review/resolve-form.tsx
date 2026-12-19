@@ -33,7 +33,7 @@ function ChoiceOptions({ field }: { field: FieldRow }) {
         return (
           <label
             key={option.value}
-            className="flex min-h-11 items-center gap-2 rounded-control border border-line-control bg-surface px-3 text-[13px] font-medium has-checked:border-indigo-600 has-checked:bg-indigo-50 md:min-h-9"
+            className="flex min-h-11 items-center gap-2 rounded-control border border-line-control bg-surface px-3 text-[13px] font-medium has-checked:border-accent has-checked:bg-indigo-50 md:min-h-9"
           >
             <input type="radio" name="value" value={option.value} required />
             {option.label}
@@ -111,7 +111,7 @@ export function ResolveForm({ documentId, field }: { documentId: string; field: 
                 type="button"
                 aria-pressed={value === choice.value}
                 onClick={() => setValue(choice.value)}
-                className="inline-flex min-h-11 items-center rounded-control border border-line-control bg-surface px-3 text-[13px] font-medium aria-pressed:border-indigo-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800 md:min-h-9"
+                className="inline-flex min-h-11 items-center rounded-control border border-line-control bg-surface px-3 text-[13px] font-medium aria-pressed:border-accent aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800 md:min-h-9"
               >
                 {choice.label}
                 <span className="ml-1.5 text-xs font-normal text-muted">({choice.from})</span>

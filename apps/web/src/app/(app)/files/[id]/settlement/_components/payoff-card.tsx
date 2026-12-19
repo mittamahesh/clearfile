@@ -61,7 +61,7 @@ export function PayoffCard({ payoff, fileHref }: { payoff: PayoffModel; fileHref
                 </blockquote>
                 <figcaption className="mt-1 text-xs text-muted">
                   Read from page {payoff.evidence.page} of the payoff letter.{" "}
-                  <a href={fileHref} className="font-medium text-indigo-700 underline">
+                  <a href={fileHref} className="font-medium text-accent underline">
                     Check it on the file
                   </a>
                 </figcaption>

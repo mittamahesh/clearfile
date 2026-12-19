@@ -65,6 +65,26 @@ for (const [name, path] of SCREENS) {
   });
 }
 
+/**
+ * The same screens again on a dark device ("System" follows it). Text contrast is where a second
+ * theme usually breaks, and axe checks it on the colours actually drawn.
+ */
+test.describe("dark theme", () => {
+  test.use({ colorScheme: "dark" });
+
+  for (const [name, path] of SCREENS) {
+    test(`axe, dark: ${name}`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator("main").locator("h1, h2, p").first()).toBeVisible();
+      await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+      expect(
+        await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+      ).toBe("rgb(14, 16, 32)");
+      await expectNoViolations(page);
+    });
+  }
+});
+
 test("axe: client status pages", async ({ page }) => {
   for (const fileId of ["file-123-maple", "file-48-oak"]) {
     await page.goto(await clientLink(page, fileId));

@@ -61,7 +61,7 @@ export function TableHeaderCell({
           className="-mx-2 inline-flex min-h-9 items-center gap-1 rounded-control px-2 hover:bg-hover"
         >
           {children}
-          <span aria-hidden="true" className="w-3 text-indigo-600">
+          <span aria-hidden="true" className="w-3 text-accent">
             {sortMarks[sort]}
           </span>
         </button>

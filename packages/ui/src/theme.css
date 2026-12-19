@@ -19,6 +19,7 @@
   --color-indigo-600: #4f46e5;
   --color-indigo-700: #4338ca;
   --color-indigo-800: #3730a3;
+  --color-accent: #4f46e5;
   --color-hover: #f3f4fa;
   --color-row-hover: #fafafe;
   --color-selected: #f5f6ff;
@@ -47,6 +48,11 @@
   --color-neutral-fg: #4a4f6a;
   --color-neutral-line: #dde0ec;
 
+  --color-badge-danger: #a52a1f;
+  --color-toast-bg: #1b1d2a;
+  --color-toast-fg: #ffffff;
+  --color-scrim: #0b0c18;
+
   --color-highlight-bg: #fdf0b8;
   --color-highlight-fg: #3d3200;
 
@@ -63,7 +69,7 @@
 
 @layer base {
   :where(*):focus-visible {
-    outline: 2px solid var(--color-indigo-600);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -79,5 +85,117 @@
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+  }
+}
+
+/*
+ * The dark theme. Chosen by the person (html data-theme="dark") or, when they have not chosen
+ * ("System"), by the device. The values mirror darkColors in src/tokens.ts and are written twice
+ * because CSS cannot share one block between a selector and a media query; theme.test.ts fails
+ * if either copy drifts.
+ */
+@layer base {
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #0e1020;
+    --color-surface: #161829;
+    --color-line: #2a2d45;
+    --color-line-control: #3b3f5e;
+    --color-ink: #eceef8;
+    --color-muted: #a6abcb;
+    --color-indigo-50: #23264f;
+    --color-indigo-600: #4f46e5;
+    --color-indigo-700: #4338ca;
+    --color-indigo-800: #cbceff;
+    --color-accent: #9a95ff;
+    --color-hover: #20233a;
+    --color-row-hover: #1b1e32;
+    --color-selected: #212449;
+    --color-attention: #2b2512;
+    --color-track: #2a2d45;
+    --color-clear-bg: #12301d;
+    --color-clear-fg: #8fdda6;
+    --color-review-bg: #3a2a08;
+    --color-review-fg: #f2c46b;
+    --color-held-bg: #3e1815;
+    --color-held-fg: #ff9c92;
+    --color-waiting-bg: #23263a;
+    --color-waiting-fg: #b8bdd9;
+    --color-info-bg: #23264f;
+    --color-info-fg: #cbceff;
+    --color-info-line: #3b3f7e;
+    --color-warning-bg: #3a2a08;
+    --color-warning-fg: #f5d38a;
+    --color-warning-line: #5e4513;
+    --color-danger-bg: #3e1815;
+    --color-danger-fg: #ffb1a9;
+    --color-danger-line: #6b2a25;
+    --color-neutral-bg: #23263a;
+    --color-neutral-fg: #b8bdd9;
+    --color-neutral-line: #363a55;
+    --color-badge-danger: #c6392d;
+    --color-toast-bg: #2b2f4a;
+    --color-toast-fg: #eceef8;
+    --color-scrim: #0b0c18;
+    --color-highlight-bg: #5c4b00;
+    --color-highlight-fg: #fff2b8;
+    --color-dot-danger: #f26b5e;
+    --color-dot-clear: #4cc774;
+    --color-dot-info: #8f89ff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-canvas: #0e1020;
+      --color-surface: #161829;
+      --color-line: #2a2d45;
+      --color-line-control: #3b3f5e;
+      --color-ink: #eceef8;
+      --color-muted: #a6abcb;
+      --color-indigo-50: #23264f;
+      --color-indigo-600: #4f46e5;
+      --color-indigo-700: #4338ca;
+      --color-indigo-800: #cbceff;
+      --color-accent: #9a95ff;
+      --color-hover: #20233a;
+      --color-row-hover: #1b1e32;
+      --color-selected: #212449;
+      --color-attention: #2b2512;
+      --color-track: #2a2d45;
+      --color-clear-bg: #12301d;
+      --color-clear-fg: #8fdda6;
+      --color-review-bg: #3a2a08;
+      --color-review-fg: #f2c46b;
+      --color-held-bg: #3e1815;
+      --color-held-fg: #ff9c92;
+      --color-waiting-bg: #23263a;
+      --color-waiting-fg: #b8bdd9;
+      --color-info-bg: #23264f;
+      --color-info-fg: #cbceff;
+      --color-info-line: #3b3f7e;
+      --color-warning-bg: #3a2a08;
+      --color-warning-fg: #f5d38a;
+      --color-warning-line: #5e4513;
+      --color-danger-bg: #3e1815;
+      --color-danger-fg: #ffb1a9;
+      --color-danger-line: #6b2a25;
+      --color-neutral-bg: #23263a;
+      --color-neutral-fg: #b8bdd9;
+      --color-neutral-line: #363a55;
+      --color-badge-danger: #c6392d;
+      --color-toast-bg: #2b2f4a;
+      --color-toast-fg: #eceef8;
+      --color-scrim: #0b0c18;
+      --color-highlight-bg: #5c4b00;
+      --color-highlight-fg: #fff2b8;
+      --color-dot-danger: #f26b5e;
+      --color-dot-clear: #4cc774;
+      --color-dot-info: #8f89ff;
+    }
   }
 }

@@ -32,7 +32,7 @@ export function StepList({ steps, current, label }: StepListProps) {
               className={cx(
                 "box-border flex size-7 flex-none items-center justify-center rounded-full text-[13px] font-medium",
                 state === "done" && "bg-indigo-600 text-white",
-                state === "current" && "border-2 border-indigo-600 bg-surface text-indigo-600",
+                state === "current" && "border-2 border-accent bg-surface text-accent",
                 state === "upcoming" && "border border-line-control text-muted",
               )}
             >

@@ -3,7 +3,7 @@ import type { ClockDay, ClockModel } from "../../../../../../lib/settlement-cloc
 
 const KIND_STYLE: Record<ClockDay["kind"], string> = {
   received: "border-line-control bg-waiting-bg text-waiting-fg",
-  counted: "border-indigo-600 bg-indigo-50 text-indigo-800",
+  counted: "border-accent bg-indigo-50 text-indigo-800",
   skipped: "border-dashed border-line-control bg-transparent text-muted",
   after: "border-line bg-surface text-ink",
 };
@@ -14,7 +14,7 @@ function DayCell({ day }: { day: ClockDay }) {
       className={cx(
         "flex min-h-[5.5rem] w-[4.75rem] flex-none flex-col items-center gap-0.5 rounded-control border px-1.5 py-2 text-center",
         KIND_STYLE[day.kind],
-        day.isClosing && "ring-2 ring-indigo-600 ring-offset-2",
+        day.isClosing && "ring-2 ring-accent ring-offset-2",
       )}
     >
       <span className="text-xs">{day.weekday}</span>

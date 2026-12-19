@@ -102,7 +102,7 @@ export function InboxDetailPane({ detail }: { detail: InboxDetail }) {
                 <li key={doc.id}>
                   <Link
                     href={`/files/${detail.fileId}?doc=${doc.id}#review`}
-                    className="font-medium text-indigo-600 underline underline-offset-2"
+                    className="font-medium text-accent underline underline-offset-2"
                   >
                     {doc.name}
                   </Link>

@@ -59,7 +59,7 @@ export function CommandPalette({ open, onClose, fileCommands }: CommandPalettePr
       onMouseDown={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
-      className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-24px))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/30"
+      className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-24px))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-scrim/50"
     >
       <div className="flex items-center gap-3 border-b border-line px-4">
         <Icon name="search" size={18} className="text-muted" />

@@ -34,7 +34,7 @@ export function ActorSwitch({ actor }: { actor: ActorModel }) {
               name="role"
               value={person.role}
               aria-pressed={person.active}
-              className="inline-flex min-h-11 flex-col items-start justify-center rounded-control border border-line-control bg-surface px-3.5 text-left text-[13px] leading-tight font-medium hover:bg-hover aria-pressed:border-indigo-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800 md:min-h-10"
+              className="inline-flex min-h-11 flex-col items-start justify-center rounded-control border border-line-control bg-surface px-3.5 text-left text-[13px] leading-tight font-medium hover:bg-hover aria-pressed:border-accent aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800 md:min-h-10"
             >
               {person.name}
               <span className="text-xs font-normal text-muted">{person.roleLabel}</span>

@@ -21,7 +21,7 @@ export function OpenItemsCard({ items }: { items: OpenItem[] }) {
                 <p className="m-0 min-w-52 flex-1 text-[13px]">{item.summary}</p>
                 <Link
                   href={item.href}
-                  className="inline-flex min-h-11 items-center rounded-sm text-[13px] font-medium text-indigo-600 underline underline-offset-2 md:min-h-0"
+                  className="inline-flex min-h-11 items-center rounded-sm text-[13px] font-medium text-accent underline underline-offset-2 md:min-h-0"
                 >
                   {item.actionLabel}
                   <span className="sr-only"> {item.summary}</span>

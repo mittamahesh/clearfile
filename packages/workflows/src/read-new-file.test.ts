@@ -119,6 +119,25 @@ describe("createFileFromContract", () => {
     expect(rt.outbox.sent).toHaveLength(0);
   });
 
+  it("raises no 'closing date differs' check for a new file that had no closing date yet", async () => {
+    const rt = runtime();
+    const made = await createFileFromContract(
+      rt.ctx,
+      rt.actAs("processor"),
+      new RecordedByContent([CONTRACT_WILLOW]),
+      { fileName: "willow-contract.pdf", pages: pagesOf(CONTRACT_WILLOW) },
+    );
+    if (!made.ok) throw new Error(made.reason);
+    // The file has the contract's date now. Nothing differs, and the stand-in date is never shown.
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId)?.closingDate).toBe(
+      "2027-01-29",
+    );
+    const raised = Object.values(rt.ctx.ledger.flags).filter((f) => f.fileId === made.value.fileId);
+    expect(raised.map((f) => f.code)).not.toContain("closing-date-differs");
+    expect(JSON.stringify(rt.ctx.ledger.flags)).not.toContain("2099");
+    expect(JSON.stringify(rt.ctx.ledger.queue)).not.toContain("2099");
+  });
+
   it("makes two different files from two different contracts, each with its own values", async () => {
     const rt = runtime();
     const pat = rt.actAs("processor");

@@ -44,6 +44,7 @@ export function cleanRelease(): ReleaseInput {
       phoneDialed: "(555) 010-3000",
       at: "2026-03-10T15:00:00.000Z",
     },
+    enteredBy: [],
     preparedBy: "user-pat",
     approvals: approvalsFor(verified, ["user-cleo", "user-max"]),
     reconciliation: { bankCents: 20_190_018, bookCents: 20_190_018, subLedgerCents: 20_190_018 },

@@ -88,15 +88,29 @@ test.describe("entering the payoff details on a file", () => {
     await expect(checksCard(cleo.page).getByText("Held").first()).toBeVisible();
     expect(await mainText(cleo.page)).not.toContain(ACCOUNT);
 
-    // The phone typed on the instructions is not a number on file: the call does not count.
-    await cleo.page.getByLabel("Number you dialled").fill("555-010-0999");
-    await cleo.page.getByRole("button", { name: "Record the call" }).click();
-    await expect(refusal(cleo.page, "does not count yet")).toBeVisible();
-    // The number a person entered as the lender's does, and then the instructions can be verified.
+    // Cleo typed in the lender's number and the instructions, so her call does not count, whatever
+    // number she dials, and the screen says why in plain words.
     await cleo.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
     await cleo.page.getByRole("button", { name: "Record the call" }).click();
-    await cleo.page.getByRole("button", { name: "Verify the new instructions" }).click();
-    await expect(cleo.page.getByText(/Verified by phone, \w{3} \d+, \d{4}/).first()).toBeVisible();
+    await expect(
+      refusal(cleo.page, "You entered the phone number on file or the payment instructions"),
+    ).toBeVisible();
+    await expect(
+      cleo.page.getByRole("button", { name: "Verify the new instructions" }),
+    ).toHaveCount(0);
+    // Another person's call counts only if it is to a number on file: the phone typed on the
+    // instructions is not one.
+    const max = await personSession(browser, testInfo, "manager", "/money");
+    await openRelease(max.page, address);
+    await max.page.getByLabel("Number you dialled").fill("555-010-0999");
+    await max.page.getByRole("button", { name: "Record the call" }).click();
+    await expect(refusal(max.page, "does not count yet")).toBeVisible();
+    await max.page.getByLabel("Number you dialled").fill(LENDER_PHONE);
+    await max.page.getByRole("button", { name: "Record the call" }).click();
+    await max.page.getByRole("button", { name: "Verify the new instructions" }).click();
+    await expect(max.page.getByText(/Verified by phone, \w{3} \d+, \d{4}/).first()).toBeVisible();
+    await max.context.close();
+    await openRelease(cleo.page, address);
 
     // The account changes on the file page. It takes the same path: held until a new phone check.
     await openFile(cleo.page, fileId);

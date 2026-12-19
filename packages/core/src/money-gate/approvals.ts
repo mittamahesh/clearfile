@@ -16,13 +16,34 @@ export function phoneIsOnFile(dialed: string, phonesOnFile: readonly string[]): 
 }
 
 /**
+ * Separation of duties: whoever typed in the phone number on file or the payment instructions cannot
+ * be the one who vouches for them by phone. An entry nobody is recorded for cannot be shown to be
+ * someone else's, so it is a problem too. Null when the person making the call is someone else.
+ */
+export function separationProblem(
+  caller: string,
+  enteredBy: readonly (string | null)[],
+): string | null {
+  if (enteredBy.includes(null)) {
+    return "Nobody is recorded as having entered the phone number on file or the payment instructions, so no one can be shown to be a different person. Ask a manager to enter them again";
+  }
+  if (enteredBy.includes(caller)) {
+    return "You entered the phone number on file or the payment instructions, so another person has to make the call-back";
+  }
+  return null;
+}
+
+/**
  * A person recorded a call to a number that was already on the file, after the last change.
  * A number taken from the email asking for the change is not on the file, so it fails here.
+ * `enteredBy` is everyone who typed in the number on file or the payment instructions (null for an
+ * entry nobody is recorded for); none of them may be the person who made the call.
  */
 export function checkCallBack(
   callBack: CallBackRecord | null,
   phonesOnFile: readonly string[],
   changedAt: string | null,
+  enteredBy: readonly (string | null)[],
 ): GateCheck {
   const name = "call-back-verified";
   if (callBack === null) {
@@ -31,6 +52,8 @@ export function checkCallBack(
   if (callBack.verifiedBy.trim() === "") {
     return { name, status: "fail", detail: "A call-back must be recorded by a named person" };
   }
+  const apart = separationProblem(callBack.verifiedBy, enteredBy);
+  if (apart !== null) return { name, status: "fail", detail: apart };
   if (!phoneIsOnFile(callBack.phoneDialed, phonesOnFile)) {
     return {
       name,

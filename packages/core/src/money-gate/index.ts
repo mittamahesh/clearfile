@@ -1,4 +1,4 @@
-export { checkCallBack, checkDualApproval, phoneIsOnFile } from "./approvals";
+export { checkCallBack, checkDualApproval, phoneIsOnFile, separationProblem } from "./approvals";
 export { checkCdClock, earliestConsummation } from "./cd-clock";
 export { evaluateRelease } from "./evaluate-release";
 export { instructionsKey, lastFour } from "./instructions";

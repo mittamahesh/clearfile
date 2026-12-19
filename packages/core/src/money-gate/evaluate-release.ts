@@ -21,7 +21,7 @@ export function evaluateRelease(input: ReleaseInput): ReleaseDecision {
     checkInstructionsLocked(input.requested, input.verified),
     checkInstructionsUnchanged(input.requested, input.verified, input.instructionsChangedAt),
     checkRouting(input.requested),
-    checkCallBack(input.callBack, input.phonesOnFile, input.instructionsChangedAt),
+    checkCallBack(input.callBack, input.phonesOnFile, input.instructionsChangedAt, input.enteredBy),
     checkDualApproval(input.preparedBy, approvedBy),
     checkReconciliation(input.reconciliation),
     checkCdClock(input.cdReceivedOn, input.consummationOn, input.isHoliday),

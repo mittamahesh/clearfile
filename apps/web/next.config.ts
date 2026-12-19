@@ -39,7 +39,9 @@ const config: NextConfig = {
   // Keep generated agent notes out of the repository. The root AGENTS.md is the only one.
   agentRules: false,
   // A PDF travels inside the form post. The limit is a little over the 25 MB the upload accepts, so
-  // a file just over it gets our plain message instead of a bare "too large" error.
+  // a file just over it gets our plain message instead of a bare "too large" error. New file takes
+  // less (apps/web/src/lib/intake-limits.ts, 4 MB, for Vercel's body limit) and a test keeps this
+  // number above it.
   experimental: { agentUpgrade: false, serverActions: { bodySizeLimit: "30mb" } },
 };
 

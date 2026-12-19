@@ -127,10 +127,14 @@ async function expectSafeFailure(page: Page, title: string): Promise<void> {
   await expect(page.getByRole("button", { name: /Property address/ })).toContainText("Unknown");
   await expect(page.getByRole("button", { name: /Purchase price/ })).toContainText("Unknown");
   await expect(page.getByRole("button", { name: "Confirm and start file" })).toBeDisabled();
-  await expect(page.getByText(title).first()).toBeVisible();
   await expect(page).toHaveTitle(/Clearfile/);
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   expect(results.violations.map((v) => v.id)).toEqual([]);
+  // The document is on the file, marked as needing a person, under the name it came with.
+  const here = new URL(page.url());
+  await page.goto(`${here.origin}/files/${here.searchParams.get("file")}`);
+  const row = page.locator('section[aria-labelledby="docs"] li').filter({ hasText: title });
+  await expect(row).toContainText("Needs a person");
 }
 
 test.describe("reading a contract on a live workspace whose model does not answer", () => {

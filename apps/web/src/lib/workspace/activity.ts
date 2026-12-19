@@ -1,6 +1,7 @@
 import { FIELDS_BY_KIND } from "@clearfile/ai";
 import type { AuditEvent } from "@clearfile/core";
 import { SYSTEM_ACTOR, type WorkflowContext } from "@clearfile/workflows";
+import { prettyDates } from "../format";
 import { STAGE_STEPS } from "../stages";
 import { wallTime } from "./basics";
 import { documentName } from "./documents";
@@ -76,8 +77,15 @@ function readText(ctx: WorkflowContext, event: AuditEvent): string {
 /** A person's note as the end of a sentence: one full stop, never two. */
 const sentence = (text: string): string => `${text.trim().replace(/[.\s]+$/, "")}.`;
 
-/** One plain sentence for an audit event. The actor is shown beside it, not inside it. */
+/**
+ * One plain sentence for an audit event. The actor is shown beside it, not inside it. The audit
+ * trail keeps dates as 2027-01-16; a person reads them as the app's short date ("Jan 16").
+ */
 export function describeEvent(ctx: WorkflowContext, event: AuditEvent): string {
+  return prettyDates(sentenceFor(ctx, event));
+}
+
+function sentenceFor(ctx: WorkflowContext, event: AuditEvent): string {
   const after = event.after ?? "";
   const fileId = eventFileId(ctx, event);
   switch (event.action) {

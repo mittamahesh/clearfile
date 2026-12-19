@@ -39,9 +39,7 @@ describe("fileActivity", () => {
     expect(birch).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/^Built the checklist:/),
-        expect.stringMatching(
-          /^Entered closing date: 2027-01-08 \(Matches the signature page\)\.$/,
-        ),
+        expect.stringMatching(/^Entered closing date: Jan 8 \(Matches the signature page\)\.$/),
         expect.stringMatching(
           /^Read the purchase contract three times\. 6 of 7 values were accepted\.$/,
         ),
@@ -67,6 +65,49 @@ describe("fileActivity", () => {
     expect(all.some((e) => /workspace seeded/i.test(e.text))).toBe(false);
     expect(fileActivity(rt.ctx, "file-9-cedar", 500).every((e) => !/Birch/.test(e.text))).toBe(
       true,
+    );
+  });
+});
+
+describe("dates in activity text", () => {
+  it("never shows a raw 2027-01-16: every date in a sentence is the app's short date", async () => {
+    const rt = await playMorning(createDemoRuntime({ env: {} }));
+    const pat = rt.actAs("processor");
+    const made = enterDetailsNow(rt, pat, {
+      address: "27 Willow Court",
+      buyer: "Priya Natarajan",
+      seller: "Tomas Brandvold",
+      price: "425000",
+      closingDate: "2027-02-12",
+    });
+    const id = made.fileId ?? "";
+    startFileNow(rt, pat, id);
+    const texts = fileActivity(rt.ctx, id, 100).map((e) => e.text);
+    expect(texts.join("\n")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(texts).toContain(
+      "Details entered by hand: address 27 Willow Court, buyer Priya Natarajan, seller Tomas Brandvold, price $425,000.00, closing Feb 12 (entered by Pat Processor).",
+    );
+    // The wording that carries a requirement's due date.
+    expect(
+      texts.some((t) => /^Asked a person to look: Still needed by [A-Z][a-z]{2} \d{1,2}: /.test(t)),
+    ).toBe(true);
+  });
+
+  it("leaves other numbers and words alone", async () => {
+    const { ctx } = await playMorning(createDemoRuntime({ env: {} }));
+    const say = (after: string) =>
+      describeEvent(ctx, {
+        id: "e1",
+        tenantId: ctx.tenantId,
+        at: "2026-12-17T09:00:00.000Z",
+        actorId: "user-pat",
+        action: "queue.resolved",
+        subject: { type: "file", id: "file-123-maple" },
+        before: null,
+        after,
+      } as AuditEvent);
+    expect(say("Closed 2027-01-16 and 2027-02-03, ref 20270116")).toBe(
+      "Closed an item: Closed Jan 16 and Feb 3, ref 20270116",
     );
   });
 });

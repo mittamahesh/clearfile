@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { AppShell } from "../../components/app-shell";
+import { TimezoneCookie } from "../../components/clock/timezone-cookie";
 import { parseActingRole } from "../../lib/acting-user";
 import { getActor } from "../../lib/actor";
 import { actAsAvailable } from "../../lib/auth/current";
+import { isLiveMode } from "../../lib/live-mode";
 import { getWorkspace } from "../../lib/runtime";
 import { getTheme } from "../../lib/theme-server";
 import { fileCommands, navBadges } from "../../lib/workspace/nav-model";
@@ -22,6 +24,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       counts={navBadges(rt.ctx)}
       fileCommands={fileCommands(rt.ctx)}
     >
+      {isLiveMode() ? <TimezoneCookie /> : null}
       {children}
     </AppShell>
   );

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export type PageHeaderProps = {
-  title: string;
+  title: ReactNode;
   /** Breadcrumb trail ending at the current page, for example [{ label: "Files", href: "/files" }]. */
   crumbs?: Array<{ label: string; href?: string }>;
   subtitle?: ReactNode;

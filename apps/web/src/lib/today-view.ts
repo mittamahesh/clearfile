@@ -118,6 +118,7 @@ export function buildTodayView(input: {
   const first = actor.name.split(" ")[0] ?? actor.name;
   return {
     greeting: `${greeting(now)}, ${first}`,
+    firstName: first,
     subtitle:
       count === 0
         ? "Nothing needs you right now. Everything is running on its own."

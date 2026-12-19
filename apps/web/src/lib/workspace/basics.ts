@@ -1,9 +1,18 @@
 import { STAGES, type TitleFile } from "@clearfile/core";
-import { DEMO_NOW, type WorkflowContext } from "@clearfile/workflows";
+import type { WorkflowContext } from "@clearfile/workflows";
+import { officeNow } from "../office-clock";
+import { viewerZone } from "../viewer-zone";
 
-/** The demo day. Fixed, so screens and tests never depend on the real clock. */
-export const NOW = DEMO_NOW;
-export const TODAY = DEMO_NOW.slice(0, 10);
+/**
+ * "Now" on the viewer's wall clock. In the demo it is the fixed demo moment, so screens and tests
+ * never depend on the real clock; in a live workspace it is the real time in the viewer's zone
+ * (their cookie, else OFFICE_TIMEZONE, else America/Chicago). Read it per request, never at module
+ * load, so a long-running server never freezes a day.
+ */
+export const nowLocal = (): string => officeNow(process.env, undefined, viewerZone());
+
+/** Today's date ("YYYY-MM-DD") on the viewer's wall clock. */
+export const todayLocal = (): string => nowLocal().slice(0, 10);
 
 export function stageIndexOf(file: TitleFile): number {
   return STAGES.indexOf(file.stage);

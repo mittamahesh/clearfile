@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { addDays, can, isUnknownClosing, type User } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
-import { TODAY } from "./basics";
+import { todayLocal } from "./basics";
 
 /**
  * A client status link is `file-id.expiry.signature`. The signature covers the file id and the
@@ -31,7 +31,7 @@ function secretFrom(env: Record<string, string | undefined>): string {
 
 /** Links last 30 days past the closing date, or 30 days from today while it is not set yet. */
 export function expiryFor(closingDate: string): string {
-  return addDays(isUnknownClosing(closingDate) ? TODAY : closingDate, 30);
+  return addDays(isUnknownClosing(closingDate) ? todayLocal() : closingDate, 30);
 }
 
 export function makeStatusToken(
@@ -47,7 +47,7 @@ export type TokenCheck = { ok: true; fileId: string } | { ok: false };
 
 export function checkStatusToken(
   token: string,
-  today: string = TODAY,
+  today: string = todayLocal(),
   env: Record<string, string | undefined> = process.env,
 ): TokenCheck {
   const parts = token.split(".");
@@ -85,7 +85,7 @@ export function clientUserFor(ctx: WorkflowContext, fileId: string): User | unde
 export function fileForToken(
   ctx: WorkflowContext,
   token: string,
-  today: string = TODAY,
+  today: string = todayLocal(),
   env: Record<string, string | undefined> = process.env,
 ): string | null {
   const checked = checkStatusToken(token, today, env);

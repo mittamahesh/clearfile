@@ -2,7 +2,7 @@ import { Callout, Card, CardHeader, Chip } from "@clearfile/ui";
 import Link from "next/link";
 import { closeItemAction } from "../../app/actions";
 import { activityStamp, plural } from "../../lib/format";
-import { NOW } from "../../lib/workspace/basics";
+import { nowLocal } from "../../lib/workspace/basics";
 import type { InboxDetail } from "../../lib/workspace/inbox-model";
 import { ActionForm, SubmitButton } from "../action-form";
 
@@ -31,7 +31,7 @@ export function InboxDetailPane({ detail }: { detail: InboxDetail }) {
       <div className="flex flex-col gap-5 px-5 pb-5">
         <p className="m-0 -mt-2 text-[13px] text-muted">
           From {detail.fromName ? `${detail.fromName} <${detail.from}>` : detail.from} ·{" "}
-          {activityStamp(detail.receivedAt, NOW)} · {detail.fileLabel}
+          {activityStamp(detail.receivedAt, nowLocal())} · {detail.fileLabel}
         </p>
 
         {detail.warnings.map((warning) => (

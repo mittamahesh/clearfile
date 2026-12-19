@@ -1,7 +1,7 @@
 import type { Requirement, TitleFile } from "@clearfile/core";
 import { openQueue, type QueueEntry, type WorkflowContext } from "@clearfile/workflows";
 import { daysBetween, formatShortDate } from "../format";
-import { isHeld, stageIndexOf, TODAY } from "./basics";
+import { isHeld, stageIndexOf, todayLocal } from "./basics";
 import { buildClientView } from "./client-view";
 import { documentRow, documentsOf, flagsOn } from "./documents";
 import { fileOwner } from "./team";
@@ -38,13 +38,14 @@ function openRequirementRow(ctx: WorkflowContext, req: Requirement): Requirement
     const note = flag?.flag.reason ?? "A value on this document needs a person to settle it.";
     return { id: req.id, label: req.label, state: "review", note };
   }
-  const late = req.dueAt < TODAY;
+  const today = todayLocal();
+  const late = req.dueAt < today;
   const asked = lastAsked(ctx, req);
   let note = late
     ? `Overdue since ${formatShortDate(req.dueAt)}`
     : `Needed by ${formatShortDate(req.dueAt)}`;
   if (asked !== null) {
-    const days = daysBetween(asked, TODAY);
+    const days = daysBetween(asked, today);
     note = `Asked ${formatShortDate(asked)}. ${days <= 0 ? "No reply yet." : `Day ${days} with no reply.`}`;
   }
   if (hasDraftWaiting(ctx, req)) note = `${note} A follow-up is drafted and waits for approval.`;

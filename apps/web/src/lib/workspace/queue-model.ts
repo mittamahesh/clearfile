@@ -9,7 +9,7 @@ import {
   type WorkflowContext,
 } from "@clearfile/workflows";
 import { prettyDates } from "../format";
-import { TODAY } from "./basics";
+import { todayLocal } from "./basics";
 import { documentTitle } from "./documents";
 import { staff } from "./team";
 import type { QueueItem, QueueReason } from "./types";
@@ -117,7 +117,7 @@ function draftItem(ctx: WorkflowContext, draft: DraftMessage): QueueItem {
     fileId: draft.fileId,
     reason: "approve",
     summary: `A follow-up to ${recipient} for ${address} is drafted. Nothing is sent until you approve it.`,
-    dueAt: TODAY,
+    dueAt: todayLocal(),
     ownerId: approver?.id ?? "nobody",
     ownerName: approver?.name ?? "Unassigned",
     ownerRole: approver?.role ?? "closer",
@@ -164,7 +164,7 @@ function newFileItems(ctx: WorkflowContext): QueueItem[] {
       fileId: file.id,
       reason: "new-file",
       summary: `The contract for ${file.address} is here. Confirm what was read to start the checklist.`,
-      dueAt: TODAY,
+      dueAt: todayLocal(),
       ownerId: pat?.id ?? "nobody",
       ownerName: pat?.name ?? "Unassigned",
       ownerRole: "processor",

@@ -11,6 +11,7 @@ import { cache } from "react";
 import { primeDemo } from "./demo-prime";
 import { isLiveMode } from "./live-mode";
 import { openLive } from "./live-workspace";
+import { rememberViewerZone } from "./viewer-zone";
 
 /**
  * The one in-memory workspace the whole server shares. It lives on globalThis so
@@ -66,7 +67,10 @@ export async function playMorning(rt: DemoRuntime): Promise<DemoRuntime> {
  * One fresh copy of the saved office per request (React's cache shares it between the layout and
  * the page of the same request). Nothing saves it: reads never write. Actions use withWorkspace.
  */
-const readLive = cache(async (): Promise<DemoRuntime> => (await openLive()).rt);
+const readLive = cache(async (): Promise<DemoRuntime> => {
+  await rememberViewerZone();
+  return (await openLive()).rt;
+});
 
 /**
  * The workspace every page needs.

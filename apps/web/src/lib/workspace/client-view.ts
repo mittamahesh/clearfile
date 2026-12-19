@@ -1,7 +1,7 @@
 import { isUnknownClosing, type TitleFile } from "@clearfile/core";
 import type { WorkflowContext } from "@clearfile/workflows";
 import { formatLongDate, formatShortDate } from "../format";
-import { isHeld, stageIndexOf, TODAY } from "./basics";
+import { isHeld, stageIndexOf, todayLocal } from "./basics";
 import type { ClientTask, ClientView, FileCard, Labelled } from "./types";
 
 /** Only these requirements are ever something the client does. Everything else is our work. */
@@ -59,6 +59,7 @@ export function buildClientView(ctx: WorkflowContext, file: TitleFile, card: Fil
     .map((req) => ({ id: req.id, due: req.dueAt, task: CLIENT_TASKS[req.code] }))
     .flatMap(({ id, due, task }) => (task === undefined ? [] : [{ id, due, ...task }]));
   const firstDue = tasks.map((t) => t.due).sort()[0];
+  const today = todayLocal();
   return {
     status: clientStatus(ctx, file, card),
     nowDetail: nowDetail(file, stageIndex),
@@ -70,6 +71,6 @@ export function buildClientView(ctx: WorkflowContext, file: TitleFile, card: Fil
     tasksDue:
       firstDue === undefined
         ? ""
-        : `${tasks.length === 1 ? "One thing" : "A few things"} we need from you by ${formatShortDate([firstDue, TODAY].sort().pop() ?? TODAY)}.`,
+        : `${tasks.length === 1 ? "One thing" : "A few things"} we need from you by ${formatShortDate([firstDue, today].sort().pop() ?? today)}.`,
   };
 }

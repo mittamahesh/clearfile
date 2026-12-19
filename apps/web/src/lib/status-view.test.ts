@@ -1,9 +1,11 @@
 import { UNKNOWN_CLOSING_DATE } from "@clearfile/core";
-import { createDemoRuntime, DEMO_NOW } from "@clearfile/workflows";
+import { createDemoRuntime, DEMO_NOW, uploadDocument } from "@clearfile/workflows";
 import { beforeAll, describe, expect, it } from "vitest";
 import { playMorning } from "./runtime";
 import { buildStatusView, clientStepIndex, OFFICE_PHONE } from "./status-view";
+import { startFileNow } from "./workspace/commands";
 import { buildFileDetail } from "./workspace/file-model";
+import { enterDetailsNow } from "./workspace/new-file";
 import { closerOf } from "./workspace/team";
 
 let rt: Awaited<ReturnType<typeof playMorning>>;
@@ -85,5 +87,83 @@ describe("buildStatusView", () => {
         /money gate|chasing|queue|per diem|payoff|routing|account|three reads|Pat Processor|Max Manager|user-/i,
       );
     }
+  });
+});
+
+describe("a file made by typing the details", () => {
+  const typed = {
+    address: "27 Willow Court",
+    buyer: "Priya Natarajan",
+    seller: "Tomas Brandvold",
+    price: "425000",
+    closingDate: "2027-02-12",
+  };
+  const open = () => {
+    const fresh = createDemoRuntime({ env: {} });
+    const pat = fresh.actAs("processor");
+    const id = enterDetailsNow(fresh, pat, typed).fileId ?? "";
+    const view = () => {
+      const detail = buildFileDetail(fresh.ctx, id);
+      if (detail === null) throw new Error("missing file");
+      return buildStatusView(detail, "Maple Title", closerOf(fresh.ctx), DEMO_NOW);
+    };
+    return { fresh, pat, id, view };
+  };
+  const addDocument = (
+    fresh: ReturnType<typeof open>["fresh"],
+    pat: ReturnType<typeof open>["pat"],
+    id: string,
+    docId: string,
+    kind: "purchase-contract" | "commitment",
+  ) => {
+    const added = uploadDocument(fresh.ctx, pat, id, { id: docId, kind, pages: [[kind]] });
+    if (!added.ok) throw new Error(added.reason);
+  };
+
+  it("claims nothing was received or finished before anything was", () => {
+    const { fresh, pat, id, view } = open();
+    for (const stage of ["before it starts", "after it starts"]) {
+      if (stage === "after it starts") startFileNow(fresh, pat, id);
+      const text = JSON.stringify(view());
+      expect(text, stage).not.toMatch(
+        /Received [A-Z]|Finished [A-Z]|In progress|Contract received|search finished/,
+      );
+      expect(text, stage).not.toMatch(/Dec 1/);
+      expect(view().steps[0]).toMatchObject({ title: "Waiting for your contract" });
+      expect(view().steps[1]).toMatchObject({ title: "Waiting on the title search" });
+    }
+    // The contract step is behind the one the file is on, but not done: open, not ticked off.
+    startFileNow(fresh, pat, id);
+    expect(view().current).toBe(1);
+    expect(view().steps.map((s) => s.state)).toEqual([
+      "waiting",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("says the contract was received only once a contract is on the file, with its date", () => {
+    const { fresh, pat, id, view } = open();
+    startFileNow(fresh, pat, id);
+    addDocument(fresh, pat, id, "doc-willow-contract", "purchase-contract");
+    expect(view().steps[0]).toMatchObject({ title: "Contract received" });
+    expect(view().steps[0]?.detail).toMatch(/^Received Dec \d+$/);
+    expect(view().steps[1]).toMatchObject({ title: "Waiting on the title search" });
+    expect(view().steps[1]?.detail).toBe(
+      "We have your contract. We are waiting on the title search.",
+    );
+  });
+
+  it("says the title search is finished only once the commitment is on the file", () => {
+    const { fresh, pat, id, view } = open();
+    startFileNow(fresh, pat, id);
+    addDocument(fresh, pat, id, "doc-willow-commitment", "commitment");
+    expect(view().steps[1]).toMatchObject({ title: "Title search finished" });
+    expect(view().steps[0]).toMatchObject({ title: "Waiting for your contract" });
+    expect(view().steps[1]?.detail).toBe(
+      "We have the title search. We are waiting for your contract.",
+    );
   });
 });

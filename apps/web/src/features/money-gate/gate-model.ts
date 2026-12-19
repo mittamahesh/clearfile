@@ -16,7 +16,6 @@ import {
   shortDate,
   type WorkflowContext,
 } from "@clearfile/workflows";
-import type { ActingRole } from "../../lib/acting-user";
 import { fileSlug } from "../../lib/file-resolve";
 import { type ActorModel, buildActor } from "./gate-actor";
 import { isAuthorised } from "./gate-commands";
@@ -24,7 +23,7 @@ import { CHECK_CHIPS, CHECK_TITLES, type CheckTone } from "./gate-copy";
 import { buildSteps, type StepModel } from "./gate-steps";
 import { present, unwrap } from "./guards";
 
-type Runtime = Pick<DemoRuntime, "ctx" | "actAs">;
+type Runtime = Pick<DemoRuntime, "ctx">;
 type Tone = "clear" | "review" | "held" | "waiting";
 
 export type CheckRow = {
@@ -160,8 +159,11 @@ function wireEmail(ctx: WorkflowContext, fileId: string) {
     .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
 }
 
-/** Everything the money gate screen shows for one file, as the given acting person. */
-export function buildGateModel(rt: Runtime, fileId: string, role: ActingRole): GateResult {
+/**
+ * Everything the money gate screen shows for one file, as the given person: the one signed in,
+ * never "the first user with that role" (an office can have two closers, and the gate counts people).
+ */
+export function buildGateModel(rt: Runtime, fileId: string, person: User): GateResult {
   const { ctx } = rt;
   const gate = evaluateFileRelease(ctx, fileId);
   if (!gate.ok) return { ok: false, reason: gate.reason };
@@ -182,7 +184,6 @@ export function buildGateModel(rt: Runtime, fileId: string, role: ActingRole): G
   const awaitingVerification = pending || (input.verified === null && state.requested !== null);
   const { requested, verified } = input;
   const hasInstructions = verified !== null || requested.accountNumber !== "";
-  const actorUser: User = rt.actAs(role);
   const lender = file.parties.find((p) => p.role === "payoffLender");
   const email = wireEmail(ctx, fileId);
   const total = unwrap(buildSettlement(ctx, fileId)).payoff.display.total;
@@ -197,7 +198,7 @@ export function buildGateModel(rt: Runtime, fileId: string, role: ActingRole): G
   }));
   const approvers = approval?.approvals.map((a) => nameOf(a.userId)) ?? [];
   const actor = buildActor({
-    user: actorUser,
+    user: person,
     users,
     approval,
     gate: gate.value,

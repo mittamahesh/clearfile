@@ -17,7 +17,7 @@ import { ReleaseListCard } from "../../../features/money-gate/components/release
 import { LOCK_COPY } from "../../../features/money-gate/gate-copy";
 import { buildGateModel } from "../../../features/money-gate/gate-model";
 import { buildReleaseList, countReleases } from "../../../features/money-gate/release-list";
-import { getActingRole } from "../../../lib/auth/current";
+import { getActor } from "../../../lib/actor";
 import { parseDemoState } from "../../../lib/demo-state";
 import { resolveFileId } from "../../../lib/file-resolve";
 import { getMoneyWorkspace } from "../../../lib/runtime";
@@ -72,15 +72,16 @@ export default async function MoneyPage({ searchParams }: { searchParams: Search
   if (state !== "ready") return <Preview state={state} />;
 
   const rt = await getMoneyWorkspace();
-  const role = await getActingRole();
-  const rows = buildReleaseList(rt, role);
+  // The signed-in person, not the first user who has their role: two closers each see their own.
+  const actor = await getActor(rt);
+  const rows = buildReleaseList(rt, actor);
   const wanted = first(params.file);
   const chosen = wanted ? resolveFileId(rt.ctx, wanted) : null;
   // Without a choice, open the first release that has instructions to check. A release that has
   // moved on never goes back to "waiting", so the screen stays put while someone works through it.
   const fallback = rows.find((r) => r.status.tone !== "waiting") ?? rows[0];
   const fileId = chosen ?? fallback?.fileId;
-  const gate = fileId === undefined ? null : buildGateModel(rt, fileId, role);
+  const gate = fileId === undefined ? null : buildGateModel(rt, fileId, actor);
   const counts = countReleases(rows);
 
   return (

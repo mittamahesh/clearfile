@@ -31,7 +31,7 @@ function approvalOf(rt: Runtime, fileId: string) {
 }
 
 /** True once a person has authorised this file's release. It is read from the audit trail. */
-export function isAuthorised(rt: Runtime, fileId: string): boolean {
+export function isAuthorised(rt: Pick<DemoRuntime, "ctx">, fileId: string): boolean {
   return rt.ctx.audit
     .list(rt.ctx.tenantId)
     .some((event) => event.action === RELEASE_AUTHORISED && event.subject.id === fileId);

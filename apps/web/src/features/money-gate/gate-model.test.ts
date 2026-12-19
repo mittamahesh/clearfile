@@ -10,6 +10,7 @@ import {
   verifyInstructions,
 } from "./gate-commands";
 import { buildGateModel, type GateModel } from "./gate-model";
+import { buildReleaseList } from "./release-list";
 
 const MAPLE = "file-123-maple";
 let rt: DemoRuntime;
@@ -20,7 +21,7 @@ beforeEach(async () => {
 });
 
 function model(id: string, role: ActingRole = "closer"): GateModel {
-  const result = buildGateModel(rt, id, role);
+  const result = buildGateModel(rt, id, rt.actAs(role));
   if (!result.ok) throw new Error(result.reason);
   return result.model;
 }
@@ -237,6 +238,46 @@ describe("a payee that was never verified (the first instructions we ever hold)"
   });
 });
 
+describe("two people who share a role", () => {
+  /** A second closer, added the way a manager adds one in a live office. */
+  function addAda() {
+    const ada = {
+      id: "ada",
+      tenantId: rt.ctx.tenantId,
+      name: "Ada Closer",
+      role: "closer" as const,
+    };
+    rt.ctx.store.users.put(rt.ctx.tenantId, ada);
+    return ada;
+  }
+
+  it("each see their own name, abilities and approval, not the first closer's", () => {
+    const ada = addAda();
+    const cleo = rt.actAs("closer");
+    expect(cleo.id).not.toBe(ada.id);
+    recordCall(rt, "closer", MAPLE, "555-010-0142", "");
+    verifyInstructions(rt, "closer", MAPLE);
+    askForRelease(rt, "processor", MAPLE);
+    approveAsActor(rt, "closer", MAPLE);
+
+    const forCleo = buildGateModel(rt, MAPLE, cleo);
+    const forAda = buildGateModel(rt, MAPLE, ada);
+    if (!forCleo.ok || !forAda.ok) throw new Error("no model");
+    expect(forCleo.model.actor.name).toBe("Cleo Closer");
+    expect(forCleo.model.actor.approve.reason).toBe("Cleo has already approved.");
+    expect(forAda.model.actor.name).toBe("Ada Closer");
+    expect(forAda.model.actor.approve).toEqual({ enabled: true, reason: null });
+    expect(forAda.model.actor.people.filter((p) => p.active).map((p) => p.name)).toEqual([
+      "Ada Closer",
+    ]);
+  });
+
+  it("the release list is built for the person given too", () => {
+    const ada = addAda();
+    expect(buildReleaseList(rt, ada).map((r) => r.address)).toContain("123 Maple St");
+  });
+});
+
 describe("files with no instructions, and ones the gate cannot read", () => {
   it("waits for instructions on a payoff that has none", () => {
     const m = model("file-77-elm");
@@ -324,13 +365,13 @@ describe("files with no instructions, and ones the gate cannot read", () => {
   });
 
   it("refuses to build a model for a file that does not exist", () => {
-    expect(buildGateModel(rt, "nope", "closer")).toMatchObject({ ok: false });
+    expect(buildGateModel(rt, "nope", rt.actAs("closer"))).toMatchObject({ ok: false });
   });
 
   it("shows a failing clock check, not an error, when the clock cannot be computed", () => {
     const facts = rt.ctx.ledger.facts[MAPLE];
     if (facts) facts.cdReceivedOn = "2101-01-01";
-    const built = buildGateModel(rt, MAPLE, "closer");
+    const built = buildGateModel(rt, MAPLE, rt.actAs("closer"));
     expect(built.ok && built.model.checks.find((c) => c.id === "cd-clock")?.status).toBe("fail");
   });
 });

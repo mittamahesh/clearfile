@@ -425,6 +425,53 @@ test.describe("a person who is removed", () => {
   });
 });
 
+test.describe("two people with the same role", () => {
+  test("a second closer sees her own approval and abilities, not the first closer's", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Same server rules on every screen size.");
+    const address = freshAddress("Willow", testInfo);
+    const [cleo, pat, max] = await Promise.all(
+      (["closer", "processor", "manager"] as const).map((role) =>
+        personSession(browser, testInfo, role, role === "closer" ? "/files/new" : "/settings"),
+      ),
+    );
+    if (!cleo || !pat || !max) throw new Error("sessions");
+    await seedRelease(await typeAFile(cleo.page, { address, closingDate: CLOSING_DATE }), VERIFIED);
+    await askedForRelease(cleo, pat, address);
+    await openRelease(cleo.page, address);
+    await cleo.page.getByRole("button", { name: "Approve as Cleo" }).click();
+    await expect(cleo.page.getByText("Approved by Cleo Example.")).toBeVisible();
+
+    // Ada is a second closer. Cleo is the first person with that role, so she must not stand in for Ada.
+    const email = freshEmail("ada-closer", testInfo.project.name);
+    const password = await addPerson(max.page, { name: "Ada Example", email, role: "Closer" });
+    const ada = await browser.newContext({ baseURL: BASE_URL });
+    const adaPage = await ada.newPage();
+    await adaPage.goto(`/login?next=${encodeURIComponent(`/money?file=${slugOf(address)}`)}`);
+    await adaPage.getByLabel("Email").fill(email);
+    await adaPage.getByLabel("Password", { exact: true }).fill(password);
+    await adaPage.getByRole("button", { name: "Sign in" }).click();
+    await expect(adaPage.getByRole("heading", { level: 2, name: address })).toBeVisible();
+    await expect(adaPage.getByText("Approved by Cleo Example.")).toBeVisible();
+    await expect(adaPage.getByRole("button", { name: "Approve as Ada" })).toBeEnabled();
+    await expect(adaPage.getByRole("button", { name: "Approve as Cleo" })).toHaveCount(0);
+    await expect(adaPage.getByText("Cleo has already approved.")).toHaveCount(0);
+    await expect(adaPage.getByText("Ada has already approved.")).toHaveCount(0);
+    await openRelease(cleo.page, address);
+    await expect(cleo.page.getByRole("button", { name: "Approve as Cleo" })).toBeDisabled();
+    await expect(cleo.page.getByText("Cleo has already approved.")).toBeVisible();
+
+    // Her approval is her own: it counts as the second one, so Cleo's did not stand in for it.
+    await adaPage.getByRole("button", { name: "Approve as Ada" }).click();
+    await expect(adaPage.getByText("7 of 7 passed")).toBeVisible();
+    await expect(adaPage.getByText("2 of 2 approved.")).toBeVisible();
+    await expect(adaPage.getByRole("button", { name: "Authorise release" })).toBeEnabled();
+    await ada.close();
+    for (const session of [cleo, pat, max]) await session.context.close();
+  });
+});
+
 test.describe("the money screens, looked at as a whole", () => {
   test("have no accessibility violations and show no demo date, no made-up closing date and whole cents", async ({
     browser,

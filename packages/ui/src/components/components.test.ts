@@ -111,6 +111,15 @@ describe("Table", () => {
     expect(out).toContain("<button");
   });
 
+  it("scrolls sideways inside a keyboard-focusable region named for the table", () => {
+    const out = html(h(Table, { caption: "What each role may do" }));
+    // A region that can scroll must be reachable by keyboard, and say what it holds.
+    // A <section> with a name is a region.
+    expect(out).toMatch(/^<section[^>]*class="overflow-x-auto"/);
+    expect(out).toMatch(/^<section[^>]*tabindex="0"/);
+    expect(out).toMatch(/^<section[^>]*aria-label="What each role may do"/);
+  });
+
   it("leaves plain headers as text", () => {
     const out = html(
       h(

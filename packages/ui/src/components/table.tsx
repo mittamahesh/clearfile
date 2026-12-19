@@ -3,15 +3,20 @@ import { cx } from "../cx";
 
 export type TableProps = HTMLAttributes<HTMLTableElement> & { caption: string };
 
-/** A real table. The caption is read by screen readers and hidden on screen. */
+/**
+ * A real table. The caption is read by screen readers and hidden on screen. On a narrow screen the
+ * table scrolls sideways, so its wrapper is a named region that the keyboard can reach and scroll
+ * (a scrollable area nobody can focus is an accessibility failure).
+ */
 export function Table({ caption, className, children, ...rest }: TableProps) {
   return (
-    <div className="overflow-x-auto">
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must take focus, or a keyboard user cannot scroll it (axe: scrollable-region-focusable).
+    <section aria-label={caption} tabIndex={0} className="overflow-x-auto">
       <table className={cx("w-full border-collapse text-left text-sm", className)} {...rest}>
         <caption className="sr-only">{caption}</caption>
         {children}
       </table>
-    </div>
+    </section>
   );
 }
 

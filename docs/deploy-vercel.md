@@ -25,12 +25,12 @@ Vercel packs the app itself; the container build is unchanged.
 
 Environment variables (Production), all stored as secrets:
 
-| Name             | Value                                                                         |
-| ---------------- | ----------------------------------------------------------------------------- |
-| `AUTH_MODE`      | `password` (fails closed with a 503 until the two below are set)              |
-| `SESSION_SECRET` | `openssl rand -base64 48`, piped straight in, never printed                   |
-| `CLEARFILE_USERS`| a JSON array built from `apps/web/scripts/users-hash.mjs` output              |
-| `TRUST_PROXY`    | `1` (Vercel replaces `X-Forwarded-For`, so the last entry is the client)      |
+| Name              | Value                                                                    |
+| ----------------- | ------------------------------------------------------------------------ |
+| `AUTH_MODE`       | `password` (fails closed with a 503 until the two below are set)         |
+| `SESSION_SECRET`  | `openssl rand -base64 48`, piped straight in, never printed              |
+| `CLEARFILE_USERS` | a JSON array built from `apps/web/scripts/users-hash.mjs` output         |
+| `TRUST_PROXY`     | `1` (Vercel replaces `X-Forwarded-For`, so the last entry is the client) |
 
 ## Commands
 

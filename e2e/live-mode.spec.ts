@@ -28,6 +28,16 @@ test.describe("live mode with no database", () => {
     expect(response.status()).toBe(503);
   });
 
+  test("the deep health check says 503 for a monitor, in the same word", async ({ request }) => {
+    const response = await request.get("/api/health?deep=1");
+    expect(response.status()).toBe(503);
+    expect(await response.json()).toEqual({
+      status: "unavailable",
+      mode: "live",
+      database: "not-configured",
+    });
+  });
+
   test("keeps the health check up and says why, in a word", async ({ request }) => {
     const response = await request.get("/api/health");
     expect(response.status()).toBe(200);

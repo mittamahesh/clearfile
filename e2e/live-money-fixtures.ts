@@ -6,7 +6,9 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { addDays } from "../packages/core/src/dates.ts";
 import { AUTH_PASSWORD, type AuthPerson, emailOf, fillLogin } from "./auth-fixtures";
+import { dayIn } from "./ops-fixtures";
 import { E2E_DATABASE_URL, PEOPLE_URL } from "./people-fixtures";
 
 /**
@@ -181,19 +183,32 @@ export const VERIFIED_ON = "Nov 2, 2026";
 /** The day the made-up demo story starts on. A live screen must never show it by mistake. */
 export const DEMO_DAY = "Dec 17, 2026";
 
+/**
+ * The closing date every money check uses: far enough ahead (75 days) that no requirement is near
+ * its due date, whatever day or hour the checks run, and counted from the calendar day the live
+ * office is read in. The Closing Disclosure arrived 11 days before it and the payoff letter is
+ * good through 3 days before it, so the three-business-day clock is met and the payoff needs three
+ * days of per diem, on any day of the week. Nothing here is a calendar date that the real clock
+ * can pass.
+ */
+export const CLOSING_DATE = dayIn("America/Chicago", 75);
+
 export const HELD_WIRE: ReleaseSeed = {
   verified: { routing: ROUTING_OK, last4: "9082" },
   requested: { routing: ROUTING_OK, last4: "4417" },
   changePending: true,
-  cdReceivedOn: "2027-03-01",
+  cdReceivedOn: addDays(CLOSING_DATE, -11),
   payoff: true,
 };
 
 /** The payoff letter's figures: whole cents that a floating point sum would get wrong. */
-export const PAYOFF = { quoted: "$184,206.07", perDiem: "$31.07", goodThrough: "2027-03-09" };
-/** $184,206.07 plus three days of $31.07 (closing is 2027-03-12): 18420607 + 3 * 3107 cents. */
+export const PAYOFF = {
+  quoted: "$184,206.07",
+  perDiem: "$31.07",
+  goodThrough: addDays(CLOSING_DATE, -3),
+};
+/** $184,206.07 plus three days of $31.07 (closing is three days after good-through): 18420607 + 3 * 3107 cents. */
 export const PAYOFF_TOTAL = "$184,299.28";
-export const CLOSING_DATE = "2027-03-12";
 
 /** Fixed times in the past, so a screen can never be mistaken for one that shows today or the demo's day. */
 const VERIFIED_AT = "2026-11-02T15:00:00.000Z";

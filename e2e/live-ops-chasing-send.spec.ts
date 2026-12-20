@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
 import {
-  dayIn,
+  CLOSING_WITH_ONE_LATE_DOCUMENT,
   savedApprovalTrail,
   savedDrafts,
   seedContact,
   signInOn,
   startTypedFile,
   typeFile,
+  viewerDay,
 } from "./ops-fixtures";
 
 // What chasing says and does in a live office, where no message can be mailed yet and a typed file
@@ -33,7 +34,7 @@ test("says why nothing was drafted when nobody is saved to write to", async ({ p
     address: "8 Quiet Close, Testville",
     buyer: "Gus Buyer",
     seller: "Hal Seller",
-    closingDate: dayIn("America/Chicago", 20),
+    closingDate: await viewerDay(page, CLOSING_WITH_ONE_LATE_DOCUMENT),
   });
   await startTypedFile(page, fileId);
   await page.getByRole("button", { name: "Run chasing now" }).click();

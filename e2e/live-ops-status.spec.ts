@@ -8,6 +8,7 @@ import {
   signInOn,
   startTypedFile,
   typeFile,
+  viewerDay,
 } from "./ops-fixtures";
 
 // The client's status page in a live office: a public link that works only with the secret, shows
@@ -43,7 +44,7 @@ test("the staff Client view button gives a link that opens without signing in", 
     buyer: "Ida Buyer",
     seller: "Jon Seller",
     price: PRICE,
-    closingDate: dayIn("America/Chicago", 25),
+    closingDate: await viewerDay(page, 25),
   });
   await startTypedFile(page, fileId);
   const preview = await page.getByRole("link", { name: "Client view" }).getAttribute("href");

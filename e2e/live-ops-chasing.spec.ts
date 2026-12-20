@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
 import {
-  dayIn,
+  CLOSING_WITH_ONE_LATE_DOCUMENT,
   savedDrafts,
   seedContact,
   signInOn,
   startTypedFile,
   typeFile,
+  viewerDay,
 } from "./ops-fixtures";
 
 // Chasing in a live office: a follow-up is only a draft, a person approves it, and nothing is
@@ -27,12 +28,12 @@ const AGENT = { name: "Ari Agent", email: "ari@agent.example.test" };
 
 test("starts a file with a late document", async ({ page }) => {
   await signInOn(page, stack, "processor");
-  // Closing in 20 days: the contract was due 30 days before, so it is ten days late.
+  // Closing in 22 days: the contract was due 30 days before, so it is eight days late.
   fileId = await typeFile(page, stack, {
     address: "7 Chase Court, Testville",
     buyer: "Eve Buyer",
     seller: "Flo Seller",
-    closingDate: dayIn("America/Chicago", 20),
+    closingDate: await viewerDay(page, CLOSING_WITH_ONE_LATE_DOCUMENT),
   });
   await startTypedFile(page, fileId);
   await expect(page.getByText(/Overdue since/).first()).toBeVisible();

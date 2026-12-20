@@ -61,6 +61,54 @@ export function dayIn(zone: string, days = 0, at: Date = new Date()): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+/**
+ * The zone the app reads "today" in for this browser. A live office follows the viewer's own
+ * clock (their zone cookie, which the browser sets from this very zone), so a date a test types in
+ * must count from the same zone. A fixed zone such as America/Chicago is wrong whenever the
+ * browser is somewhere else (CI is UTC): from evening to midnight Chicago time it is already
+ * tomorrow for the app.
+ */
+export const viewerZone = (page: Page): Promise<string> =>
+  page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+/** The day `days` from today as this browser's viewer sees it, as YYYY-MM-DD. */
+export async function viewerDay(page: Page, days = 0): Promise<string> {
+  return dayIn(await viewerZone(page), days);
+}
+
+/**
+ * Closing this many days from today for a file that has one late document (the contract, due 30
+ * days before closing) and one that is due tomorrow (the title commitment, 21 days before). Chasing
+ * writes a second request for a document 4 to 10 days late, and an escalation to the manager (who
+ * has no saved contact here) from 11, so 8 days late stays a second request whether the app's
+ * today is a day earlier or later than the test's, at any hour of the day.
+ */
+export const CLOSING_WITH_ONE_LATE_DOCUMENT = 22;
+
+/**
+ * Waits out the last seconds before midnight in `zone`, so a test that reads the calendar day twice
+ * (once to make a date, once to compare) cannot see two different days.
+ */
+export async function waitOutMidnight(zone: string, margin = 45_000): Promise<void> {
+  for (;;) {
+    const now = new Date();
+    const [h = 0, m = 0, s = 0] = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      hourCycle: "h23",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .format(now)
+      .split(":")
+      .map(Number);
+    const untilMidnight = 86_400_000 - ((h * 60 + m) * 60 + s) * 1000;
+    const sinceMidnight = 86_400_000 - untilMidnight;
+    if (untilMidnight > margin && sinceMidnight > 1000) return;
+    await new Promise((done) => setTimeout(done, 1000));
+  }
+}
+
 /** Axe violations as short strings, for `expect(...).toEqual([])`. */
 export async function axeViolations(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();

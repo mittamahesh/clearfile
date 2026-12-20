@@ -144,7 +144,7 @@ test.describe("reading a contract on a live workspace whose model does not answe
     await page.goto(`${LIVE}/files/new`);
     await page.waitForLoadState("networkidle");
     const name = `willow-${testInfo.project.name}-${Date.now()}.pdf`;
-    await page.locator('input[type="file"]').setInputFiles({
+    await page.locator('input[type="file"]:not([multiple])').setInputFiles({
       name,
       mimeType: "application/pdf",
       buffer: await contractPdf(),
@@ -190,7 +190,7 @@ test.describe("reading a contract on a live workspace whose model does not answe
   }) => {
     await page.goto(`${LIVE}/files/new`);
     await page.waitForLoadState("networkidle");
-    await page.locator('input[type="file"]').setInputFiles({
+    await page.locator('input[type="file"]:not([multiple])').setInputFiles({
       name: "deal.docx",
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       buffer: Buffer.from("not really word"),
@@ -203,7 +203,7 @@ test.describe("reading a contract on a live workspace whose model does not answe
   test("a file over the server's size limit gets the plain message", async ({ page }) => {
     await page.goto(`${LIVE}/files/new`);
     await page.waitForLoadState("networkidle");
-    await page.locator('input[type="file"]').setInputFiles({
+    await page.locator('input[type="file"]:not([multiple])').setInputFiles({
       name: "big.pdf",
       mimeType: "application/pdf",
       buffer: Buffer.alloc(4 * 1024 * 1024 + 1),
@@ -219,7 +219,7 @@ test.describe("reading a contract on a live workspace whose model does not answe
 test("the demo says live AI is off for a real PDF, and keeps the sample", async ({ page }) => {
   await page.goto("/files/new");
   await page.waitForLoadState("networkidle");
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.locator('input[type="file"]:not([multiple])').setInputFiles({
     name: "willow.pdf",
     mimeType: "application/pdf",
     buffer: await contractPdf(),

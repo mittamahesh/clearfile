@@ -69,7 +69,7 @@ test.describe("the daily AI limit", () => {
       await expect(pat.getByRole("alert").filter({ hasText: LIMIT })).toBeVisible();
       await expect(pat).toHaveURL(/\/files\/new$/);
       // A PDF counts the same way.
-      await pat.locator('input[type="file"]').setInputFiles({
+      await pat.locator('input[type="file"]:not([multiple])').setInputFiles({
         name: "over.pdf",
         mimeType: "application/pdf",
         buffer: await textPdf([contractLines(over)]),

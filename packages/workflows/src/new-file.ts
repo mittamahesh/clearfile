@@ -196,6 +196,38 @@ export function openNewFile(
   return ok({ fileId: id });
 }
 
+/**
+ * A person gives only the address of a file whose documents have no contract to read it from. The
+ * state comes from the address (when the address has none, it is "assumed" and a person must
+ * confirm it before the file starts). Everything else stays unknown. The address is theirs, not an
+ * AI reading, and the audit trail says so.
+ */
+export function openFileFromAddress(
+  ctx: WorkflowContext,
+  user: User,
+  raw: string,
+): Result<{ fileId: string }> {
+  const [address, problem] = cleanText(raw, "The address", LIMITS.address);
+  if (problem !== null) return refuse(problem);
+  if (address === null) return refuse("Enter the property address.");
+  const opened = openNewFile(ctx, user, {
+    address,
+    parties: [],
+    closingDate: null,
+    origin: `address typed in by ${user.name}`,
+  });
+  if (!opened.ok) return opened;
+  ctx.audit.record({
+    tenantId: ctx.tenantId,
+    actorId: user.id,
+    action: "file.details-entered",
+    subject: { type: "file", id: opened.value.fileId },
+    before: null,
+    after: `address ${address} (entered by ${user.name})`,
+  });
+  return opened;
+}
+
 function describeEntered(details: CleanDetails): string {
   const parts = [
     `address ${details.address}`,

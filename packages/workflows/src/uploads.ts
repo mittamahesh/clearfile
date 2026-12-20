@@ -29,6 +29,8 @@ export type UploadedPdf = {
    * person sees. No text is kept: one empty page per page of the PDF.
    */
   hold?: string;
+  /** True for a document that came in with a stack dropped on a file (see drop.ts). */
+  dropped?: boolean;
 };
 
 /**
@@ -93,6 +95,7 @@ export function addUploadedPdf(
     fileName: input.fileName,
     aiKind: input.aiKind,
     ...(scanPages.length > 0 ? { scanPages } : {}),
+    ...(input.dropped === true ? { dropped: true as const } : {}),
   };
   if (input.hold !== undefined) holdForPerson(ctx, documentId, input.hold);
   return ok({ documentId });
@@ -143,4 +146,27 @@ export function recordUnread(
     before: null,
     after: `${aiKind}: nothing was read, ${Object.keys(fields).length} fields left for a person`,
   });
+}
+
+/**
+ * Puts a PDF whose kind nobody could tell on a file, as "Needs a person" with the plain reason. It
+ * has no kind, no text is kept (one empty page per page of the PDF) and nothing reads it.
+ */
+export function addUnknownPdf(
+  ctx: WorkflowContext,
+  user: User,
+  input: { fileId: string; fileName: string; pageCount: number; reason: string },
+): Result<{ documentId: string }> {
+  const documentId = `doc-upload-${ctx.deps.newId()}`;
+  const added = uploadDocument(ctx, user, input.fileId, {
+    id: documentId,
+    kind: "other",
+    pages: Array.from({ length: input.pageCount }, () => []),
+  });
+  if (!added.ok) return refuse(added.reason);
+  const meta = ctx.ledger.docMeta[documentId];
+  if (meta === undefined) return refuse("The document was not added");
+  meta.upload = { fileName: input.fileName, dropped: true };
+  holdForPerson(ctx, documentId, input.reason);
+  return ok({ documentId });
 }

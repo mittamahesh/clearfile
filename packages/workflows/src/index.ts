@@ -14,10 +14,14 @@ export {
   openDrafts,
   runChasing,
 } from "./chasing";
+export type { ContactSuggestion, SuggestableKey } from "./contact-suggestions";
+export { confirmSuggestion, suggestContacts } from "./contact-suggestions";
 export type { ContactInput, ContactProblems, ContactResult } from "./contacts";
 export { CONTACT_KEYS, CONTACT_LABELS, checkContact, enterContact } from "./contacts";
 export { createDemoTransport, demoResalePackage } from "./demo-recordings";
 export { PAYOFF_VARIANCE_LIMIT_CENTS, PER_DIEM_TOLERANCE_CENTS } from "./document-checks";
+export type { DropOutcome, DropSource } from "./drop";
+export { dropDocument, looksLikeResalePackage, UNKNOWN_KIND_MESSAGE } from "./drop";
 export {
   changeFileState,
   DEFAULT_FILE_STATE,
@@ -70,6 +74,7 @@ export {
   hasClosingDate,
   isNewFileId,
   NEW_FILE_TITLE,
+  openFileFromAddress,
   openNewFile,
 } from "./new-file";
 export type {
@@ -99,6 +104,7 @@ export type { QueueEntry } from "./queue-sync";
 export { openQueue, resolveQueueItem, syncQueue } from "./queue-sync";
 export type { ContractSource, NewFileRead } from "./read-new-file";
 export { createFileFromContract, READ_FAILED_MESSAGE } from "./read-new-file";
+export { openFlagsFor } from "./requirements";
 export type { ResaleRead, ResaleSource } from "./resale";
 export { enterResaleValue, RESALE_READ_FAILED_MESSAGE, readResale, resaleOf } from "./resale";
 export type { CheckContext, ChecklistRow, ResaleChecks } from "./resale-checks";
@@ -151,6 +157,7 @@ export type * from "./state";
 export { readingOf, SYSTEM_ACTOR, UNFILED } from "./state";
 export type { UploadedPdf } from "./uploads";
 export {
+  addUnknownPdf,
   addUploadedPdf,
   flagNeedsPerson,
   holdForPerson,

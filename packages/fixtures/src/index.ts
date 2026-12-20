@@ -31,6 +31,18 @@ export {
 } from "./live-contracts";
 export type { DemoStep } from "./messy-demo";
 export { DEMO_STEPS, MESSY_DEMO } from "./messy-demo";
+export type { ResalePackage, ResalePackageOptions, ResalePackagePart } from "./resale-package";
+export {
+  buildResalePackage,
+  resalePackageAnswer,
+  SAMPLE_ASSOCIATION,
+  SAMPLE_MANAGER,
+  SAMPLE_MANAGER_ADDRESS,
+  SAMPLE_OTHER_MANAGER,
+  SAMPLE_OTHER_PAYMENT_ADDRESS,
+  SAMPLE_PAYMENT_ADDRESS,
+  SAMPLE_PROPERTY,
+} from "./resale-package";
 export type {
   DocumentFixture,
   DocumentKind,

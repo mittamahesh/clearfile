@@ -1,5 +1,4 @@
-import type { DocumentKind } from "@clearfile/ai";
-import { PdfLimitError, PdfReadError, pdfToPages, toDocumentInput } from "@clearfile/docs";
+import { PdfLimitError, PdfReadError, pdfToPages } from "@clearfile/docs";
 import type { DemoRuntime } from "@clearfile/workflows";
 import { DAILY_LIMIT_MESSAGE, reserveAiUpload } from "../auth/spend-limit";
 import {
@@ -14,7 +13,7 @@ import { readScannedPages, scannedPageNumbers, TOO_MANY_SCANS_MESSAGE } from "./
 export const NOT_PDF_MESSAGE =
   "Only PDF files can be uploaded. This file is not a PDF, so it was not read.";
 export const NO_FILE_MESSAGE = "Choose a PDF to upload.";
-const TOO_MANY_PAGES_MESSAGE = `This PDF has more than ${MAX_UPLOAD_PAGES} pages, which is over the limit. It was not read.`;
+export const TOO_MANY_PAGES_MESSAGE = `This PDF has more than ${MAX_UPLOAD_PAGES} pages, which is over the limit. It was not read.`;
 const TOO_SLOW_MESSAGE = "Reading this PDF took too long, so it was stopped. It was not read.";
 export const UNEXPECTED_MESSAGE =
   "Something went wrong reading this file. Nothing was kept. Try again.";
@@ -65,7 +64,6 @@ export type PreparedPdf =
 export async function preparePdf(
   rt: DemoRuntime,
   input: { bytes: Uint8Array; person?: string | null | undefined },
-  kind: DocumentKind,
 ): Promise<PreparedPdf> {
   if (input.bytes.byteLength === 0) return { ok: false, message: NO_FILE_MESSAGE };
   if (input.bytes.byteLength > MAX_UPLOAD_BYTES) return { ok: false, message: TOO_BIG_MESSAGE };
@@ -82,9 +80,7 @@ export async function preparePdf(
     return { ok: false, message: readFailure(error) };
   }
   const scans = scannedPageNumbers(extracted);
-  const pages = toDocumentInput(extracted, { id: "upload", kind }).pages.map((page) => [
-    ...page.lines,
-  ]);
+  const pages = extracted.pages.map((page) => [...page.lines]);
   if (scans.length > MAX_SCAN_PAGES) {
     return { ok: true, pages, scanPages: [], hold: TOO_MANY_SCANS_MESSAGE };
   }

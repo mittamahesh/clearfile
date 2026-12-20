@@ -3,6 +3,7 @@ import type {
   ExtractedValue as AiValue,
   InboundClassification,
   ReadOutcome,
+  ResaleReading,
 } from "@clearfile/ai";
 import type {
   CallBackRecord,
@@ -226,7 +227,38 @@ export interface TrustAccount {
   clientBalancesCents: Record<string, number>;
 }
 
+/** A value a person typed or chose in a resale package. The AI's reading is never changed by it. */
+export interface ResaleEdit {
+  value: string;
+  /** The user id of the person who entered it, and when, and why. */
+  by: string;
+  at: string;
+  note: string;
+  /** What the value was just before (a trusted value), or null when there was none. */
+  was: string | null;
+}
+
+/** The resale package read for one file: its text, what two reads found, and what people entered. */
+export interface ResaleRecord {
+  fileId: string;
+  fileName: string;
+  readAt: string;
+  readBy: string;
+  /** One array of text lines per page. A scan's lines are a model's transcript, never the picture. */
+  pages: string[][];
+  /** Pages (from 1) a model transcribed from a picture: nothing quoted from them is accepted. */
+  scanPages: number[];
+  reading: ResaleReading;
+  /** Values people entered, by path (see resale-facts.ts). */
+  edits: Record<string, ResaleEdit>;
+}
+
 export interface Ledger {
+  /**
+   * The resale package of each file, by file id. Absent in workspaces saved before the reader
+   * existed, so it is read as empty and created on first use.
+   */
+  resale?: Record<string, ResaleRecord>;
   readings: Record<string, DocumentReading>;
   docMeta: Record<string, DocumentMeta>;
   inbox: Record<string, InboxRecord>;

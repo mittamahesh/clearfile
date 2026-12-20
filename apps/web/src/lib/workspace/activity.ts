@@ -172,6 +172,12 @@ function sentenceFor(ctx: WorkflowContext, event: AuditEvent): string {
       return `Added a credit: ${after}.`;
     case "settlement.signed-off":
       return `Settlement ${after}.`;
+    case "resale.uploaded":
+      return `Uploaded a resale package (${after}).`;
+    case "resale.read":
+      return `Read the resale package twice: ${after.split(": ").slice(1).join(": ")}.`;
+    case "resale.value-entered":
+      return `Entered a value in the resale package: ${after}.`;
     default:
       return `${event.action.replace(/[.-]/g, " ")} on ${addressOf(ctx, fileId)}.`;
   }

@@ -28,6 +28,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
  * Put "reads-" in front of any of these (reads-http500) to fail only the three reads: the kind
  * check and the picture transcription are then answered as in "good".
  * A test can also register a named script (POST /__control/script) that answers exact fields.
+ * A check of where the documents in one PDF start (it is asked of every PDF of two pages or more) is
+ * answered with the script's `bundle`, one entry for each page shown; with no script it says every
+ * page is one document of no known kind, so nothing is offered. The failure scenarios apply to it too.
  * A resale package read (two reads of a whole package) is answered with the script's `answer`, a
  * JSON object sent back as it is; with no script it is answered with an empty object, so every
  * value is unknown. The failure scenarios above apply to it as to any other call.
@@ -40,7 +43,14 @@ const SLOW_MS = 4000;
 const HANG_MS = 75_000;
 
 type Field = { value: string | null; quote: string | null; page: number | null };
-type Script = { kind?: string; fields: Record<string, Field | null>; answer?: unknown };
+type BundlePage = { kind: string; label: string; startsNewDocument: boolean };
+type Script = {
+  kind?: string;
+  fields: Record<string, Field | null>;
+  answer?: unknown;
+  /** For a PDF that holds several documents: what the check says of each page shown, in order. */
+  bundle?: BundlePage[];
+};
 type Call = { n: number; type: string; scenario: string; temperature: number | null };
 
 const scripts = new Map<string, Script>();
@@ -248,6 +258,7 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 
 function typeOf(system: string, content: unknown): string {
   if (system.startsWith("You decide what kind")) return "kind-check";
+  if (system.startsWith("You find where the documents in one PDF start")) return "bundle";
   if (system.startsWith("You turn a picture")) return "scan";
   if (system.startsWith("You read title and closing")) return "read";
   if (system.startsWith("You read a homeowners association resale package")) return "resale";
@@ -304,6 +315,15 @@ async function messages(request: IncomingMessage, response: ServerResponse): Pro
         response,
         JSON.stringify({ kind, description: kind === "other" ? "payoff request form" : kind }),
       );
+    }
+    if (type === "bundle") {
+      const shown = [...text.matchAll(/^=== Page (\d+) ===$/gm)].map((m) => Number(m[1]));
+      const planned = scripts.get(scenario)?.bundle;
+      const pages = shown.map((page, index) => ({
+        page,
+        ...(planned?.[index] ?? { kind: "other", label: "document", startsNewDocument: false }),
+      }));
+      return reply(response, JSON.stringify({ pages }));
     }
     if (type === "scan") {
       return reply(response, JSON.stringify({ lines: FAKE_SCAN }));

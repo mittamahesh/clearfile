@@ -1,4 +1,4 @@
-import { PdfLimitError, PdfReadError, pdfToPages } from "@clearfile/docs";
+import { blankPages, PdfLimitError, PdfReadError, pdfToPages } from "@clearfile/docs";
 import type { DemoRuntime } from "@clearfile/workflows";
 import { DAILY_LIMIT_MESSAGE, reserveAiUpload } from "../auth/spend-limit";
 import {
@@ -79,8 +79,20 @@ export async function preparePdf(
   } catch (error) {
     return { ok: false, message: readFailure(error) };
   }
-  const scans = scannedPageNumbers(extracted);
-  const pages = extracted.pages.map((page) => [...page.lines]);
+  // A page with no text is a scan or an empty page, and only a picture says which. An empty page has
+  // nothing to read: it is kept as an empty page and no model is asked about it.
+  const lowText = scannedPageNumbers(extracted);
+  let empty: number[];
+  try {
+    empty = await blankPages(input.bytes, lowText, {
+      maxBytes: MAX_UPLOAD_BYTES,
+      maxPages: MAX_UPLOAD_PAGES,
+    });
+  } catch {
+    empty = [];
+  }
+  const scans = lowText.filter((page) => !empty.includes(page));
+  const pages = extracted.pages.map((page) => (empty.includes(page.page) ? [] : [...page.lines]));
   if (scans.length > MAX_SCAN_PAGES) {
     return { ok: true, pages, scanPages: [], hold: TOO_MANY_SCANS_MESSAGE };
   }

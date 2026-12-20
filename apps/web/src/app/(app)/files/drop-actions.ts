@@ -44,6 +44,7 @@ export async function dropDocumentAction(data: FormData): Promise<DropResult> {
         fileName: chosen?.name ?? "",
         bytes,
         person,
+        choice: text(data, "choice"),
       }),
     {
       onConflict: (message) => ({ status: "refused", message }),

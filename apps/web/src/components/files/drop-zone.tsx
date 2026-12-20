@@ -6,6 +6,7 @@ import { type DragEvent, useId, useRef, useState } from "react";
 import { dropDocumentAction, openFileFromAddressAction } from "../../app/(app)/files/drop-actions";
 import { MAX_DROP_FILES } from "../../lib/workspace/drop-plan";
 import { type DropEntry, type EntryState, entryOf, runDrop } from "../../lib/workspace/drop-run";
+import { BundleOffer } from "./bundle-offer";
 
 const CHIP: Record<EntryState, { tone: "clear" | "review" | "held" | "waiting"; label: string }> = {
   waiting: { tone: "waiting", label: "Queued" },
@@ -14,9 +15,12 @@ const CHIP: Record<EntryState, { tone: "clear" | "review" | "held" | "waiting"; 
   "needs-person": { tone: "review", label: "Needs a person" },
   deferred: { tone: "waiting", label: "Waiting for a file" },
   refused: { tone: "held", label: "Not read" },
+  offer: { tone: "review", label: "Your choice" },
 };
 
-type Entries = DropEntry<File>[];
+/** What is sent for a file: the file, and what the person chose when it held several documents. */
+type Payload = { file: File; choice: string };
+type Entries = DropEntry<Payload>[];
 
 /**
  * Drop the whole stack at once: the contract, the commitment, the payoff letter, the HOA papers,
@@ -43,22 +47,30 @@ export function DropZone({
   const [address, setAddress] = useState("");
   const [addressProblem, setAddressProblem] = useState<string | null>(null);
   const waiting = !busy && entries.some((entry) => entry.state === "deferred");
+  // The file the stack is on once something made it, so a choice made later lands on the same file.
+  const [current, setCurrent] = useState<string | null>(fileId);
 
   async function run(start: Entries, onFile: string | null): Promise<void> {
     setBusy(true);
     const done = await runDrop(
       start,
       onFile,
-      async (file, target) => {
+      async ({ file, choice }, target) => {
         const data = new FormData();
         data.set("file", file);
+        data.set("choice", choice);
         if (target !== null) data.set("fileId", target);
         return dropDocumentAction(data);
       },
       setEntries,
+      ({ file }, groups) => ({ file, choice: JSON.stringify(groups) }),
     );
     setBusy(false);
-    const stillWaiting = done.entries.some((entry) => entry.state === "deferred");
+    setCurrent(done.fileId);
+    // A PDF that waits for the person's choice keeps the page where it is.
+    const stillWaiting = done.entries.some(
+      (entry) => entry.state === "deferred" || entry.state === "offer",
+    );
     if (done.fileId !== null && !stillWaiting) {
       // A new file has its own screen; on a file the page is drawn again with what was read.
       if (fileId === null) router.push(`/files/new?file=${done.fileId}`);
@@ -72,9 +84,25 @@ export function DropZone({
     const first = counter.current;
     counter.current += files.length;
     void run(
-      files.map((file, index) => entryOf(first + index + 1, file, file)),
-      fileId,
+      files.map((file, index) => entryOf(first + index + 1, file, { file, choice: "" })),
+      current,
     );
+  }
+
+  /** One click on an offer: read the PDF as the groups proposed, or as one document. */
+  function choose(id: number, choice: string): void {
+    if (busy) return;
+    const next = entries.map((entry) =>
+      entry.id === id
+        ? {
+            ...entry,
+            state: "waiting" as const,
+            message: "",
+            payload: { ...entry.payload, choice },
+          }
+        : entry,
+    );
+    void run(next, current);
   }
 
   async function openWithAddress(): Promise<void> {
@@ -152,6 +180,28 @@ export function DropZone({
                   <p className="m-0 break-words text-[13px] font-medium">{entry.name}</p>
                   {entry.message === "" ? null : (
                     <p className="m-0 mt-0.5 break-words text-xs text-muted">{entry.message}</p>
+                  )}
+                  {entry.details === undefined ? null : (
+                    <ul className="m-0 mt-1 list-disc pl-4 text-xs text-muted">
+                      {entry.details.map((line) => (
+                        <li key={line} className="break-words">
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {entry.offer === undefined || entry.state !== "offer" ? null : (
+                    <BundleOffer
+                      offer={entry.offer}
+                      disabled={busy}
+                      onRead={() =>
+                        choose(
+                          entry.id,
+                          JSON.stringify(entry.offer?.parts.map((part) => part.pages)),
+                        )
+                      }
+                      onWhole={() => choose(entry.id, "whole")}
+                    />
                   )}
                 </div>
                 <Chip tone={CHIP[entry.state].tone}>{CHIP[entry.state].label}</Chip>

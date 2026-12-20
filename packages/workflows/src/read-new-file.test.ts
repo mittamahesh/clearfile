@@ -336,7 +336,7 @@ describe("createFileFromContract", () => {
     const doc = { ...CONTRACT_WILLOW };
     const answers: ModelTransport = {
       complete: async (request) => {
-        if (request.output === "json" && request.maxTokens === 200) {
+        if (request.system.startsWith("You decide what kind")) {
           return {
             text: JSON.stringify({ kind: "purchase-contract", description: "contract" }),
             usage: { inputTokens: 0, outputTokens: 0 },

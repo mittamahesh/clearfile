@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseModelJson } from "./json";
-import { renderDocument } from "./read-prompts";
+import { ModelTransportError } from "./live-transport";
 import type {
   DocumentInput,
   DocumentKind,
@@ -11,7 +11,7 @@ import type {
   ModelUsage,
 } from "./types";
 
-const KINDS = [
+export const KINDS = [
   "payoff-letter",
   "commitment",
   "wire-instructions",
@@ -30,7 +30,7 @@ const answerSchema = z.object({
 });
 
 /** What a person calls each kind, with its article, for a sentence like "not a payoff letter". */
-const KIND_NAMES: Record<DocumentKind, string> = {
+export const KIND_NAMES: Record<DocumentKind, string> = {
   "payoff-letter": "a payoff letter",
   commitment: "a title commitment",
   "wire-instructions": "wire instructions",
@@ -64,6 +64,32 @@ const SYSTEM = [
   `Answer with one JSON object and nothing else: {"kind": "${[...KINDS, "other"].join("|")}", "description": "two to five words naming what the document is, for example payoff request form"}.`,
 ].join("\n");
 
+/** What the kind check reads of a document: the start of each page, and no more than this much in all. */
+export const KIND_LINES_PER_PAGE = 40;
+export const KIND_CHARS_PER_LINE = 200;
+export const KIND_MAX_CHARS = 30_000;
+/** The answer is one short object, but a thinking model spends tokens before it: leave it room. */
+const KIND_MAX_TOKENS = 1024;
+
+/** Where the check stopped reading, so a long document is judged by its start and never by its length. */
+export function renderForKind(document: DocumentInput): string {
+  const parts: string[] = [];
+  let used = 0;
+  for (const page of document.pages) {
+    const lines = page.lines
+      .slice(0, KIND_LINES_PER_PAGE)
+      .map((line) => line.slice(0, KIND_CHARS_PER_LINE));
+    const text = [`=== Page ${page.page} ===`, ...lines].join("\n");
+    if (used + text.length > KIND_MAX_CHARS) {
+      parts.push(`=== Pages ${page.page} to ${document.pages.length} are not shown ===`);
+      break;
+    }
+    parts.push(text);
+    used += text.length;
+  }
+  return parts.join("\n\n");
+}
+
 export function buildKindRequest(
   document: DocumentInput,
   tier: ModelTier = "standard",
@@ -73,21 +99,34 @@ export function buildKindRequest(
     messages: [
       {
         role: "user",
-        content: ["What kind of document is this?", "", "Document:", renderDocument(document)].join(
+        content: ["What kind of document is this?", "", "Document:", renderForKind(document)].join(
           "\n",
         ),
       },
     ],
     temperature: 0,
-    maxTokens: 200,
+    maxTokens: KIND_MAX_TOKENS,
     output: "json",
     tier,
   };
 }
 
+/**
+ * Why a kind check failed, in the words a person needs: the document was too long for the service,
+ * the answer was cut off, the service did not answer in time, the answer was not understood, or the
+ * service failed in some other way.
+ */
+export type KindFailure = "too-long" | "cut-off" | "timed-out" | "not-understood" | "service";
+
 export type DocumentKindCheck =
   | { ok: true; kind: DocumentKind | "other"; description: string | null; usage: ModelUsage }
-  | { ok: false; error: string; usage: ModelUsage };
+  | { ok: false; error: string; failure: KindFailure; usage: ModelUsage };
+
+const CODE_FAILURE = {
+  "too-long": "too-long",
+  "cut-off": "cut-off",
+  timeout: "timed-out",
+} as const;
 
 const NO_USAGE: ModelUsage = { inputTokens: 0, outputTokens: 0 };
 
@@ -124,6 +163,7 @@ export async function classifyDocumentKind(
       return {
         ok: false,
         error: "The document type answer was not in the expected shape.",
+        failure: "not-understood",
         usage: response.usage,
       };
     }
@@ -137,6 +177,10 @@ export async function classifyDocumentKind(
     return {
       ok: false,
       error: error instanceof Error ? error.message : "The model request failed.",
+      failure:
+        error instanceof ModelTransportError && error.code !== null
+          ? CODE_FAILURE[error.code]
+          : "service",
       usage: NO_USAGE,
     };
   }
@@ -155,6 +199,7 @@ export function documentTypeMismatch(
       expected,
       found: "unchecked",
       note: "The document type could not be checked, so nothing was read. Try again or enter the values by hand.",
+      failure: check.failure,
     };
   }
   if (check.kind === expected) return null;

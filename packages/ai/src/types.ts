@@ -98,6 +98,8 @@ export type DocumentTypeMismatch = {
   found: DocumentKind | "other" | "unchecked";
   /** Plain English for a person, for example "This looks like a payoff request form, not a payoff letter". */
   note: string;
+  /** For "unchecked": why the check failed. */
+  failure?: "too-long" | "cut-off" | "timed-out" | "not-understood" | "service";
 };
 
 export type DocumentReadResult = {

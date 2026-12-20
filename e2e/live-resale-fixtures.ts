@@ -67,3 +67,84 @@ export async function newTypedFile(page: Page, project: string): Promise<string>
   await expect(page).toHaveURL(/\/files\/new\?file=file-new-/);
   return fileIdOf(page);
 }
+
+const ACORD_PAGE = (marker: string[], page: number): string[] => [
+  ...marker,
+  "ACORD CERTIFICATE OF LIABILITY INSURANCE (made up for tests)",
+  "Producer: Example Insurance Agency, 555-010-0100",
+  "Insured: Sample Ridge Homeowners Association",
+  `Page ${page} of 2`,
+];
+
+export type MixedBundle = {
+  pdf: Buffer;
+  /** The pages of the whole PDF, and the first and last page of the certificate inside it. */
+  pageCount: number;
+  certificate: { first: number; last: number };
+};
+
+/**
+ * A made-up mixed PDF: an insurance certificate (2 pages), a directory form, a welcome letter, a
+ * blank page, the resale package (certificate and attachments), and the first page repeated at the
+ * end. The fake gateway is told what each part is, under names only this test uses.
+ */
+export async function mixedBundle(
+  request: Parameters<typeof gateway>[0],
+  project: string,
+): Promise<MixedBundle> {
+  const names = {
+    acord: freshName("bundle-acord", project),
+    form: freshName("bundle-form", project),
+    letter: freshName("bundle-letter", project),
+    resale: freshName("bundle-resale", project),
+  };
+  const fixture = buildResalePackage({ ...RESALE_OPTIONS, duplicateInsurance: false });
+  const answer = resalePackageAnswer(fixture, { ...RESALE_OPTIONS, duplicateInsurance: false });
+  const api = gateway(request);
+  const one = (label: string, starts: boolean, kind = "other") => ({
+    kind,
+    label,
+    startsNewDocument: starts,
+  });
+  await api.script(names.acord, {
+    kind: "other",
+    fields: {},
+    bundle: [
+      one("ACORD insurance certificate", true),
+      one("ACORD insurance certificate", false),
+      one("homeowner directory form", true),
+      one("welcome letter", true),
+      one("HOA certificate", true, "hoa-statement"),
+      ...fixture.pages.slice(1).map(() => one("HOA certificate", false, "hoa-statement")),
+    ],
+  });
+  await api.script(names.form, { kind: "other", fields: {} });
+  await api.script(names.letter, { kind: "other", fields: {} });
+  await api.script(names.resale, { kind: "hoa-statement", fields: {}, answer });
+  const first = ACORD_PAGE([marker(names.acord)], 1);
+  const pages = [
+    first,
+    ACORD_PAGE([], 2),
+    [
+      marker(names.form),
+      "Homeowner Directory Information Form (made up for tests)",
+      "Owner name: ______________________",
+      "Please return this form to the management office.",
+    ],
+    [
+      marker(names.letter),
+      "Welcome to Sample Ridge! (made up for tests)",
+      "Dear new neighbour, we are glad you have joined our community.",
+    ],
+    [],
+    ...fixture.pages.map((lines, index) =>
+      index === 0 ? [marker(names.resale), ...lines] : lines,
+    ),
+    [...first],
+  ];
+  return {
+    pdf: await textPdf(pages),
+    pageCount: pages.length,
+    certificate: { first: 6, last: 5 + fixture.pages.length },
+  };
+}

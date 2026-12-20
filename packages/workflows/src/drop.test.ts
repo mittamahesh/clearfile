@@ -3,6 +3,7 @@ import {
   type ModelRequest,
   type ModelResponse,
   type ModelTransport,
+  ModelTransportError,
   RESALE_VARIANTS,
   RecordedTransport,
 } from "@clearfile/ai";
@@ -344,6 +345,40 @@ describe("dropDocument on a file", () => {
     expect(looksLikeResalePackage([["TREC NO. 3 7 - 5"], ["a"]])).toBe(true);
     expect(looksLikeResalePackage([["TREC NO. 37-5"]])).toBe(false);
     expect(looksLikeResalePackage([["Trec No. 38-1"], ["a"]])).toBe(false);
+  });
+});
+
+describe("a document whose kind could not be checked says why", () => {
+  const failing = (error: Error): ModelTransport => ({
+    complete: async () => {
+      throw error;
+    },
+  });
+  const reasonFor = async (transport: ModelTransport): Promise<string> => {
+    const rt = createDemoRuntime({ env: {} });
+    const opened = await placed(rt, new StackTransport(STACK), null, CONTRACT_WILLOW);
+    const result = await dropDocument(rt.ctx, rt.actAs("processor"), transport, opened.fileId, {
+      fileName: "x.pdf",
+      pages: [["Some page of a made-up document"]],
+    });
+    if (!result.ok || result.value.outcome !== "needs-person") throw new Error("not held");
+    return result.value.reason;
+  };
+
+  it("names a document that is too long, an answer cut off, a service that was too slow, an answer that was not understood, and a failed service", async () => {
+    const reasons = {
+      tooLong: await reasonFor(failing(new ModelTransportError("big", 413, "too-long"))),
+      cutOff: await reasonFor(failing(new ModelTransportError("cut", null, "cut-off"))),
+      slow: await reasonFor(failing(new ModelTransportError("slow", null, "timeout"))),
+      garbled: await reasonFor({ complete: async () => ({ text: "hmm", usage: USAGE }) }),
+      down: await reasonFor(failing(new Error("down"))),
+    };
+    expect(reasons.tooLong).toContain("too long");
+    expect(reasons.cutOff).toContain("ran out of room");
+    expect(reasons.slow).toContain("took too long");
+    expect(reasons.garbled).toContain("could not be understood");
+    expect(reasons.down).toBe(TYPE_UNCHECKED_MESSAGE);
+    expect(new Set(Object.values(reasons)).size).toBe(5);
   });
 });
 

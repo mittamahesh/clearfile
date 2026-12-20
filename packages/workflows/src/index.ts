@@ -98,7 +98,12 @@ export {
   readInstructionsOf,
 } from "./payoff-instructions";
 export type { ProcessOptions } from "./process-document";
-export { processDocument, TYPE_MISMATCH_MESSAGE, TYPE_UNCHECKED_MESSAGE } from "./process-document";
+export {
+  processDocument,
+  TYPE_MISMATCH_MESSAGE,
+  TYPE_UNCHECKED_MESSAGE,
+  uncheckedMessage,
+} from "./process-document";
 export { fileSummaries, processInbound } from "./process-inbound";
 export type { QueueEntry } from "./queue-sync";
 export { openQueue, resolveQueueItem, syncQueue } from "./queue-sync";

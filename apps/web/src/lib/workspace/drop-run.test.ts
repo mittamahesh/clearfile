@@ -148,3 +148,71 @@ describe("runDrop", () => {
     expect(JSON.stringify(run)).not.toContain("connection dropped");
   });
 });
+
+describe("runDrop with a PDF that holds several documents", () => {
+  const offer = {
+    pageCount: 3,
+    parts: [
+      { label: "letter", pages: [1, 2] },
+      { label: "form", pages: [3] },
+    ],
+  };
+
+  it("stops at an offer: nothing is sent again, the page is not left, and the offer is kept", async () => {
+    const send = vi.fn(async () =>
+      done("offer", { message: "This PDF looks like 2 documents", offer }),
+    );
+    const run = await runDrop([pdf("bundle.pdf")], "file-1", send, () => {});
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(run.entries[0]).toMatchObject({ state: "offer", offer });
+  });
+
+  it("keeps one line for each document of a read bundle", async () => {
+    const run = await runDrop(
+      [pdf("bundle.pdf")],
+      "file-1",
+      async () => done("read", { details: ["a (p 1): Read", "b (p 2): Read"] }),
+      () => {},
+    );
+    expect(run.entries[0]?.details).toEqual(["a (p 1): Read", "b (p 2): Read"]);
+    expect(run.entries[0]?.offer).toBeUndefined();
+  });
+
+  it("sends again only the parts that still wait, once one of the parts made the file", async () => {
+    const seen: string[] = [];
+    const run = await runDrop(
+      [pdf("bundle.pdf")],
+      null,
+      async (payload, fileId) => {
+        seen.push(`${payload}|${fileId}`);
+        return payload.includes("#")
+          ? done("read", { fileId: fileId ?? "", details: ["b (p 2): Read"] })
+          : done("deferred", {
+              fileId: "file-new-1",
+              created: true,
+              details: ["a (p 1): Read", "b (p 2): waiting"],
+              remaining: [[2]],
+            });
+      },
+      () => {},
+      (payload, groups) => `${payload}#${JSON.stringify(groups)}`,
+    );
+    expect(seen).toEqual(["bundle.pdf|null", "bundle.pdf#[[2]]|file-new-1"]);
+    expect(run).toMatchObject({ fileId: "file-new-1", made: true });
+    expect(run.entries[0]?.state).toBe("read");
+  });
+
+  it("leaves a bundle that still waits for a file with what was said about its parts", async () => {
+    const run = await runDrop(
+      [pdf("bundle.pdf")],
+      null,
+      async () => done("deferred", { details: ["x (p 1): waiting"], remaining: [[1]] }),
+      () => {},
+    );
+    expect(run.entries[0]).toMatchObject({
+      state: "deferred",
+      message: WAITING_FOR_FILE_MESSAGE,
+      details: ["x (p 1): waiting"],
+    });
+  });
+});

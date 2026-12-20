@@ -11,11 +11,37 @@ const ANTHROPIC_VERSION = "2023-06-01";
 /** Thrown by the live transport. Messages never contain the key or the gateway address. */
 export class ModelTransportError extends Error {
   readonly status: number | null;
-  constructor(message: string, status: number | null = null) {
+  /** Why it failed, when that is known: no answer in time, an answer cut off, or a request too big. */
+  readonly code: ModelFailureCode | null;
+  constructor(message: string, status: number | null = null, code: ModelFailureCode | null = null) {
     super(message);
     this.name = "ModelTransportError";
     this.status = status;
+    this.code = code;
   }
+}
+
+export type ModelFailureCode = "timeout" | "cut-off" | "too-long";
+
+/** The code for a failed fetch: the time limit of this transport is the one thing worth naming. */
+export function failureOfFetch(error: unknown): ModelTransportError {
+  const timedOut = error instanceof Error && error.name === "TimeoutError";
+  return new ModelTransportError(
+    timedOut
+      ? "The model did not answer in time."
+      : "The model request failed before a response arrived.",
+    null,
+    timedOut ? "timeout" : null,
+  );
+}
+
+/** A request the service says is too big is "too long"; any other failed status is a service error. */
+export function failureOfStatus(label: string, status: number): ModelTransportError {
+  return new ModelTransportError(
+    `The model ${label} answered with status ${status}.`,
+    status,
+    status === 413 ? "too-long" : null,
+  );
 }
 
 export type LiveTransportOptions = {
@@ -93,15 +119,10 @@ export function createLiveTransport(options: LiveTransportOptions = {}): ModelTr
             messages: request.messages.map(toApiMessage),
           }),
         });
-      } catch {
-        throw new ModelTransportError("The model request failed before a response arrived.");
+      } catch (error) {
+        throw failureOfFetch(error);
       }
-      if (!response.ok) {
-        throw new ModelTransportError(
-          `The model gateway answered with status ${response.status}.`,
-          response.status,
-        );
-      }
+      if (!response.ok) throw failureOfStatus("gateway", response.status);
       const parsed = responseSchema.safeParse(await response.json().catch(() => null));
       if (!parsed.success)
         throw new ModelTransportError("The model response had an unexpected shape.");

@@ -114,6 +114,7 @@ describe("classifyDocumentKind", () => {
     expect(await classifyDocumentKind(doc, failing)).toEqual({
       ok: false,
       error: "boom",
+      failure: "service",
       usage: { inputTokens: 0, outputTokens: 0 },
     });
     const odd: ModelTransport = {
@@ -178,8 +179,12 @@ describe("documentTypeMismatch", () => {
     const failed: DocumentKindCheck = {
       ok: false,
       error: "x",
+      failure: "timed-out",
       usage: { inputTokens: 0, outputTokens: 0 },
     };
-    expect(documentTypeMismatch("payoff-letter", failed)).toMatchObject({ found: "unchecked" });
+    expect(documentTypeMismatch("payoff-letter", failed)).toMatchObject({
+      found: "unchecked",
+      failure: "timed-out",
+    });
   });
 });

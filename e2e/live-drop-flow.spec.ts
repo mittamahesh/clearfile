@@ -88,6 +88,8 @@ async function teach(page: Page, project: string) {
 const file = (name: string, buffer: Buffer) => ({ name, mimeType: PDF, buffer });
 
 async function noViolations(page: Page): Promise<void> {
+  // The page title streams in after the body; audit only once it is there.
+  await expect(page).toHaveTitle(/Clearfile/);
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   expect(results.violations.map((v) => v.id)).toEqual([]);
 }

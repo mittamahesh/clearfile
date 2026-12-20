@@ -141,8 +141,9 @@ export function FilesBrowser({ files }: { files: readonly FileCard[] }) {
                       {row.sample === true ? <SampleChip /> : null}
                     </TableCell>
                     <TableCell className="text-muted">{row.stage}</TableCell>
-                    <TableCell>
+                    <TableCell className="max-w-72">
                       <Chip tone={row.statusTone}>{row.statusLabel}</Chip>
+                      <p className="m-0 mt-1 line-clamp-2 text-xs text-muted">{row.reason}</p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{row.closes}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted">{row.owner}</TableCell>
@@ -164,6 +165,7 @@ export function FilesBrowser({ files }: { files: readonly FileCard[] }) {
                     <span className="text-xs text-muted">Closes {row.closes}</span>
                   </span>
                   <span className="mt-1.5 block font-medium break-words">{row.address}</span>
+                  <span className="block text-[13px] break-words">{row.reason}</span>
                   <span className="block text-sm text-muted">{row.parties}</span>
                   {row.sample === true ? <SampleChip /> : null}
                   <span className="mt-1 block text-xs text-muted">

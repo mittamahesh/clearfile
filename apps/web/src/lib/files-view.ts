@@ -23,7 +23,7 @@ const FILTER_TONES: Record<Exclude<FileFilter, "all">, StatusTone[]> = {
 export function matchesQuery(file: FileCard, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
-  const haystack = [file.address, file.buyer, file.seller, file.lender, file.status.label]
+  const haystack = [file.address, file.buyer, file.seller, file.lender, file.brief.label]
     .join(" ")
     .toLowerCase();
   return words.every((word) => haystack.includes(word));
@@ -37,7 +37,7 @@ export function filterFiles(
   return files.filter(
     (file) =>
       matchesQuery(file, query) &&
-      (filter === "all" || FILTER_TONES[filter].includes(file.status.tone)),
+      (filter === "all" || FILTER_TONES[filter].includes(file.brief.tone)),
   );
 }
 
@@ -95,8 +95,11 @@ export type FileRow = {
   address: string;
   parties: string;
   stage: string;
+  /** The closing brief's headline, the same words as on the file page and on Today. */
   statusTone: StatusTone;
   statusLabel: string;
+  /** The most urgent reason, or what is awaited. */
+  reason: string;
   closes: string;
   owner: string;
   /** Set only on the sample file. */
@@ -109,8 +112,9 @@ export function toFileRow(file: FileCard): FileRow {
     address: file.address,
     parties: `${file.buyer} buying from ${file.seller} · ${file.lender}`,
     stage: stageLabel(file.stageIndex),
-    statusTone: file.status.tone,
-    statusLabel: file.status.label,
+    statusTone: file.brief.tone,
+    statusLabel: file.brief.label,
+    reason: file.brief.detail,
     closes: formatDayDate(file.closesOn),
     owner: file.owner.name,
     ...(file.sample === true ? { sample: true as const } : {}),

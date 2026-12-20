@@ -100,7 +100,7 @@ describe("todayStats and upcomingClosings", () => {
 
   it("says how many closings are blocked by held money", () => {
     const files = listFileCards(rt.ctx).map((f) =>
-      f.id === "file-123-maple" ? { ...f, status: { tone: "held" as const, label: "Held" } } : f,
+      f.id === "file-123-maple" ? { ...f, brief: { ...f.brief, tone: "held" as const } } : f,
     );
     expect(todayStats(files, DEMO_NOW, [], "closer")[1]?.hint).toBe("1 blocked");
   });

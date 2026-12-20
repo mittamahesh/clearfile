@@ -5,12 +5,22 @@ import {
   type QueueEntry,
   type WorkflowContext,
 } from "@clearfile/workflows";
+import { buildBrief } from "../brief";
+import type { Headline } from "../brief/types";
 import { daysBetween, formatShortDate } from "../format";
 import { isHeld, stageIndexOf, todayLocal, wallTime } from "./basics";
 import { buildClientView } from "./client-view";
 import { documentRow, documentsOf, flagsOn } from "./documents";
 import { fileOwner } from "./team";
 import type { FileCard, FileDetail, Labelled, RequirementRow } from "./types";
+
+const UNKNOWN_BRIEF: Headline = {
+  kind: "not-ready",
+  label: "Not ready: nothing checked yet",
+  tone: "review",
+  detail: "This file could not be checked.",
+  fixCount: 0,
+};
 
 function joinNames(file: TitleFile, role: "buyer" | "seller"): string {
   const names = file.parties.filter((p) => p.role === role).map((p) => p.name);
@@ -110,6 +120,7 @@ export function buildFileCard(
     closesOn: file.closingDate,
     stageIndex: stageIndexOf(file),
     status: statusOfFile(ctx, file, requirements, open),
+    brief: buildBrief(ctx, file.id)?.headline ?? UNKNOWN_BRIEF,
     owner: fileOwner(ctx, file),
     waiting: requirements.filter((r) => r.state === "waiting").length,
     ...(isSampleFile(ctx, file.id) ? { sample: true as const } : {}),

@@ -51,8 +51,8 @@ export function upcomingClosings(files: readonly FileCard[], now: string, limit 
       day: String(parseLocal(file.closesOn).day),
       address: file.address,
       parties: `${file.buyer} · ${file.lender}`,
-      tone: file.status.tone,
-      label: file.status.label,
+      tone: file.brief.tone,
+      label: file.brief.label,
     }));
 }
 
@@ -67,7 +67,7 @@ export function todayStats(
   const soon = openFiles(files, now).filter(
     (file) => daysBetween(now, file.closesOn) <= CLOSING_WINDOW_DAYS,
   );
-  const blocked = soon.filter((file) => file.status.tone === "held").length;
+  const blocked = soon.filter((file) => file.brief.tone === "held").length;
   return [
     {
       label: "Needs you",
@@ -86,10 +86,8 @@ export function todayStats(
     },
     {
       label: "Clear to close",
-      value: files.filter(
-        (file) => file.stageIndex >= 5 && file.stageIndex < 7 && file.status.tone === "clear",
-      ).length,
-      hint: "Ready to sign",
+      value: files.filter((file) => file.stageIndex < 7 && file.brief.kind === "ready").length,
+      hint: "Every check is clear",
     },
   ];
 }

@@ -15,7 +15,7 @@ export type NavBadges = {
 export function navBadges(ctx: WorkflowContext): NavBadges {
   return {
     needYou: buildQueueItems(ctx).length,
-    held: listFileCards(ctx).filter((file) => file.status.tone === "held").length,
+    held: listFileCards(ctx).filter((file) => file.brief.tone === "held").length,
   };
 }
 
@@ -25,7 +25,7 @@ export function fileCommands(ctx: WorkflowContext): Command[] {
     id: `file-${file.id}`,
     group: "Files",
     label: file.address,
-    hint: `${file.buyer} · ${file.status.label}`,
+    hint: `${file.buyer} · ${file.brief.label}`,
     href: `/files/${file.id}`,
     keywords: `${file.buyer} ${file.seller} ${file.lender}`,
   }));

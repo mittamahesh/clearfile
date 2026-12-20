@@ -3,6 +3,7 @@ import { Callout, Card, Chip, ProgressStepper } from "@clearfile/ui";
 import { isNewFileId, SAMPLE_LABEL } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ClosingBrief } from "../../../../components/brief/closing-brief";
 import { ActivityCard } from "../../../../components/files/activity-card";
 import { ContactsCard } from "../../../../components/files/contacts-card";
 import { DocumentsCard } from "../../../../components/files/documents-card";
@@ -20,6 +21,7 @@ import { ReviewPanel } from "../../../../components/review/review-panel";
 import { RemoveSampleFile } from "../../../../components/sample/sample-file-buttons";
 import { ScrollToHash } from "../../../../components/scroll-to-hash";
 import { getActor } from "../../../../lib/actor";
+import { buildBrief } from "../../../../lib/brief";
 import { resolveFileId } from "../../../../lib/file-resolve";
 import { activityRows, fileSubtitle } from "../../../../lib/file-view";
 import { isLiveMode } from "../../../../lib/live-mode";
@@ -74,6 +76,8 @@ export default async function FilePage({ params, searchParams }: Props) {
   const payoff = isLiveMode() ? buildPayoffSection(rt.ctx, id, actor) : null;
   const fileState = buildStateModel(rt, id, actor);
   const resale = buildResaleModel(rt.ctx, id, actor, todayLocal());
+  const brief = buildBrief(rt.ctx, id);
+  const sending = sendingView(rt.workspace, process.env);
   const mayUpload = can(actor, "document:upload", { tenantId: rt.ctx.tenantId, fileId: id });
 
   return (
@@ -84,7 +88,7 @@ export default async function FilePage({ params, searchParams }: Props) {
         crumbs={[{ label: "Files", href: "/files" }, { label: file.address }]}
         chips={
           <>
-            <Chip tone={file.status.tone}>{file.status.label}</Chip>
+            <Chip tone={file.brief.tone}>{file.brief.label}</Chip>
             {file.sample === true ? <Chip tone="info">{SAMPLE_LABEL}</Chip> : null}
           </>
         }
@@ -119,6 +123,12 @@ export default async function FilePage({ params, searchParams }: Props) {
           </span>
         </Callout>
       ) : null}
+
+      {brief === null ? null : (
+        <ClosingBrief brief={brief} canSend={sending.kind === "demo" || sending.kind === "ready"} />
+      )}
+
+      <h2 className="m-0 mt-2 text-base font-medium">Everything on this file</h2>
 
       <Card as="section" aria-label="File stages" padding="lg">
         <ProgressStepper
@@ -163,7 +173,7 @@ export default async function FilePage({ params, searchParams }: Props) {
             read={resale?.summary != null}
             flags={resale?.summary == null ? null : resale.flags.length}
           />
-          <FollowUpsCard rows={followUps} sending={sendingView(rt.workspace, process.env)} />
+          <FollowUpsCard rows={followUps} sending={sending} />
           {isLiveMode() ? (
             <ContactsCard
               fileId={file.id}

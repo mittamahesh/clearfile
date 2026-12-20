@@ -11,13 +11,22 @@ import {
 import type { FileCard } from "./workspace/types";
 
 function card(over: Partial<FileCard> & Pick<FileCard, "id" | "address">): FileCard {
+  const status = over.status ?? { tone: "review" as const, label: "Needs review" };
   return {
     buyer: "J. Rivera",
     seller: "P. Okafor",
     lender: "Harbor Mortgage",
     closesOn: "2026-12-22",
     stageIndex: 3,
-    status: { tone: "review", label: "Needs review" },
+    status,
+    // The list reads the closing brief's headline; here it says the same as the status.
+    brief: {
+      kind: "not-ready",
+      label: status.label,
+      tone: status.tone,
+      detail: `Why: ${status.label}`,
+      fixCount: 1,
+    },
     owner: { id: "user-pat", name: "Pat Processor", role: "Processor" },
     waiting: 0,
     ...over,
@@ -148,6 +157,7 @@ describe("toFileRow", () => {
       stage: expect.any(String),
       statusTone: "review",
       statusLabel: "Needs review",
+      reason: "Why: Needs review",
       closes: "Tue, Dec 22",
       owner: "Pat Processor",
     });

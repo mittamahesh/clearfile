@@ -1,3 +1,5 @@
+import type { Headline } from "../brief/types";
+
 /** Shapes the screens read. They are built from the shared workspace in this folder. */
 
 export type StatusTone = "clear" | "review" | "held" | "waiting";
@@ -53,6 +55,8 @@ export type FileCard = {
   /** Zero-based stage index, 0 to 7. */
   stageIndex: number;
   status: Labelled;
+  /** The closing brief's one headline: the same words on Today, Files and the file page. */
+  brief: Headline;
   owner: TeamMember;
   /** Requirements still open and late, or waiting on someone else. */
   waiting: number;

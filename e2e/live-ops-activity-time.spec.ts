@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
-import { dayIn, shortDate, signInOn, startTypedFile, typeFile } from "./ops-fixtures";
+import {
+  dayIn,
+  shortDate,
+  signInOn,
+  startTypedFile,
+  typeFile,
+  waitOutMidnight,
+} from "./ops-fixtures";
 import { addPerson, freshEmail } from "./people-fixtures";
 
 // The times on a file's Activity, in a live office, are the viewer's own clock. The audit trail
@@ -45,6 +52,8 @@ for (const zone of ["Asia/Kolkata", "America/Chicago", "Pacific/Auckland"]) {
   test(`${zone}: a file's Activity says today's time on the viewer's own clock`, async ({
     browser,
   }) => {
+    // "Today" is read twice, when the change is made and when it is checked: not across midnight.
+    await waitOutMidnight(zone);
     const context = await browser.newContext({ baseURL: stack.url, timezoneId: zone });
     const page = await context.newPage();
     await signInOn(page, stack, "manager");
@@ -75,6 +84,8 @@ for (const zone of ["Asia/Kolkata", "Pacific/Auckland"]) {
   test(`${zone}: Settings says the day of a change to people on the viewer's own clock`, async ({
     browser,
   }, testInfo) => {
+    // "Today" is read twice, when the change is made and when it is checked: not across midnight.
+    await waitOutMidnight(zone);
     const context = await browser.newContext({ baseURL: stack.url, timezoneId: zone });
     const page = await context.newPage();
     await signInOn(page, stack, "manager", "/settings");

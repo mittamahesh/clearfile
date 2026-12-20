@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { signSession } from "../apps/web/src/lib/auth/session.ts";
 import { emailOf } from "./auth-fixtures";
 import { type LiveStack, startLiveStack } from "./live-stack";
-import { dayIn, signInOn, startTypedFile, typeFile } from "./ops-fixtures";
+import { dayIn, signInOn, startTypedFile, typeFile, waitOutMidnight } from "./ops-fixtures";
 
 // Time in a live office follows the viewer's own clock: the time zone cookie, the greeting and
 // "due today". Its own server and database. Everything is made up.
@@ -167,6 +167,9 @@ test.describe("the viewer's time zone", () => {
   test("'due today' is the viewer's today, not the server's or another zone's", async ({
     browser,
   }) => {
+    // The file's dates are made from today in Kiritimati and read back from it a moment later: not
+    // across that zone's midnight, or the "today" that made them is not the "today" that reads them.
+    await waitOutMidnight(EARLIEST);
     const manager = await browser.newContext({ baseURL: stack.url, timezoneId: EARLIEST });
     const page = await manager.newPage();
     await signInOn(page, stack, "manager");

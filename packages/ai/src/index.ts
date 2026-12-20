@@ -36,8 +36,33 @@ export type { ReadDocumentOptions } from "./read-document";
 export { readDocument } from "./read-document";
 export type { ReadVariant } from "./read-prompts";
 export { buildReadRequest, DEFAULT_READ_VARIANTS } from "./read-prompts";
+export type { ReadResaleOptions, ResalePackageInput } from "./read-resale";
+export { readResalePackage } from "./read-resale";
 export { RecordedResponseMissingError, RecordedTransport } from "./recorded-transport";
 export { hashRequest } from "./request-hash";
+export { readCheckbox } from "./resale-checkbox";
+export type { ResaleFieldDef, ResaleFieldType } from "./resale-fields";
+export { RESALE_FIELDS, resaleField } from "./resale-fields";
+export type { ResaleVariant } from "./resale-prompts";
+export { buildResaleRequest, RESALE_VARIANTS } from "./resale-prompts";
+export type {
+  AttachmentKind,
+  PackageDocument,
+  PackageDocumentKind,
+  PolicyType,
+  ResaleFee,
+  ResaleLimit,
+  ResaleParty,
+  ResalePolicy,
+  ResaleReading,
+} from "./resale-types";
+export {
+  ATTACHMENT_LABELS,
+  POLICY_LABELS,
+  POLICY_TYPES,
+  REQUIRED_ATTACHMENTS,
+} from "./resale-types";
+export { datesInOrder, moneyIn } from "./resale-verify";
 export type {
   ScanFailure,
   ScanPageImage,

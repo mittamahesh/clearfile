@@ -28,6 +28,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
  * Put "reads-" in front of any of these (reads-http500) to fail only the three reads: the kind
  * check and the picture transcription are then answered as in "good".
  * A test can also register a named script (POST /__control/script) that answers exact fields.
+ * A resale package read (two reads of a whole package) is answered with the script's `answer`, a
+ * JSON object sent back as it is; with no script it is answered with an empty object, so every
+ * value is unknown. The failure scenarios above apply to it as to any other call.
  *
  * Control (used by tests, never by the app): POST /__control/default {name}, POST /__control/script
  * {name, kind?, fields}, POST /__control/reset, GET /__control/calls.
@@ -37,7 +40,7 @@ const SLOW_MS = 4000;
 const HANG_MS = 75_000;
 
 type Field = { value: string | null; quote: string | null; page: number | null };
-type Script = { kind?: string; fields: Record<string, Field | null> };
+type Script = { kind?: string; fields: Record<string, Field | null>; answer?: unknown };
 type Call = { n: number; type: string; scenario: string; temperature: number | null };
 
 const scripts = new Map<string, Script>();
@@ -247,6 +250,7 @@ function typeOf(system: string, content: unknown): string {
   if (system.startsWith("You decide what kind")) return "kind-check";
   if (system.startsWith("You turn a picture")) return "scan";
   if (system.startsWith("You read title and closing")) return "read";
+  if (system.startsWith("You read a homeowners association resale package")) return "resale";
   return hasImage(content) ? "scan" : "other";
 }
 
@@ -306,6 +310,9 @@ async function messages(request: IncomingMessage, response: ServerResponse): Pro
     }
     if (type === "read") {
       return reply(response, JSON.stringify({ fields: readFor(scenario, text, temperature) }));
+    }
+    if (type === "resale") {
+      return reply(response, JSON.stringify(scripts.get(scenario)?.answer ?? {}));
     }
     return send(response, 400, {
       type: "error",

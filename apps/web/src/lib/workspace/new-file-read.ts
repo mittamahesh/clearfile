@@ -79,7 +79,7 @@ export async function startFileFromUpload(
     // What the file holds decides, never its name. A name only picks the plain explanation.
     if (!looksLikePdf(input.bytes)) return refused(notPdfMessage(input.fileName));
     if (rt.mode !== "live") return refused(NEW_FILE_LIVE_OFF_MESSAGE);
-    const prepared = await preparePdf(rt, input, "purchase-contract");
+    const prepared = await preparePdf(rt, input);
     if (!prepared.ok) return refused(prepared.message);
     const made = await createFileFromContract(rt.ctx, actor, rt.transport, {
       fileName: cleanFileName(input.fileName),

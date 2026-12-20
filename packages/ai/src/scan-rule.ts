@@ -13,7 +13,7 @@ export const SCAN_REASON =
 /** The problem on a candidate whose quote sits on a line the scan could not read with certainty. */
 export const UNSURE_LINE_PROBLEM = "the quote is on a scanned line that could not be read reliably";
 
-function isScanPage(document: DocumentInput, page: number | null): boolean {
+export function isScanPage(document: Pick<DocumentInput, "pages">, page: number | null): boolean {
   return document.pages.some((candidate) => candidate.page === page && candidate.source === "scan");
 }
 
@@ -25,7 +25,11 @@ function marksUncertainty(text: string): boolean {
  * True when the quote is, or sits inside, a line the two scan readings disagreed on. Such a line
  * is two competing versions of the text, so it can never prove a value.
  */
-export function quoteOnUnsureLine(quote: string, document: DocumentInput, page: number): boolean {
+export function quoteOnUnsureLine(
+  quote: string,
+  document: Pick<DocumentInput, "pages">,
+  page: number,
+): boolean {
   if (normaliseText(quote).includes(UNSURE)) return true;
   const wanted = quote
     .split(/\r?\n/)

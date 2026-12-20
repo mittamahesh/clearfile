@@ -1,17 +1,23 @@
 import {
   buildInboundRequest,
   buildReadRequest,
+  buildResaleRequest,
   DEFAULT_READ_VARIANTS,
   type DocumentInput,
   type FileSummary,
+  RESALE_VARIANTS,
   RecordedTransport,
 } from "@clearfile/ai";
 import {
+  buildResalePackage,
   type DocumentFixture,
   listDocuments,
   listEmailEvalCases,
   listEmails,
+  type ResalePackageOptions,
+  resalePackageAnswer,
 } from "@clearfile/fixtures";
+import { RESALE_PACKAGE_ID } from "./resale";
 
 /**
  * Recorded model answers for the demo, so it works with no API key. They are built from the
@@ -202,10 +208,38 @@ export function recordInboxAnswers(
   }
 }
 
+/**
+ * The made-up resale package the demo reads. One policy ended in June, one ends in January and one
+ * in March, so the demo shows an expired policy, one ending soon and one that is in force.
+ */
+export const DEMO_RESALE_OPTIONS: ResalePackageOptions = { duplicateInsurance: true };
+
+/** The demo's resale package, as the pages the reader gets. */
+export function demoResalePackage(): { fileName: string; pages: string[][] } {
+  return {
+    fileName: "Sample Ridge resale package (made up).pdf",
+    pages: buildResalePackage(DEMO_RESALE_OPTIONS).pages,
+  };
+}
+
+/** Both reads of the demo's resale package: the careful answer, copied from its printed lines. */
+export function recordResaleReads(transport: RecordedTransport): void {
+  const fixture = buildResalePackage(DEMO_RESALE_OPTIONS);
+  const input = {
+    id: RESALE_PACKAGE_ID,
+    pages: fixture.pages.map((lines, index) => ({ page: index + 1, lines })),
+  };
+  const answer = JSON.stringify(resalePackageAnswer(fixture, DEMO_RESALE_OPTIONS));
+  for (const variant of RESALE_VARIANTS) {
+    transport.record(buildResaleRequest(input, variant), answer);
+  }
+}
+
 /** A transport with every demo answer recorded. It never touches the network. */
 export function createDemoTransport(files: readonly FileSummary[]): RecordedTransport {
   const transport = new RecordedTransport();
   recordDocumentReads(transport);
+  recordResaleReads(transport);
   recordInboxAnswers(transport, files);
   return transport;
 }

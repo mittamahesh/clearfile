@@ -35,7 +35,11 @@ const MONTHS = [
  * layout puts the pieces on different lines: then every one of its lines must be on the page.
  * One line that is not on the page rejects the quote.
  */
-export function quoteOnPage(quote: string, document: DocumentInput, page: number): boolean {
+export function quoteOnPage(
+  quote: string,
+  document: Pick<DocumentInput, "pages">,
+  page: number,
+): boolean {
   const wanted = normaliseText(quote);
   if (!wanted) return false;
   const cited = findPage(document, page);

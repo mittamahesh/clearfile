@@ -11,6 +11,7 @@ import { FollowUpsCard } from "../../../../components/files/follow-ups-card";
 import { OpenItemsCard } from "../../../../components/files/open-items-card";
 import { PayoffCard } from "../../../../components/files/payoff-card";
 import { RequirementsCard } from "../../../../components/files/requirements-card";
+import { ResaleCard } from "../../../../components/files/resale-card";
 import { LinkButton } from "../../../../components/link-button";
 import { PageHeader } from "../../../../components/page-header";
 import { ReviewPanel } from "../../../../components/review/review-panel";
@@ -23,7 +24,7 @@ import { sendingView } from "../../../../lib/mail-config";
 import { getWorkspace } from "../../../../lib/runtime";
 import { STAGE_STEPS } from "../../../../lib/stages";
 import { fileActivity } from "../../../../lib/workspace/activity";
-import { nowLocal } from "../../../../lib/workspace/basics";
+import { nowLocal, todayLocal } from "../../../../lib/workspace/basics";
 import { CONTACT_CHOICES, contactRows } from "../../../../lib/workspace/contact-commands";
 import {
   followUpsFor,
@@ -34,6 +35,7 @@ import { buildFileDetail } from "../../../../lib/workspace/file-model";
 import { buildStateModel } from "../../../../lib/workspace/file-state";
 import { intakeModel } from "../../../../lib/workspace/intake-model";
 import { buildPayoffSection } from "../../../../lib/workspace/payoff-model";
+import { buildResaleModel } from "../../../../lib/workspace/resale-model";
 import { buildReviewModel } from "../../../../lib/workspace/review-model";
 import { makeStatusToken } from "../../../../lib/workspace/status-token";
 
@@ -67,6 +69,7 @@ export default async function FilePage({ params, searchParams }: Props) {
   // Payoff details are typed in a live workspace. The demo's files come with theirs.
   const payoff = isLiveMode() ? buildPayoffSection(rt.ctx, id, actor) : null;
   const fileState = buildStateModel(rt, id, actor);
+  const resale = buildResaleModel(rt.ctx, id, actor, todayLocal());
   const mayUpload = can(actor, "document:upload", { tenantId: rt.ctx.tenantId, fileId: id });
 
   return (
@@ -123,6 +126,11 @@ export default async function FilePage({ params, searchParams }: Props) {
             documents={file.documents}
             selectedId={docId}
             upload={mayUpload ? { liveAi: rt.mode === "live" } : null}
+          />
+          <ResaleCard
+            fileId={file.id}
+            read={resale?.summary != null}
+            flags={resale?.summary == null ? null : resale.flags.length}
           />
           <FollowUpsCard rows={followUps} sending={sendingView(rt.workspace, process.env)} />
           {isLiveMode() ? (

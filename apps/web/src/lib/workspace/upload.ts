@@ -65,7 +65,7 @@ async function readUpload(rt: DemoRuntime, actor: User, input: UploadInput): Pro
   }
   const kind = UPLOAD_KINDS.find((entry) => entry.value === input.kind);
   if (kind === undefined) return refused(NO_KIND_MESSAGE);
-  const prepared = await preparePdf(rt, input, kind.value);
+  const prepared = await preparePdf(rt, input);
   if (!prepared.ok) return refused(prepared.message);
   const { pages, scanPages } = prepared;
   const base = {

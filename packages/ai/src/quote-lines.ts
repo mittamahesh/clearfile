@@ -17,7 +17,7 @@ export function normaliseText(text: string): string {
     .toLowerCase();
 }
 
-export function findPage(document: DocumentInput, page: number) {
+export function findPage(document: Pick<DocumentInput, "pages">, page: number) {
   return document.pages.find((candidate) => candidate.page === page);
 }
 

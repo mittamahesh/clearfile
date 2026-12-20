@@ -33,7 +33,7 @@ export const marker = (scenario: Scenario): string => `[[fake-ai:${scenario}]]`;
 
 export type GatewayCall = {
   n: number;
-  type: "kind-check" | "read" | "scan" | "other";
+  type: "kind-check" | "read" | "resale" | "scan" | "other";
   scenario: string;
   temperature: number | null;
 };
@@ -56,7 +56,7 @@ export function gateway(request: APIRequestContext) {
     /** Answers exactly these fields for every read of a document holding marker(name). */
     async script(
       name: string,
-      script: { kind?: string; fields: Record<string, ScriptedField | null> },
+      script: { kind?: string; fields: Record<string, ScriptedField | null>; answer?: unknown },
     ): Promise<void> {
       await post("script", { name, ...script });
     },

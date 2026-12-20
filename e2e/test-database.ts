@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { serialSocketServer } from "./pglite-server.ts";
 
 /**
  * A throwaway Postgres for the live-workspace e2e copy of the app: pglite (a real Postgres engine
@@ -9,7 +9,9 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 /** The same port as E2E_DATABASE_PORT in people-fixtures.ts. */
 const port = 54329;
 const db = await PGlite.create();
-const server = new PGLiteSocketServer({ db, port, host: "127.0.0.1", maxConnections: 4 });
+// Several connections share the one session (the app, and the seed helpers of the money checks), so
+// they are served one whole query at a time: see e2e/pglite-server.ts.
+const { server } = serialSocketServer({ db, port, maxConnections: 4 });
 await server.start();
 process.stderr.write(`test database listening on 127.0.0.1:${port}\n`);
 

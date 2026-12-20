@@ -4,9 +4,9 @@ import { createServer } from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { hashPassword } from "../apps/web/src/lib/auth/password.ts";
 import { AUTH_PASSWORD, AUTH_PEOPLE } from "./auth-fixtures";
+import { SerialQueue, type SerialSocketServer, serialSocketServer } from "./pglite-server.ts";
 
 /**
  * A live workspace of its own, started and stopped by a test: a throwaway Postgres (pglite behind a
@@ -30,12 +30,13 @@ export type StackOptions = {
 /** A throwaway Postgres on a free local port. It can be stopped and started again with its data. */
 export class StackDatabase {
   readonly port: number;
-  private server: PGLiteSocketServer | null = null;
-  private constructor(
-    private readonly db: PGlite,
-    port: number,
-  ) {
+  private server: SerialSocketServer["server"] | null = null;
+  private readonly queue: SerialQueue;
+  private readonly db: PGlite;
+  private constructor(db: PGlite, port: number) {
+    this.db = db;
     this.port = port;
+    this.queue = new SerialQueue(db);
   }
 
   static async create(): Promise<StackDatabase> {
@@ -48,23 +49,23 @@ export class StackDatabase {
     return `postgres://postgres:postgres@127.0.0.1:${this.port}/postgres`;
   }
 
-  /** One query straight on the data, for a test to look at what was saved (or to set the scene). */
+  /**
+   * One query straight on the data, for a test to look at what was saved (or to set the scene). It
+   * waits its turn behind a connection's run of messages (see e2e/pglite-server.ts), so it can never
+   * break into a query the app is part-way through.
+   */
   async query<T extends Record<string, unknown>>(
     sql: string,
     params: unknown[] = [],
   ): Promise<T[]> {
-    return (await this.db.query<T>(sql, params)).rows;
+    return (await this.queue.exclusive(() => this.db.query<T>(sql, params))).rows;
   }
 
   async start(): Promise<void> {
     if (this.server !== null) return;
-    this.server = new PGLiteSocketServer({
-      db: this.db,
-      port: this.port,
-      host: "127.0.0.1",
-      maxConnections: 4,
-    });
-    await this.server.start();
+    const { server } = serialSocketServer({ db: this.db, port: this.port, queue: this.queue });
+    this.server = server;
+    await server.start();
   }
 
   /** Stops answering, as a database that went down. The data stays, for {@link start}. */
@@ -97,7 +98,7 @@ export type LiveStack = {
   close(options?: { keepDatabase?: boolean }): Promise<void>;
 };
 
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const probe = createServer();
     probe.once("error", reject);

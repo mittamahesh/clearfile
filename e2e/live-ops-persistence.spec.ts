@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
 import {
-  dayIn,
+  CLOSING_WITH_ONE_LATE_DOCUMENT,
   savedDrafts,
   seedContact,
   signInOn,
   startTypedFile,
   typeFile,
+  viewerDay,
 } from "./ops-fixtures";
 
 // What a live office keeps: across a reload, across the server starting again, and across the
@@ -36,7 +37,7 @@ test("saves a file, its checklist and a drafted follow-up, and shows them again 
     buyer: "Pia Buyer",
     seller: "Quin Seller",
     price: "280000",
-    closingDate: dayIn("America/Chicago", 20),
+    closingDate: await viewerDay(page, CLOSING_WITH_ONE_LATE_DOCUMENT),
   });
   await startTypedFile(page, fileId);
   clientLink = (

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
-import { dayIn, signInOn, startTypedFile, typeFile } from "./ops-fixtures";
+import { signInOn, startTypedFile, typeFile, viewerDay } from "./ops-fixtures";
 
 // A person reads "Jan 16", never "2027-01-16". Opens a file with real due dates and walks every
 // screen that can show them, looking at the words on the page. Its own server and database.
@@ -27,7 +27,7 @@ test("no screen of a file with open requirements shows a raw 2027-01-16 style da
     buyer: "Una Buyer",
     seller: "Vic Seller",
     price: "300000",
-    closingDate: dayIn("America/Chicago", 40),
+    closingDate: await viewerDay(page, 40),
   });
   await startTypedFile(page, id);
   const screens = [

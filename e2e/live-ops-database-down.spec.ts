@@ -3,11 +3,11 @@ import { fillLogin } from "./auth-fixtures";
 import { type LiveStack, startLiveStack } from "./live-stack";
 import {
   axeViolations,
-  dayIn,
   horizontalOverflow,
   signInOn,
   startTypedFile,
   typeFile,
+  viewerDay,
 } from "./ops-fixtures";
 
 // The saved office's database goes away in the middle of the work. A person must see a plain
@@ -37,7 +37,7 @@ test("set up: a file with a client link", async ({ page }) => {
     address: "30 Outage Lane, Testville",
     buyer: "Ras Buyer",
     seller: "Sid Seller",
-    closingDate: dayIn("America/Chicago", 30),
+    closingDate: await viewerDay(page, 30),
   });
   await startTypedFile(page, fileId);
   clientLink = (

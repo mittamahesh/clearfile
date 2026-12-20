@@ -1,4 +1,4 @@
-# 0017: Drop everything: one drop zone for the whole stack
+# 0018: Drop everything: one drop zone for the whole stack
 
 Status: accepted
 

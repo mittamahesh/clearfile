@@ -17,6 +17,10 @@ export type ResalePackageOptions = {
   duplicateInsurance?: boolean;
   /** Add the balance sheet and a governmental notice, so every attachment is in the package. */
   complete?: boolean;
+  /** The property the package is about. Default is {@link SAMPLE_PROPERTY}. */
+  property?: string;
+  /** What the form says about a special assessment. Default is "None approved". */
+  specialAssessment?: string;
   /** Lines put at the top of page 1 (a test marker for the scripted gateway). */
   firstPageLines?: readonly string[];
 };
@@ -137,10 +141,10 @@ function certificatePages(options: ResalePackageOptions): string[][] {
       "Subdivision Information, including Resale Certificate",
       "(a made-up sample for tests, not a real form)",
       `Association: ${SAMPLE_ASSOCIATION}`,
-      `Property: ${SAMPLE_PROPERTY}`,
+      `Property: ${options.property ?? SAMPLE_PROPERTY}`,
       "Right of first refusal or other restraint on transfer: [ ] Yes [X] No",
       "Regular assessment: $250.00 per quarter",
-      "Special assessment: None approved",
+      `Special assessment: ${options.specialAssessment ?? "None approved"}`,
       "Total due and unpaid on the Property: $1,250.00",
       "Capital expenditures approved for the current fiscal year: $18,000.00 for roof repairs",
       "Reserves for capital expenditures: $64,500.00",
@@ -177,7 +181,7 @@ export function buildResalePackage(options: ResalePackageOptions = {}): ResalePa
   };
   pages.push([
     ...(options.firstPageLines ?? []),
-    `Resale package for ${SAMPLE_PROPERTY}`,
+    `Resale package for ${options.property ?? SAMPLE_PROPERTY}`,
     "Prepared for the title company (made up for tests)",
   ]);
   add(

@@ -43,6 +43,8 @@ export {
   SAMPLE_PAYMENT_ADDRESS,
   SAMPLE_PROPERTY,
 } from "./resale-package";
+export type { SampleDocument, SampleFileSet } from "./sample-file";
+export { buildSampleFile, plusDays, SAMPLE_ADDRESS, SAMPLE_ORDER_PREFIX } from "./sample-file";
 export type {
   DocumentFixture,
   DocumentKind,

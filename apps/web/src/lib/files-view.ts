@@ -99,6 +99,8 @@ export type FileRow = {
   statusLabel: string;
   closes: string;
   owner: string;
+  /** Set only on the sample file. */
+  sample?: true;
 };
 
 export function toFileRow(file: FileCard): FileRow {
@@ -111,5 +113,6 @@ export function toFileRow(file: FileCard): FileRow {
     statusLabel: file.status.label,
     closes: formatDayDate(file.closesOn),
     owner: file.owner.name,
+    ...(file.sample === true ? { sample: true as const } : {}),
   };
 }

@@ -26,6 +26,8 @@ export interface Repo<T extends { id: string; tenantId: string }> {
   list(tenantId: string): T[];
   /** Inserts or replaces. Throws TenantMismatchError if `item.tenantId` is not `tenantId`. */
   put(tenantId: string, item: T): void;
+  /** Removes one item of this tenant. True when it was there. Nothing of another tenant is touched. */
+  delete(tenantId: string, id: string): boolean;
 }
 
 /** Append-only. One hash chain per tenant. */

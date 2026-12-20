@@ -56,6 +56,8 @@ export type FileCard = {
   owner: TeamMember;
   /** Requirements still open and late, or waiting on someone else. */
   waiting: number;
+  /** Set only on the sample file, which is made up and can be removed in one click. */
+  sample?: true;
 };
 
 export type ClientTask = { id: string; title: string; detail: string; action: string };

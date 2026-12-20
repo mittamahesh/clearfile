@@ -9,11 +9,14 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@clearfile/ui";
+import { findSampleFile } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { ActAsSwitcher } from "../../../components/act-as";
+import { LinkButton } from "../../../components/link-button";
 import { PageHeader } from "../../../components/page-header";
 import { PeoplePanel } from "../../../components/people/people-panel";
 import { ResetDemo } from "../../../components/reset-demo";
+import { RemoveSampleFile, TrySampleFile } from "../../../components/sample/sample-file-buttons";
 import { SignedInPanel } from "../../../components/sign-out";
 import { ThemeSwitcher } from "../../../components/theme-switcher";
 import { parseActingRole } from "../../../lib/acting-user";
@@ -29,6 +32,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const [rt, actor, theme] = [await getWorkspace(), await getActor(), await getTheme()];
   const rules = rulesInForce(rt);
+  const sampleId = findSampleFile(rt.ctx);
   const { roles, rows } = permissionRows(rt);
   return (
     <div className="flex flex-col gap-6">
@@ -74,6 +78,24 @@ export default async function SettingsPage() {
           Light, dark, or whatever your device uses. It is saved in this browser only.
         </p>
         <ThemeSwitcher theme={theme} className="max-w-sm" />
+      </Card>
+      <Card as="section" aria-labelledby="sample" padding="lg">
+        <h2 id="sample" className="m-0 mb-1 text-base font-medium">
+          Sample file
+        </h2>
+        <p className="m-0 mb-3 text-[13px] text-muted">
+          A made-up resale purchase with its documents, read from recorded answers: no AI is used,
+          nothing is counted against your AI limit, and nothing is sent. It shows a payoff above its
+          estimate, an HOA balance, a late requirement and a changed wire that the money gate holds.
+        </p>
+        {sampleId === null ? (
+          <TrySampleFile />
+        ) : (
+          <div className="flex flex-wrap items-start gap-3">
+            <LinkButton href={`/files/${sampleId}`}>Open the sample file</LinkButton>
+            <RemoveSampleFile fileId={sampleId} />
+          </div>
+        )}
       </Card>
       {rt.workspace === "live" ? null : (
         <Card as="section" aria-labelledby="demo" padding="lg">

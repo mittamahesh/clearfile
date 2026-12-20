@@ -429,12 +429,26 @@ test.describe("two people at once", () => {
         answer.message,
       );
     }
-    // Whoever lost a race tries again on a fresh page. Two different people end up approving, no more.
-    for (const session of [cleo, max]) {
-      await openRelease(session.page, address);
-      const approve = session.page.getByRole("button", { name: /^Approve as/ });
-      if ((await approve.count()) > 0 && (await approve.isEnabled())) await approve.click();
-    }
+    // Whoever lost a race is told to reload and try again, so each person does what a person would:
+    // reload, press Approve if it is still open, wait for the answer, and look again. The
+    // processor's own fresh page decides when it is done. Two different people end up approving, no more.
+    await expect(async () => {
+      await openRelease(pat.page, address);
+      if (await pat.page.getByText("2 of 2 approved.").isVisible()) return;
+      for (const session of [cleo, max]) {
+        await openRelease(session.page, address);
+        const approve = session.page.getByRole("button", { name: /^Approve as/ });
+        if ((await approve.count()) === 0 || !(await approve.isEnabled())) continue;
+        const answered = session.page.waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            response.request().headers()["next-action"] !== undefined,
+        );
+        await approve.click();
+        await answered;
+      }
+      throw new Error("not both approved yet: reload and look again");
+    }).toPass({ timeout: 30_000, intervals: [250, 500, 1000] });
     await openRelease(pat.page, address);
     await expect(pat.page.getByText("7 of 7 passed")).toBeVisible();
     await expect(pat.page.getByText("2 of 2 approved.")).toBeVisible();

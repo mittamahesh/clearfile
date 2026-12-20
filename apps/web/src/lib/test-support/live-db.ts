@@ -19,6 +19,17 @@ export const testDb = {
   pglite: new PGlite(),
 };
 
+/**
+ * Waits until the in-process Postgres has booted. It starts booting when this file is first
+ * imported, but booting is WebAssembly work that takes a second or two on a busy machine, and
+ * nothing waits for it, so the first test to touch the database used to pay for it inside its
+ * own five seconds. A suite calls this once from `beforeAll`, with a hook timeout that fits a
+ * boot, so the tests themselves keep the default timeout.
+ */
+export async function bootDatabase(): Promise<void> {
+  await testDb.pglite.waitReady;
+}
+
 /** An empty database again, for the next test. */
 export async function freshDatabase(): Promise<void> {
   testDb.down = false;

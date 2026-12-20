@@ -5,7 +5,7 @@
 
 import { CONFLICT_MESSAGE } from "@clearfile/db";
 import { livePersonId } from "@clearfile/workflows";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { jar } = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 vi.mock("next/headers", () => ({
@@ -31,7 +31,7 @@ import { parseUsers } from "./auth/users";
 import { resetLive } from "./live-workspace";
 import { getWorkspace, resetRuntime } from "./runtime";
 import { TEST_SECRET, TEST_USERS } from "./test-support/auth-fixtures";
-import { freshDatabase, liveEnv, testDb } from "./test-support/live-db";
+import { bootDatabase, freshDatabase, liveEnv, testDb } from "./test-support/live-db";
 import { openExampleFile } from "./test-support/live-seed";
 import { withWorkspace } from "./with-workspace";
 import { fileForToken, makeStatusToken } from "./workspace/status-token";
@@ -59,6 +59,9 @@ const restart = async () => {
 };
 const open = async () => (await getWorkspace()).ctx;
 
+// The database engine boots once, here, not inside the first test. Booting is the slow part, so
+// this hook has room for it; the tests keep the default timeout.
+beforeAll(bootDatabase, 60_000);
 beforeEach(() => {
   jar.clear();
   for (const [name, value] of Object.entries(liveEnv())) vi.stubEnv(name, value);

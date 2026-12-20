@@ -7,6 +7,7 @@ import {
   enterFileDetails,
   hasClosingDate,
   NEW_FILE_TITLE,
+  openFileFromAddress,
   openNewFile,
   type TypedDetails,
 } from "./new-file";
@@ -336,5 +337,50 @@ describe("the state of a typed file", () => {
     const last = rt.ctx.audit.list(rt.ctx.tenantId).at(-1);
     expect(last?.before).toContain("state TX");
     expect(last?.after).toContain("state WA");
+  });
+});
+
+describe("openFileFromAddress", () => {
+  it("opens a file with only the address: the state from the address, everything else unknown", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const made = openFileFromAddress(rt.ctx, pat, "  14   Example Lane,  Round Rock, TX 78664 ");
+    if (!made.ok) throw new Error(made.reason);
+    const file = rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId);
+    expect(file).toMatchObject({
+      address: "14 Example Lane, Round Rock, TX 78664",
+      state: "TX",
+      stateSource: "address",
+      stage: "intake",
+      parties: [],
+      closingDate: UNKNOWN_CLOSING_DATE,
+    });
+    expect(rt.ctx.ledger.facts[made.value.fileId]?.purchasePriceCents).toBeNull();
+    const last = rt.ctx.audit.list(rt.ctx.tenantId).at(-1);
+    expect(last).toMatchObject({ action: "file.details-entered", actorId: pat.id });
+    expect(last?.after).toContain("entered by");
+  });
+
+  it("leaves the state assumed when the address has none, so the file asks a person", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const made = openFileFromAddress(rt.ctx, rt.actAs("processor"), "14 Example Lane");
+    if (!made.ok) throw new Error(made.reason);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId)?.stateSource).toBe("assumed");
+  });
+
+  it("turns away an empty, endless or odd address, and a person who may not start a file", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const files = rt.ctx.store.files.list(rt.ctx.tenantId).length;
+    expect(openFileFromAddress(rt.ctx, pat, "   ")).toEqual({
+      ok: false,
+      reason: "Enter the property address.",
+    });
+    expect(openFileFromAddress(rt.ctx, pat, "x".repeat(201))).toMatchObject({ ok: false });
+    expect(openFileFromAddress(rt.ctx, pat, "14 Example\u0007Lane")).toMatchObject({ ok: false });
+    expect(openFileFromAddress(rt.ctx, rt.actAs("client"), "14 Example Lane, TX")).toMatchObject({
+      ok: false,
+    });
+    expect(rt.ctx.store.files.list(rt.ctx.tenantId)).toHaveLength(files);
   });
 });

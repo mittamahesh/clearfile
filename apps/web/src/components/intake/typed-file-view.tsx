@@ -1,4 +1,5 @@
 import { Card, Chip } from "@clearfile/ui";
+import type { ReactNode } from "react";
 import { startFileAction } from "../../app/actions";
 import { ActionForm, SubmitButton } from "../action-form";
 import { PageHeader } from "../page-header";
@@ -13,12 +14,15 @@ export function TypedFileView({
   title,
   defaults,
   missing,
+  extra = null,
 }: {
   fileId: string;
   title: string;
   defaults: TypedDefaults;
   /** What the checklist still needs, in plain words. Empty when the file can start. */
   missing: string[];
+  /** What documents dropped on this file did, shown above the details. */
+  extra?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -28,6 +32,7 @@ export function TypedFileView({
         chips={<Chip tone="waiting">Stage 1 of 8: intake</Chip>}
         subtitle="You entered these details. Add anything missing, then start the file."
       />
+      {extra}
       <Card as="section" aria-label="Details you entered" padding="lg">
         <TypedDetailsForm fileId={fileId} defaults={defaults} submitLabel="Save details" />
       </Card>

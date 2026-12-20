@@ -4,6 +4,7 @@ import { Button, Callout, Card, cx, Icon, Tabs, Textarea } from "@clearfile/ui";
 import { type DragEvent, useState } from "react";
 import { INTAKE_MAX_BYTES } from "../../lib/intake-limits";
 import type { IntakeMode } from "../../lib/intake-mode";
+import { DropZone } from "../files/drop-zone";
 import { TypedDetailsForm } from "./typed-details-form";
 
 export type IntakeStartProps = {
@@ -122,6 +123,13 @@ export function IntakeStart({
         <Callout tone="danger" role="alert" title="We could not read that">
           {problem}
         </Callout>
+      ) : null}
+      {aiReads ? (
+        <DropZone
+          fileId={null}
+          heading="Drop everything"
+          intro="Drop the whole stack at once: the purchase contract, title commitment, payoff letter, HOA papers, tax bill and the rest. The contract makes the file, and every document is read and checked against the checklist."
+        />
       ) : null}
       <Card padding="lg">
         <Tabs

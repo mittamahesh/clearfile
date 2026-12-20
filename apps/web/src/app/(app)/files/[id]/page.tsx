@@ -6,6 +6,8 @@ import { notFound } from "next/navigation";
 import { ActivityCard } from "../../../../components/files/activity-card";
 import { ContactsCard } from "../../../../components/files/contacts-card";
 import { DocumentsCard } from "../../../../components/files/documents-card";
+import { DropSummaryCard } from "../../../../components/files/drop-summary";
+import { DropZone } from "../../../../components/files/drop-zone";
 import { FileStatePanel } from "../../../../components/files/file-state-panel";
 import { FollowUpsCard } from "../../../../components/files/follow-ups-card";
 import { OpenItemsCard } from "../../../../components/files/open-items-card";
@@ -27,6 +29,7 @@ import { STAGE_STEPS } from "../../../../lib/stages";
 import { fileActivity } from "../../../../lib/workspace/activity";
 import { nowLocal, todayLocal } from "../../../../lib/workspace/basics";
 import { CONTACT_CHOICES, contactRows } from "../../../../lib/workspace/contact-commands";
+import { buildDropSummary } from "../../../../lib/workspace/drop-model";
 import {
   followUpsFor,
   openItemsFor,
@@ -137,11 +140,23 @@ export default async function FilePage({ params, searchParams }: Props) {
           <OpenItemsCard items={openItemsFor(rt.ctx, id)} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
+          {mayUpload && rt.mode === "live" ? (
+            <DropZone
+              fileId={file.id}
+              heading="Drop more documents"
+              intro="Drop several PDFs at once. Each one is sorted by what it is, read, and checked against this file's checklist."
+            />
+          ) : null}
           <DocumentsCard
             fileId={file.id}
             documents={file.documents}
             selectedId={docId}
             upload={mayUpload ? { liveAi: rt.mode === "live" } : null}
+          />
+          <DropSummaryCard
+            fileId={file.id}
+            summary={buildDropSummary(rt.ctx, id)}
+            mayConfirm={can(actor, "file:advance", { tenantId: rt.ctx.tenantId, fileId: id })}
           />
           <ResaleCard
             fileId={file.id}

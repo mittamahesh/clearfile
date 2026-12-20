@@ -55,10 +55,12 @@ export interface DocumentMeta {
   receivedAt: string;
   emailId: string | null;
   /**
-   * Set on a PDF a person uploaded: its file name, the AI kind they chose for it, and the pages
-   * (from 1) whose lines a model transcribed from a picture, so no value on them is auto-accepted.
+   * Set on a PDF a person uploaded: its file name, the AI kind they chose for it (or the kind the
+   * assistant found when it was dropped; absent when nobody could tell), and the pages (from 1)
+   * whose lines a model transcribed from a picture, so no value on them is auto-accepted. `dropped`
+   * marks a document that came in with a stack dropped on a file, whose summary the file shows.
    */
-  upload?: { fileName: string; aiKind: AiKind; scanPages?: number[] };
+  upload?: { fileName: string; aiKind?: AiKind; scanPages?: number[]; dropped?: true };
   /** Why a person must handle this document instead of the reader (a scan, or the wrong kind). */
   needsPerson?: string;
 }

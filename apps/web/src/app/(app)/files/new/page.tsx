@@ -1,8 +1,10 @@
+import { can } from "@clearfile/core";
 import { Callout, Chip } from "@clearfile/ui";
 import { isNewFileId } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActionForm, SubmitButton } from "../../../../components/action-form";
+import { DropSummaryCard } from "../../../../components/files/drop-summary";
 import { FileStatePanel } from "../../../../components/files/file-state-panel";
 import { IntakeFlow } from "../../../../components/intake/intake-flow";
 import { TypedFileView } from "../../../../components/intake/typed-file-view";
@@ -11,12 +13,19 @@ import { ReviewPanel } from "../../../../components/review/review-panel";
 import { getActor } from "../../../../lib/actor";
 import { intakeMode } from "../../../../lib/intake-mode";
 import { getWorkspace } from "../../../../lib/runtime";
+import { buildDropSummary } from "../../../../lib/workspace/drop-model";
 import { buildStateModel } from "../../../../lib/workspace/file-state";
 import { intakeModel } from "../../../../lib/workspace/intake-model";
 import { detailsOfFile, missingToStart } from "../../../../lib/workspace/new-file";
 import { startFileAction } from "../../../actions";
 
 export const metadata: Metadata = { title: "New file" };
+
+const mayConfirm = (
+  rt: Awaited<ReturnType<typeof getWorkspace>>,
+  actor: Awaited<ReturnType<typeof getActor>>,
+  fileId: string,
+): boolean => can(actor, "file:advance", { tenantId: rt.ctx.tenantId, fileId });
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -40,6 +49,13 @@ export default async function NewFilePage({ searchParams }: Props) {
           title={known.address}
           defaults={details}
           missing={missingToStart(rt, known.id)}
+          extra={
+            <DropSummaryCard
+              fileId={known.id}
+              summary={buildDropSummary(rt.ctx, known.id)}
+              mayConfirm={mayConfirm(rt, await getActor(rt), known.id)}
+            />
+          }
         />
       );
     }
@@ -73,6 +89,11 @@ export default async function NewFilePage({ searchParams }: Props) {
         </Callout>
       )}
       {fileState === null ? null : <FileStatePanel model={fileState} />}
+      <DropSummaryCard
+        fileId={model.file.id}
+        summary={buildDropSummary(rt.ctx, model.file.id)}
+        mayConfirm={mayConfirm(rt, await getActor(rt), model.file.id)}
+      />
       <ReviewPanel
         model={model.review}
         id="intake-review"

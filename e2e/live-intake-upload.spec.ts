@@ -116,7 +116,7 @@ test.describe("files that cannot be read", () => {
     await liveSignIn(page);
     const calls = (await gateway(request).calls()).length;
     await filesBeforeAndAfter(page, async () => {
-      await page.locator('input[type="file"]').setInputFiles({
+      await page.locator('input[type="file"]:not([multiple])').setInputFiles({
         name: "big.pdf",
         mimeType: PDF,
         buffer: Buffer.alloc(4 * 1024 * 1024 + 1),
@@ -145,7 +145,7 @@ test.describe("files that cannot be read", () => {
       await liveSignIn(page);
       const calls = (await gateway(request).calls()).length;
       await filesBeforeAndAfter(page, async () => {
-        await page.locator('input[type="file"]').setInputFiles({
+        await page.locator('input[type="file"]:not([multiple])').setInputFiles({
           name,
           mimeType,
           buffer: Buffer.from("not really that kind of file"),
@@ -162,7 +162,7 @@ test.describe("files that cannot be read", () => {
   }) => {
     await liveSignIn(page);
     await filesBeforeAndAfter(page, async () => {
-      await page.locator('input[type="file"]').setInputFiles({
+      await page.locator('input[type="file"]:not([multiple])').setInputFiles({
         name: "contract.pdf",
         mimeType: PDF,
         buffer: Buffer.from("This is plain text with a PDF name."),
@@ -171,7 +171,7 @@ test.describe("files that cannot be read", () => {
       await page.getByRole("button", { name: "Type the details" }).count();
     });
     await filesBeforeAndAfter(page, async () => {
-      await page.locator('input[type="file"]').setInputFiles({
+      await page.locator('input[type="file"]:not([multiple])').setInputFiles({
         name: "broken.pdf",
         mimeType: PDF,
         buffer: Buffer.from("%PDF-1.7\nthis is not a real PDF"),

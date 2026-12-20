@@ -70,7 +70,7 @@ export async function chooseFile(
   file: { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> {
   await openNewFile(page);
-  await page.locator('input[type="file"]').setInputFiles(file);
+  await page.locator('input[type="file"]:not([multiple])').setInputFiles(file);
 }
 
 /** Words that must never reach a screen: keys, addresses, stack traces and library errors. */

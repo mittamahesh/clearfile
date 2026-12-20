@@ -98,3 +98,36 @@ export class ScriptedTransport implements ModelTransport {
 export function liveRuntime(transport: ModelTransport = new ScriptedTransport()): DemoRuntime {
   return { ...createDemoRuntime({ env: {} }), mode: "live", transport };
 }
+
+/** A made-up document a {@link StackTransport} knows: a line only it prints, its kind and what a careful reader copies. */
+export type StackDoc = { marker: string; kind: string; fields: Record<string, unknown> };
+
+/**
+ * A recorded stand-in for the model that knows a stack of made-up documents by one printed line.
+ * It answers the type check with the document's kind ("other" for a document it does not know), and
+ * each read with the answer written for that document. Nothing is guessed and nothing leaves the
+ * machine; it counts what it is asked.
+ */
+export class StackTransport implements ModelTransport {
+  kindChecks = 0;
+  reads = 0;
+  requests: ModelRequest[] = [];
+
+  constructor(private readonly docs: readonly StackDoc[]) {}
+
+  async complete(request: ModelRequest): Promise<ModelResponse> {
+    this.requests.push(request);
+    const usage = { inputTokens: 1, outputTokens: 1 };
+    const text = textOf(request);
+    const doc = this.docs.find((entry) => text.includes(entry.marker));
+    if (text.includes("What kind of document is this?")) {
+      this.kindChecks += 1;
+      return {
+        text: JSON.stringify({ kind: doc?.kind ?? "other", description: "scripted" }),
+        usage,
+      };
+    }
+    this.reads += 1;
+    return { text: JSON.stringify({ fields: doc?.fields ?? {} }), usage };
+  }
+}

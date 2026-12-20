@@ -111,6 +111,28 @@ describe("the certificate", () => {
     expect(page).toContain("Correct this value");
   });
 
+  it("shows the page's own spaced-out text beside a candidate it matched ignoring spacing", async () => {
+    const model = await demoModel();
+    const base = model.certificate[0] as ResaleModel["certificate"][number];
+    const candidate = {
+      read: 1,
+      display: "$250.00",
+      quote: "Regular assessment: $250.00",
+      page: 2,
+      trusted: true,
+      problem: null,
+      onPage: "Re g u la r a s s e s s m e n t : $ 250.00",
+    };
+    const row = { ...base, state: "needs-person" as const, candidates: [candidate] };
+    const page = html(createElement("ul", null, createElement(FactItem, { fileId: FILE, row })));
+    expect(page).toContain("The page prints it spaced apart");
+    expect(page).toContain("Re g u la r a s s e s s m e n t");
+    const plain = { ...row, candidates: [{ ...candidate, onPage: null }] };
+    expect(
+      html(createElement("ul", null, createElement(FactItem, { fileId: FILE, row: plain }))),
+    ).not.toContain("spaced apart");
+  });
+
   it("offers no entry form to someone who may not enter", async () => {
     const model = await demoModel();
     const row = {

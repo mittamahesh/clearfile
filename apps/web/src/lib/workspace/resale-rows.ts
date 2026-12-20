@@ -15,6 +15,8 @@ export type CandidateRow = {
   page: number | null;
   trusted: boolean;
   problem: string | null;
+  /** The page's own spaced-out text for the quote, when the page's letters are spaced apart. */
+  onPage: string | null;
 };
 
 export type FactRow = {
@@ -112,6 +114,7 @@ export function rowOf(
       page: candidate.page,
       trusted: candidate.verified,
       problem: candidate.problem,
+      onPage: candidate.onPage ?? null,
     })),
     entry,
     choices: CHOICES[type] ?? null,

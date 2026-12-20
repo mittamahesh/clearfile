@@ -25,6 +25,7 @@ const asCandidate = (checked: CheckedAnswer, readIndex: number): Candidate => ({
   page: checked.page,
   verified: checked.verified,
   problem: checked.problem,
+  ...(checked.onPage === null ? {} : { onPage: checked.onPage }),
 });
 
 /**

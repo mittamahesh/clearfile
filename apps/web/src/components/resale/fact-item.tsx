@@ -33,6 +33,11 @@ function Candidates({ row }: { row: FactRow }) {
             {candidate.quote === null ? null : (
               <QuoteLine quote={candidate.quote} page={candidate.page} />
             )}
+            {candidate.onPage === null ? null : (
+              <p className="m-0 mt-1 break-words text-xs text-muted">
+                {`The page prints it spaced apart: “${candidate.onPage}”`}
+              </p>
+            )}
           </li>
         ))}
       </ul>

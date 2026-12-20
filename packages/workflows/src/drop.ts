@@ -3,6 +3,7 @@ import {
   classifyDocumentKind,
   type DocumentInput,
   type ModelTransport,
+  pagesMention,
 } from "@clearfile/ai";
 import { ok, type Result, refuse, type User } from "@clearfile/core";
 import { openNewFile } from "./new-file";
@@ -54,17 +55,20 @@ export type DropOutcome =
       outcome: "deferred";
     };
 
+/** What a Texas resale package prints: the form's title, and its form number in the page footer. */
+const RESALE_TITLES = ["resale certificate", "subdivision information"];
+const RESALE_FORM_NUMBER = "TREC NO. 37-5";
+
 /**
- * A pile of resale pages is more than an HOA statement: the Texas resale certificate with its
- * attachments. This is a plain-text cue, never a model's say-so, and it only adds a second read.
+ * The Texas resale certificate with its attachments: three pages or more that print its title, or
+ * two pages or more that print its form number. This is a plain-text cue, never a model's say-so,
+ * and it only adds a second read. Spacing is ignored, so a text layer with its letters pulled
+ * apart ("S u b d ivis io n") counts.
  */
 export function looksLikeResalePackage(pages: readonly (readonly string[])[]): boolean {
-  return (
-    pages.length >= 3 &&
-    pages.some((lines) =>
-      lines.some((line) => /resale certificate|subdivision information/i.test(line)),
-    )
-  );
+  const printed = pages.map((lines) => ({ lines }));
+  const titled = pages.length >= 3 && RESALE_TITLES.some((cue) => pagesMention(printed, cue));
+  return titled || (pages.length >= 2 && pagesMention(printed, RESALE_FORM_NUMBER));
 }
 
 async function findKind(

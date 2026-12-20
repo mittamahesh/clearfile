@@ -183,3 +183,69 @@ describe("checkAnswer", () => {
     expect(result.fromScan).toBe(true);
   });
 });
+
+describe("checkAnswer on a letter-spaced page", () => {
+  const spaced = {
+    pages: [
+      {
+        page: 1,
+        lines: [
+          "T h e As so cia tio n ’s m a n a g in g a g e n t is Ex a m p le Pro p e rty M a n a g e m e n t",
+          "Re g u la r a s s e s s m e n t : $ 8 70.88 .",
+          "Fo re c lo s u re : [ X ] Y e s [ ] N o",
+          "Em a il : re s a le @ e x a m p le . te s t",
+        ],
+      },
+    ],
+  };
+  const run = (spec: ValueSpec, value: string, quote: string) =>
+    checkAnswer(spec, { value, quote, page: 1 }, spaced);
+
+  it("verifies a clean quote and keeps the page's own text", () => {
+    const checked = run(
+      { type: "text", cues: [/managing agent/i] },
+      "Example Property Management",
+      "The Association’s managing agent is Example Property Management",
+    );
+    expect(checked.verified).toBe(true);
+    expect(checked.onPage).toContain("m a n a g in g");
+  });
+
+  it("verifies a money value, also when the quote copies the page's spacing", () => {
+    const spec: ValueSpec = { type: "money", cues: [/assessment/i] };
+    expect(run(spec, "870.88", "Regular assessment: $870.88").verified).toBe(true);
+    expect(run(spec, "870.88", "Re g u la r a s s e s s m e n t : $ 8 70.88 .").verified).toBe(
+      true,
+    );
+    expect(run(spec, "780.88", "Regular assessment: $870.88").verified).toBe(false);
+  });
+
+  it("reads a checkbox only from the quote, spaced or clean", () => {
+    const spec: ValueSpec = { type: "yes-no", cues: [/foreclos/i] };
+    expect(run(spec, "yes", "Foreclosure: [X] Yes [ ] No").verified).toBe(true);
+    expect(run(spec, "yes", "Fo re c lo s u re : [ X ] Y e s [ ] N o").verified).toBe(true);
+    const wrong = run(spec, "no", "Foreclosure: [X] Yes [ ] No");
+    expect(wrong).toMatchObject({ verified: false });
+    expect(wrong.problem).toContain("checked box");
+  });
+
+  it("verifies an email from the letters it spells", () => {
+    const spec: ValueSpec = { type: "email", cues: [/email/i] };
+    expect(run(spec, "resale@example.test", "Email: resale@example.test").verified).toBe(true);
+    expect(run(spec, "other@example.test", "Email: other@example.test").verified).toBe(false);
+  });
+
+  it("rejects a quote that is not on the cited page", () => {
+    const spec: ValueSpec = { type: "text", cues: [/managing agent/i] };
+    const checked = run(
+      spec,
+      "Another Company",
+      "The Association’s managing agent is Another Company",
+    );
+    expect(checked).toMatchObject({
+      verified: false,
+      problem: "the quote is not on the cited page",
+    });
+    expect(checked.onPage).toBeNull();
+  });
+});

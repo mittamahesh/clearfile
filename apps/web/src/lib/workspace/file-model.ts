@@ -1,5 +1,10 @@
 import type { Requirement, TitleFile } from "@clearfile/core";
-import { openQueue, type QueueEntry, type WorkflowContext } from "@clearfile/workflows";
+import {
+  isSampleFile,
+  openQueue,
+  type QueueEntry,
+  type WorkflowContext,
+} from "@clearfile/workflows";
 import { daysBetween, formatShortDate } from "../format";
 import { isHeld, stageIndexOf, todayLocal, wallTime } from "./basics";
 import { buildClientView } from "./client-view";
@@ -107,6 +112,7 @@ export function buildFileCard(
     status: statusOfFile(ctx, file, requirements, open),
     owner: fileOwner(ctx, file),
     waiting: requirements.filter((r) => r.state === "waiting").length,
+    ...(isSampleFile(ctx, file.id) ? { sample: true as const } : {}),
   };
 }
 

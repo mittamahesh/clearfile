@@ -13,6 +13,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@clearfile/ui";
+import { SAMPLE_LABEL } from "@clearfile/workflows";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -27,6 +28,15 @@ import {
   toFileRow,
 } from "../../lib/files-view";
 import type { FileCard } from "../../lib/workspace/types";
+
+/** Marks the made-up sample file wherever it is listed. */
+function SampleChip() {
+  return (
+    <span className="mt-1 inline-block">
+      <Chip tone="info">{SAMPLE_LABEL}</Chip>
+    </span>
+  );
+}
 
 export function FilesBrowser({ files }: { files: readonly FileCard[] }) {
   const [query, setQuery] = useState("");
@@ -128,6 +138,7 @@ export function FilesBrowser({ files }: { files: readonly FileCard[] }) {
                         {row.address}
                       </Link>
                       <p className="m-0 text-xs text-muted">{row.parties}</p>
+                      {row.sample === true ? <SampleChip /> : null}
                     </TableCell>
                     <TableCell className="text-muted">{row.stage}</TableCell>
                     <TableCell>
@@ -154,6 +165,7 @@ export function FilesBrowser({ files }: { files: readonly FileCard[] }) {
                   </span>
                   <span className="mt-1.5 block font-medium break-words">{row.address}</span>
                   <span className="block text-sm text-muted">{row.parties}</span>
+                  {row.sample === true ? <SampleChip /> : null}
                   <span className="mt-1 block text-xs text-muted">
                     {row.stage} · {row.owner}
                   </span>

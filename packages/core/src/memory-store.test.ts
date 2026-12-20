@@ -22,6 +22,18 @@ describe("tenant isolation in the memory store", () => {
     expect(store.files.get(TENANT_A, "same")?.address).toBe("A's address");
   });
 
+  it("deletes only the named item of the named tenant", () => {
+    const store = createMemoryStore();
+    store.files.put(TENANT_A, makeFile({ id: "same" }));
+    store.files.put(TENANT_B, makeFile({ id: "same", tenantId: TENANT_B }));
+    expect(store.files.delete(TENANT_B, "same")).toBe(true);
+    expect(store.files.delete(TENANT_B, "same")).toBe(false);
+    expect(store.files.delete(TENANT_A, "nope")).toBe(false);
+    expect(store.files.delete("tenant-without-data", "same")).toBe(false);
+    expect(store.files.list(TENANT_B)).toEqual([]);
+    expect(store.files.get(TENANT_A, "same")?.id).toBe("same");
+  });
+
   it("refuses a write of an item that belongs to a different tenant", () => {
     const store = createMemoryStore();
     const bFile = makeFile({ id: "file-b", tenantId: TENANT_B });

@@ -1,6 +1,6 @@
 import { can } from "@clearfile/core";
 import { Callout, Card, Chip, ProgressStepper } from "@clearfile/ui";
-import { isNewFileId } from "@clearfile/workflows";
+import { isNewFileId, SAMPLE_LABEL } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActivityCard } from "../../../../components/files/activity-card";
@@ -15,6 +15,7 @@ import { ResaleCard } from "../../../../components/files/resale-card";
 import { LinkButton } from "../../../../components/link-button";
 import { PageHeader } from "../../../../components/page-header";
 import { ReviewPanel } from "../../../../components/review/review-panel";
+import { RemoveSampleFile } from "../../../../components/sample/sample-file-buttons";
 import { ScrollToHash } from "../../../../components/scroll-to-hash";
 import { getActor } from "../../../../lib/actor";
 import { resolveFileId } from "../../../../lib/file-resolve";
@@ -78,7 +79,12 @@ export default async function FilePage({ params, searchParams }: Props) {
       <PageHeader
         title={file.address}
         crumbs={[{ label: "Files", href: "/files" }, { label: file.address }]}
-        chips={<Chip tone={file.status.tone}>{file.status.label}</Chip>}
+        chips={
+          <>
+            <Chip tone={file.status.tone}>{file.status.label}</Chip>
+            {file.sample === true ? <Chip tone="info">{SAMPLE_LABEL}</Chip> : null}
+          </>
+        }
         subtitle={fileSubtitle(file)}
         actions={
           <>
@@ -89,6 +95,16 @@ export default async function FilePage({ params, searchParams }: Props) {
           </>
         }
       />
+
+      {file.sample === true ? (
+        <Callout tone="info" title={SAMPLE_LABEL}>
+          <span className="flex flex-wrap items-center gap-3">
+            Every name, number and document here is made up, and it was read from recorded answers,
+            so no AI was used. Remove it when you have seen enough.
+            <RemoveSampleFile fileId={file.id} />
+          </span>
+        </Callout>
+      ) : null}
 
       {record.stage === "intake" && (isNewFileId(record.id) || intakeModel(rt.ctx, id) !== null) ? (
         <Callout tone="info" title="This file has not started yet">

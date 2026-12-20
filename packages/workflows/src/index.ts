@@ -123,6 +123,13 @@ export { EXPIRING_SOON_DAYS } from "./resale-insurance";
 export { resolveField, resolveReview } from "./review";
 export type { AiMode, DemoRuntime } from "./runtime";
 export { createDemoRuntime } from "./runtime";
+export {
+  createSampleFile,
+  findSampleFile,
+  isSampleFile,
+  removeSampleFile,
+  SAMPLE_LABEL,
+} from "./sample-file";
 export type { DemoUsers, DemoWorkspace } from "./seed";
 export { createDemoWorkspace } from "./seed";
 export { DEMO_NOW } from "./seed-data";

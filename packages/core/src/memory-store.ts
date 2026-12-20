@@ -21,6 +21,10 @@ export class MemoryRepo<T extends { id: string; tenantId: string }> implements R
     bucket.set(item.id, structuredClone(item));
     this.byTenant.set(tenantId, bucket);
   }
+
+  delete(tenantId: string, id: string): boolean {
+    return this.byTenant.get(tenantId)?.delete(id) ?? false;
+  }
 }
 
 class MemoryTenants implements TenantRepo {

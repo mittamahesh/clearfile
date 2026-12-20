@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { FilesBrowser } from "../../../components/files/files-browser";
 import { LinkButton } from "../../../components/link-button";
 import { PageHeader } from "../../../components/page-header";
+import { TrySampleFile } from "../../../components/sample/sample-file-buttons";
 import { parseDemoState } from "../../../lib/demo-state";
 import { getWorkspace } from "../../../lib/runtime";
 import { listFileCards } from "../../../lib/workspace/file-model";
@@ -35,9 +36,15 @@ export default async function FilesPage({
           <EmptyState
             icon="files"
             title="No files yet"
-            action={<LinkButton href="/files/new">Start a file from a contract</LinkButton>}
+            action={
+              <div className="flex flex-wrap items-start justify-center gap-3">
+                <LinkButton href="/files/new">Start a file from a contract</LinkButton>
+                <TrySampleFile />
+              </div>
+            }
           >
-            Drop in a contract and the assistant builds the checklist for you.
+            Drop in a contract and the assistant builds the checklist for you. Or try a made-up
+            sample file to see what the work looks like.
           </EmptyState>
         </Card>
       ) : null}

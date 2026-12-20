@@ -10,6 +10,7 @@ import {
   type User,
 } from "@clearfile/core";
 import type { Attachment } from "./adapters";
+import { stateNotice } from "./file-state";
 import { hasClosingDate } from "./new-file";
 import { syncQueue } from "./queue-sync";
 import { refreshRequirement } from "./requirements";
@@ -51,6 +52,8 @@ export function startFile(
   if (unsettled.length > 0) {
     return refuse(`Settle these contract fields first: ${unsettled.join(", ")}`);
   }
+  const stateProblem = stateNotice(file);
+  if (stateProblem !== null) return refuse(`Confirm the state first. ${stateProblem}`);
   if (!hasClosingDate(file)) return refuse("Add the closing date first.");
   const missing = (["buyer", "seller"] as const).filter(
     (role) => !file.parties.some((p) => p.role === role),

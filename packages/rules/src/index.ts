@@ -71,3 +71,12 @@ export type {
   ZeroToleranceIncrease,
 } from "./tolerance";
 export { evaluateTolerance } from "./tolerance";
+export type { UsStateCode } from "./us-states";
+export {
+  isUsStateCode,
+  OFFICE_HOME_STATE,
+  parseStateCode,
+  stateFromAddress,
+  stateName,
+  US_STATES,
+} from "./us-states";

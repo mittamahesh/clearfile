@@ -17,6 +17,7 @@ import {
 } from "@clearfile/fixtures";
 import { describe, expect, it } from "vitest";
 import { recordReads } from "./demo-recordings";
+import { changeFileState } from "./file-state";
 import { startFile } from "./intake";
 import { NEW_FILE_TITLE } from "./new-file";
 import { createFileFromContract } from "./read-new-file";
@@ -427,5 +428,112 @@ describe("createFileFromContract", () => {
   it("is deterministic with injected ids", async () => {
     const rt = createDemoRuntime({ env: {}, deps: testDeps() });
     expect(rt.ctx.deps.newId()).toMatch(/^id-/);
+  });
+});
+
+/** The Hawthorn contract with another property address printed on it (made up, for the tests). */
+const withAddress = (id: string, address: string): DocumentFixture => ({
+  ...CONTRACT_HAWTHORN,
+  id,
+  pages: CONTRACT_HAWTHORN.pages.map((page) => ({
+    ...page,
+    lines: page.lines.map((line) =>
+      line.startsWith("Property address:") ? `Property address: ${address}` : line,
+    ),
+  })),
+});
+
+describe("the state of a file made from a contract", () => {
+  async function read(address: string) {
+    const rt = runtime();
+    const pat = rt.actAs("processor");
+    const doc = withAddress("live-contract-state", address);
+    const made = await createFileFromContract(rt.ctx, pat, new RecordedByContent([doc]), {
+      fileName: "c.pdf",
+      pages: pagesOf(doc),
+    });
+    if (!made.ok) throw new Error(made.reason);
+    const file = () => rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId);
+    return { rt, pat, id: made.value.fileId, file, documentId: made.value.documentId };
+  }
+
+  it("follows the read address: a Washington contract is an escrow file", async () => {
+    const { rt, pat, id, file } = await read("100 Example Way, Olympia, WA 98501");
+    expect(file()).toMatchObject({
+      state: "WA",
+      statePracticeModel: "escrow",
+      stateSource: "address",
+    });
+    const note = rt.ctx.audit
+      .list(rt.ctx.tenantId)
+      .find((e) => e.action === "file.details-from-contract");
+    expect(note?.after).toContain("state WA");
+    const started = startFile(rt.ctx, pat, id);
+    if (!started.ok) throw new Error(started.reason);
+    expect(started.value.map((r) => r.code)).toContain("escrow-instructions");
+  });
+
+  it("never turns an address with no state into a state: the file says so and waits", async () => {
+    const { rt, pat, id, file } = await read("100 Example Way, Olympia");
+    expect(file()).toMatchObject({ state: "TX", stateSource: "assumed" });
+    expect(startFile(rt.ctx, pat, id)).toEqual({
+      ok: false,
+      reason: "Confirm the state first. State not found in the address: set to TX. Change it.",
+    });
+    expect(changeFileState(rt.ctx, pat, id, "WA").ok).toBe(true);
+    expect(startFile(rt.ctx, pat, id).ok).toBe(true);
+    expect(file()).toMatchObject({ state: "WA", statePracticeModel: "escrow" });
+  });
+
+  it("follows a corrected address, but never overrides a state a person chose", async () => {
+    const fixed = await read("100 Example Way, Olympia");
+    resolveField(
+      fixed.rt.ctx,
+      fixed.pat,
+      fixed.documentId,
+      "property_address",
+      "100 Example Way, Olympia, WA 98501",
+      "fixed",
+    );
+    expect(fixed.file()).toMatchObject({ state: "WA", stateSource: "address" });
+    resolveField(
+      fixed.rt.ctx,
+      fixed.pat,
+      fixed.documentId,
+      "property_address",
+      "100 Example Way, Olympia",
+      "no state after all",
+    );
+    expect(fixed.file()).toMatchObject({ state: "TX", stateSource: "assumed" });
+
+    const chosen = await read("100 Example Way, Olympia, WA 98501");
+    changeFileState(chosen.rt.ctx, chosen.pat, chosen.id, "OR");
+    resolveField(
+      chosen.rt.ctx,
+      chosen.pat,
+      chosen.documentId,
+      "property_address",
+      "200 Sample Road, Round Rock, TX 78664",
+      "moved",
+    );
+    expect(chosen.file()).toMatchObject({ state: "OR", stateSource: "entered" });
+  });
+
+  it("keeps the home state, marked assumed, when nothing could be read", async () => {
+    const rt = runtime();
+    const failing: ModelTransport = {
+      complete: async () => {
+        throw new Error("The model service is down");
+      },
+    };
+    const made = await createFileFromContract(rt.ctx, rt.actAs("processor"), failing, {
+      fileName: "contract.pdf",
+      pages: pagesOf(CONTRACT_WILLOW),
+    });
+    if (!made.ok) throw new Error(made.reason);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId)).toMatchObject({
+      state: "TX",
+      stateSource: "assumed",
+    });
   });
 });

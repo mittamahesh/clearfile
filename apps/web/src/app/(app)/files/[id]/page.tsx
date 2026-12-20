@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { ActivityCard } from "../../../../components/files/activity-card";
 import { ContactsCard } from "../../../../components/files/contacts-card";
 import { DocumentsCard } from "../../../../components/files/documents-card";
+import { FileStatePanel } from "../../../../components/files/file-state-panel";
 import { FollowUpsCard } from "../../../../components/files/follow-ups-card";
 import { OpenItemsCard } from "../../../../components/files/open-items-card";
 import { PayoffCard } from "../../../../components/files/payoff-card";
@@ -29,6 +30,7 @@ import {
   reviewDocumentId,
 } from "../../../../lib/workspace/file-extras";
 import { buildFileDetail } from "../../../../lib/workspace/file-model";
+import { buildStateModel } from "../../../../lib/workspace/file-state";
 import { intakeModel } from "../../../../lib/workspace/intake-model";
 import { buildPayoffSection } from "../../../../lib/workspace/payoff-model";
 import { buildReviewModel } from "../../../../lib/workspace/review-model";
@@ -63,6 +65,7 @@ export default async function FilePage({ params, searchParams }: Props) {
   const followUps = followUpsFor(rt.ctx, id);
   // Payoff details are typed in a live workspace. The demo's files come with theirs.
   const payoff = isLiveMode() ? buildPayoffSection(rt.ctx, id, actor) : null;
+  const fileState = buildStateModel(rt, id, actor);
   const mayUpload = can(actor, "document:upload", { tenantId: rt.ctx.tenantId, fileId: id });
 
   return (
@@ -101,6 +104,8 @@ export default async function FilePage({ params, searchParams }: Props) {
           label="Stages of this file"
         />
       </Card>
+
+      {fileState === null ? null : <FileStatePanel model={fileState} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">

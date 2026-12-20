@@ -1,6 +1,7 @@
 "use client";
 
-import { Input } from "@clearfile/ui";
+import { OFFICE_HOME_STATE, stateFromAddress, US_STATES } from "@clearfile/rules";
+import { Input, Select } from "@clearfile/ui";
 import { type ChangeEvent, useActionState, useState } from "react";
 import { enterDetailsAction } from "../../app/actions";
 import type { TypedState } from "../../lib/workspace/new-file";
@@ -9,6 +10,7 @@ import { useNotify } from "../toast";
 
 export type TypedDefaults = {
   address: string;
+  state: string;
   buyer: string;
   seller: string;
   price: string;
@@ -17,6 +19,7 @@ export type TypedDefaults = {
 
 export const NO_DEFAULTS: TypedDefaults = {
   address: "",
+  state: OFFICE_HOME_STATE,
   buyer: "",
   seller: "",
   price: "",
@@ -46,6 +49,8 @@ export function TypedDetailsForm({
   // Kept in state: a form action resets plain boxes when it finishes, which would wipe what was
   // typed just when a message asks the person to fix one box.
   const [values, setValues] = useState<TypedDefaults>(defaults);
+  // The state follows the address until a person picks one themselves.
+  const [stateChosen, setStateChosen] = useState(false);
   const problem = (key: keyof TypedDefaults) => {
     const text = problems[key];
     return text === undefined ? {} : { error: text };
@@ -53,8 +58,16 @@ export function TypedDetailsForm({
   const bind = (key: keyof TypedDefaults) => ({
     name: key,
     value: values[key],
-    onChange: (event: ChangeEvent<HTMLInputElement>) =>
-      setValues((now) => ({ ...now, [key]: event.target.value })),
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      const typed = event.target.value;
+      setValues((now) => ({
+        ...now,
+        [key]: typed,
+        ...(key === "address" && !stateChosen
+          ? { state: stateFromAddress(typed) ?? defaults.state }
+          : {}),
+      }));
+    },
   });
   return (
     <form action={formAction} className="flex max-w-xl flex-col gap-4" noValidate>
@@ -69,6 +82,23 @@ export function TypedDetailsForm({
         autoComplete="off"
         {...problem("address")}
       />
+      <Select
+        label="State (required)"
+        name="state"
+        value={values.state}
+        onChange={(event) => {
+          setStateChosen(true);
+          setValues((now) => ({ ...now, state: event.target.value }));
+        }}
+        hint="Read from the end of the address. Change it if it is wrong."
+        {...problem("state")}
+      >
+        {US_STATES.map(([code, name]) => (
+          <option key={code} value={code}>
+            {code}, {name}
+          </option>
+        ))}
+      </Select>
       <Input label="Buyer" {...bind("buyer")} autoComplete="off" {...problem("buyer")} />
       <Input label="Seller" {...bind("seller")} autoComplete="off" {...problem("seller")} />
       <Input

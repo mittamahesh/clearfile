@@ -28,6 +28,7 @@ function typedFile() {
   const cleo = rt.actAs("closer");
   const made = enterFileDetails(rt.ctx, cleo, {
     address: "9 Example Row",
+    state: "TX",
     buyer: "Bea Example",
     seller: "Sam Example",
     price: "",

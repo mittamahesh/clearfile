@@ -18,6 +18,12 @@ export type { ContactInput, ContactProblems, ContactResult } from "./contacts";
 export { CONTACT_KEYS, CONTACT_LABELS, checkContact, enterContact } from "./contacts";
 export { createDemoTransport } from "./demo-recordings";
 export { PAYOFF_VARIANCE_LIMIT_CENTS, PER_DIEM_TOLERANCE_CENTS } from "./document-checks";
+export {
+  changeFileState,
+  DEFAULT_FILE_STATE,
+  type FileStateFields,
+  stateNotice,
+} from "./file-state";
 export { money, shortDate } from "./format";
 export { isRequiredContractField, startFile, uploadDocument } from "./intake";
 export type { LivePerson } from "./live";
@@ -48,7 +54,6 @@ export type {
 } from "./new-file";
 export {
   checkTypedDetails,
-  DEFAULT_FILE_STATE,
   detailsOfFile,
   enterFileDetails,
   hasClosingDate,

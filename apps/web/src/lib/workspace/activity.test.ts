@@ -11,6 +11,7 @@ import {
   simulateInbound,
   startFileNow,
 } from "./commands";
+import { changeStateNow } from "./file-state";
 import { enterDetailsNow } from "./new-file";
 
 /** A file's whole first day: contract in, read, chosen, started, then mail and an approval. */
@@ -75,6 +76,7 @@ describe("dates in activity text", () => {
     const pat = rt.actAs("processor");
     const made = enterDetailsNow(rt, pat, {
       address: "27 Willow Court",
+      state: "TX",
       buyer: "Priya Natarajan",
       seller: "Tomas Brandvold",
       price: "425000",
@@ -85,7 +87,7 @@ describe("dates in activity text", () => {
     const texts = fileActivity(rt.ctx, id, 100).map((e) => e.text);
     expect(texts.join("\n")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(texts).toContain(
-      "Details entered by hand: address 27 Willow Court, buyer Priya Natarajan, seller Tomas Brandvold, price $425,000.00, closing Feb 12 (entered by Pat Processor).",
+      "Details entered by hand: address 27 Willow Court, state TX, buyer Priya Natarajan, seller Tomas Brandvold, price $425,000.00, closing Feb 12 (entered by Pat Processor).",
     );
     // The wording that carries a requirement's due date.
     expect(
@@ -214,6 +216,7 @@ describe("a file started from a typed entry or a contract that could not be read
     const pat = rt.actAs("processor");
     const typed = enterDetailsNow(rt, pat, {
       address: "27 Willow Court",
+      state: "TX",
       buyer: "Priya Natarajan",
       seller: "",
       price: "425000",
@@ -221,7 +224,7 @@ describe("a file started from a typed entry or a contract that could not be read
     });
     const typedText = fileActivity(rt.ctx, typed?.fileId ?? "").map((e) => e.text);
     expect(typedText).toContain(
-      "Details entered by hand: address 27 Willow Court, buyer Priya Natarajan, price $425,000.00 (entered by Pat Processor).",
+      "Details entered by hand: address 27 Willow Court, state TX, buyer Priya Natarajan, price $425,000.00 (entered by Pat Processor).",
     );
     const failing = { complete: async () => Promise.reject(new Error("down")) };
     const made = await createFileFromContract(rt.ctx, pat, failing, {
@@ -231,6 +234,11 @@ describe("a file started from a typed entry or a contract that could not be read
     const fileId = made.ok ? made.value.fileId : "";
     expect(fileActivity(rt.ctx, fileId).map((e) => e.text)).toContain(
       "Nothing could be read from a document. Every value waits for a person.",
+    );
+    // A person fixing the state it was set to is on the file's history, with who and from what.
+    changeStateNow(rt, pat, fileId, "WA");
+    expect(fileActivity(rt.ctx, fileId).map((e) => e.text)).toContain(
+      "Changed the state from TX (assumed, not in the address) to WA (entered by Pat Processor).",
     );
   });
 });

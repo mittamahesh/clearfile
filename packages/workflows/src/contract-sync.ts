@@ -1,6 +1,7 @@
 import { buildChecklist, type Party, type TitleFile } from "@clearfile/core";
 import { parseMoney } from "@clearfile/rules";
 import { acceptedValue } from "./document-checks";
+import { stateFromReading } from "./file-state";
 import { money } from "./format";
 import { NEW_FILE_TITLE } from "./new-file";
 import { readingOf, type WorkflowContext } from "./state";
@@ -58,6 +59,17 @@ export function syncFileFromContract(ctx: WorkflowContext, actorId: string, file
   if (address !== null && address !== file.address) {
     next = { ...next, address };
     changes.push(`address ${address}`);
+  }
+  // A state a person entered is theirs. Any other state follows the address, so a changed address
+  // changes it, and an address with no state puts the file back to "assumed" for a person to confirm.
+  if (address !== null && file.stateSource !== "entered" && file.stateSource !== undefined) {
+    const found = stateFromReading(address);
+    if (found.state !== file.state || found.stateSource !== file.stateSource) {
+      next = { ...next, ...found };
+      changes.push(
+        `state ${found.state}${found.stateSource === "assumed" ? " (not in the address)" : ""}`,
+      );
+    }
   }
   for (const [role, key] of [
     ["buyer", "buyer_name"],

@@ -22,6 +22,7 @@ export type TypedState = {
 
 export const TYPED_FIELDS: readonly TypedField[] = [
   "address",
+  "state",
   "buyer",
   "seller",
   "price",
@@ -32,6 +33,7 @@ export const TYPED_FIELDS: readonly TypedField[] = [
 export function typedFromForm(read: (key: string) => string): TypedDetails {
   return {
     address: read("address"),
+    state: read("state"),
     buyer: read("buyer"),
     seller: read("seller"),
     price: read("price"),

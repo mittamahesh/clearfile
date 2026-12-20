@@ -103,6 +103,24 @@ describe("buildChecklist", () => {
     expect(practiceModelForState("CA")).toBe("escrow");
     expect(practiceModelForState("TX")).toBe("title-company");
   });
+
+  it("gives Washington the escrow model and builds its checklist from that", () => {
+    expect(practiceModelForState("WA")).toBe("escrow");
+    const wa = buildChecklist(
+      makeFile({ state: "WA", statePracticeModel: practiceModelForState("WA") }),
+    );
+    expect(wa.map((r) => r.code)).toContain("escrow-instructions");
+    expect(wa.find((r) => r.code === "closing-attendees")?.label).toBe(
+      "Closing attendees confirmed: escrow officer",
+    );
+    const tx = buildChecklist(
+      makeFile({ state: "TX", statePracticeModel: practiceModelForState("TX") }),
+    );
+    expect(tx.map((r) => r.code)).not.toContain("escrow-instructions");
+    expect(tx.find((r) => r.code === "closing-attendees")?.label).toBe(
+      "Closing attendees confirmed: closer, buyer, seller",
+    );
+  });
 });
 
 describe("applyDocuments", () => {

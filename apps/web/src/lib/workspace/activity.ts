@@ -108,6 +108,8 @@ function sentenceFor(ctx: WorkflowContext, event: AuditEvent): string {
       return `Filled in the file from its contract: ${after}.`;
     case "file.details-entered":
       return `Details entered by hand: ${after}.`;
+    case "file.state-changed":
+      return `Changed the state from ${event.before ?? "unknown"} to ${after}.`;
     case "document.field-resolved":
       return fieldText(ctx, event);
     case "requirement.satisfied":

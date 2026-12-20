@@ -3,12 +3,15 @@ import { isNewFileId } from "@clearfile/workflows";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActionForm, SubmitButton } from "../../../../components/action-form";
+import { FileStatePanel } from "../../../../components/files/file-state-panel";
 import { IntakeFlow } from "../../../../components/intake/intake-flow";
 import { TypedFileView } from "../../../../components/intake/typed-file-view";
 import { PageHeader } from "../../../../components/page-header";
 import { ReviewPanel } from "../../../../components/review/review-panel";
+import { getActor } from "../../../../lib/actor";
 import { intakeMode } from "../../../../lib/intake-mode";
 import { getWorkspace } from "../../../../lib/runtime";
+import { buildStateModel } from "../../../../lib/workspace/file-state";
 import { intakeModel } from "../../../../lib/workspace/intake-model";
 import { detailsOfFile, missingToStart } from "../../../../lib/workspace/new-file";
 import { startFileAction } from "../../../actions";
@@ -43,7 +46,15 @@ export default async function NewFilePage({ searchParams }: Props) {
     return <IntakeFlow mode={intakeMode(process.env)} aiReads={rt.mode === "live"} />;
   }
 
-  const waiting = model.unresolved.length > 0;
+  const fileState = buildStateModel(rt, model.file.id, await getActor(rt));
+  const stateWaiting = fileState !== null && fileState.notice !== null;
+  const waiting = model.unresolved.length > 0 || stateWaiting;
+  const hint =
+    model.unresolved.length > 0
+      ? `Choose a value for ${new Intl.ListFormat("en", { type: "conjunction" }).format(model.unresolved).toLowerCase()} to continue. Nothing is guessed for you.`
+      : stateWaiting
+        ? "Confirm or change the state to continue. Nothing is guessed for you."
+        : `Starting the file builds a checklist of ${model.requirementsCount} requirements. Nothing is sent to anyone yet.`;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -61,6 +72,7 @@ export default async function NewFilePage({ searchParams }: Props) {
           {model.notice}
         </Callout>
       )}
+      {fileState === null ? null : <FileStatePanel model={fileState} />}
       <ReviewPanel
         model={model.review}
         id="intake-review"
@@ -68,9 +80,7 @@ export default async function NewFilePage({ searchParams }: Props) {
         footer={
           <div className="flex flex-wrap items-start gap-3">
             <p role="status" className="m-0 min-w-52 flex-1 text-[13px] text-muted">
-              {waiting
-                ? `Choose a value for ${new Intl.ListFormat("en", { type: "conjunction" }).format(model.unresolved).toLowerCase()} to continue. Nothing is guessed for you.`
-                : `Starting the file builds a checklist of ${model.requirementsCount} requirements. Nothing is sent to anyone yet.`}
+              {hint}
             </p>
             <ActionForm action={startFileAction} fields={{ fileId: model.file.id }}>
               <SubmitButton variant="primary" disabled={waiting}>

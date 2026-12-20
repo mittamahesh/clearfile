@@ -59,6 +59,12 @@ export const TitleFileSchema = z.object({
   type: z.enum(["purchase", "refinance"]),
   /** Two-letter US state code. */
   state: z.string().length(2),
+  /**
+   * Where `state` came from: read from the address, entered by a person, or assumed because the
+   * address gives none (a person is asked to confirm it). Absent on a file made before this was
+   * recorded, which is treated as settled.
+   */
+  stateSource: z.enum(["address", "entered", "assumed"]).optional(),
   statePracticeModel: PracticeModelSchema,
   stage: StageSchema,
   parties: z.array(PartySchema),

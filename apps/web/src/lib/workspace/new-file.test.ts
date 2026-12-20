@@ -4,6 +4,7 @@ import { enterDetailsNow, missingToStart, typedFromForm } from "./new-file";
 
 const typed = {
   address: "27 Willow Court",
+  state: "TX",
   buyer: "Priya Natarajan",
   seller: "Tomas Brandvold",
   price: "425000",
@@ -66,9 +67,10 @@ describe("enterDetailsNow", () => {
 });
 
 describe("typedFromForm", () => {
-  it("reads the five boxes by name", () => {
+  it("reads the six boxes by name", () => {
     expect(typedFromForm((key) => `<${key}>`)).toEqual({
       address: "<address>",
+      state: "<state>",
       buyer: "<buyer>",
       seller: "<seller>",
       price: "<price>",

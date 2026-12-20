@@ -11,9 +11,11 @@ import {
   type TypedDetails,
 } from "./new-file";
 import { createDemoRuntime } from "./runtime";
+import { exportWorkspace, importWorkspace } from "./snapshot";
 
 const typed = (over: Partial<TypedDetails> = {}): TypedDetails => ({
   address: "27 Willow Court",
+  state: "TX",
   buyer: "Priya Natarajan",
   seller: "Tomas Brandvold",
   price: "$425,000",
@@ -30,6 +32,7 @@ describe("checkTypedDetails", () => {
       ok: true,
       value: {
         address: "27 Willow Court",
+        state: "TX",
         buyer: null,
         seller: "Tomas Brandvold",
         priceCents: 42_500_000,
@@ -259,5 +262,79 @@ describe("openNewFile", () => {
         origin: "x",
       }).ok,
     ).toBe(false);
+  });
+});
+
+describe("the state of a typed file", () => {
+  it("is required, and must be a state or DC", () => {
+    expect(checkTypedDetails(typed({ state: "" }))).toEqual({
+      ok: false,
+      problems: { state: "Choose the state." },
+    });
+    for (const bad of ["ZZ", "Texas", "T"]) {
+      expect(checkTypedDetails(typed({ state: bad }))).toEqual({
+        ok: false,
+        problems: { state: "Choose a two-letter state, like WA." },
+      });
+    }
+    expect(checkTypedDetails(typed({ state: " wa " }))).toMatchObject({
+      ok: true,
+      value: { state: "WA" },
+    });
+  });
+
+  it("opens a Washington file with the escrow model, and keeps it through a restart", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const made = enterFileDetails(
+      rt.ctx,
+      pat,
+      typed({ address: "100 Example Way, Olympia, WA 98501", state: "WA" }),
+    );
+    if (!made.ok) throw new Error(made.reason);
+    const id = made.value.fileId;
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, id)).toMatchObject({
+      state: "WA",
+      statePracticeModel: "escrow",
+      stateSource: "entered",
+    });
+    expect(detailsOfFile(rt.ctx, id)?.state).toBe("WA");
+    const copy = importWorkspace(JSON.parse(JSON.stringify(exportWorkspace(rt.ctx))));
+    expect(copy.store.files.get(copy.tenantId, id)).toMatchObject({
+      state: "WA",
+      statePracticeModel: "escrow",
+    });
+    const started = startFile(rt.ctx, pat, id);
+    if (!started.ok) throw new Error(started.reason);
+    expect(started.value.map((r) => r.code)).toContain("escrow-instructions");
+  });
+
+  it.each([
+    ["CA", "escrow"],
+    ["TX", "title-company"],
+    ["NY", "attorney"],
+  ] as const)("works the practice model for %s out as %s", (state, model) => {
+    const rt = createDemoRuntime({ env: {} });
+    const made = enterFileDetails(rt.ctx, rt.actAs("processor"), typed({ state }));
+    if (!made.ok) throw new Error(made.reason);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId)?.statePracticeModel).toBe(
+      model,
+    );
+  });
+
+  it("changes the state of a file still at intake, and says so in the audit entry", () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const made = enterFileDetails(rt.ctx, pat, typed());
+    if (!made.ok) throw new Error(made.reason);
+    const again = enterFileDetails(rt.ctx, pat, typed({ state: "WA" }), made.value.fileId);
+    expect(again.ok).toBe(true);
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, made.value.fileId)).toMatchObject({
+      state: "WA",
+      statePracticeModel: "escrow",
+    });
+    const last = rt.ctx.audit.list(rt.ctx.tenantId).at(-1);
+    expect(last?.before).toContain("state TX");
+    expect(last?.after).toContain("state WA");
   });
 });

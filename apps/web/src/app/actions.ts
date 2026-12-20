@@ -25,6 +25,7 @@ import {
   startFileNow,
   verifyAudit,
 } from "../lib/workspace/commands";
+import { changeStateNow } from "../lib/workspace/file-state";
 import { enterDetailsNow, type TypedState, typedFromForm } from "../lib/workspace/new-file";
 import type { StartResult } from "../lib/workspace/new-file-read";
 import { startFileFromText, startFileFromUpload } from "../lib/workspace/new-file-read";
@@ -225,6 +226,11 @@ export async function readPastedContractAction(data: FormData): Promise<FormStat
   );
   if (result.ok && result.fileId !== undefined) redirect(`/files/new?file=${result.fileId}`);
   return result;
+}
+
+/** A person sets the state of a file that is still at intake. */
+export async function changeStateAction(_: FormState, data: FormData): Promise<FormState> {
+  return run((rt, actor) => changeStateNow(rt, actor, text(data, "fileId"), text(data, "state")));
 }
 
 export async function startFileAction(_: FormState, data: FormData): Promise<FormState> {

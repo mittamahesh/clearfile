@@ -93,6 +93,7 @@ describe("buildStatusView", () => {
 describe("a file made by typing the details", () => {
   const typed = {
     address: "27 Willow Court",
+    state: "TX",
     buyer: "Priya Natarajan",
     seller: "Tomas Brandvold",
     price: "425000",

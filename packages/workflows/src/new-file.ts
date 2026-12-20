@@ -3,22 +3,19 @@ import {
   isUnknownClosing,
   ok,
   type Party,
-  practiceModelForState,
   type Result,
   refuse,
   type TitleFile,
   UNKNOWN_CLOSING_DATE,
   type User,
 } from "@clearfile/core";
-import { isValidIsoDate, parseMoney } from "@clearfile/rules";
+import { isValidIsoDate, parseMoney, parseStateCode } from "@clearfile/rules";
+import { enteredState, stateFromReading } from "./file-state";
 import { money } from "./format";
 import type { FileFacts, WorkflowContext } from "./state";
 
 /** What a file is called until a person (or a reading) supplies its address. */
 export const NEW_FILE_TITLE = "New file (address to confirm)";
-/** The practice's home state. The contract does not give a state field yet, so every new file uses it. */
-export const DEFAULT_FILE_STATE = "TX";
-
 /** True for a file this app opened from a typed entry or a read contract (not the demo seed). */
 export const isNewFileId = (fileId: string): boolean => fileId.startsWith("file-new-");
 
@@ -32,6 +29,8 @@ const MAX_PRICE_DOLLARS = 999_999_999;
 /** What a person typed, exactly as the form sent it. */
 export type TypedDetails = {
   address: string;
+  /** Two-letter state code. The form fills it from the address; a person can change it. */
+  state: string;
   buyer: string;
   seller: string;
   /** Whole dollars, with or without a $ and commas. */
@@ -45,6 +44,7 @@ export type TypedProblems = Partial<Record<TypedField, string>>;
 
 export type CleanDetails = {
   address: string;
+  state: string;
   buyer: string | null;
   seller: string | null;
   priceCents: number | null;
@@ -85,6 +85,11 @@ export function checkTypedDetails(
   const [address, addressProblem] = cleanText(input.address, "The address", LIMITS.address);
   if (addressProblem !== null) problems.address = addressProblem;
   else if (address === null) problems.address = "Enter the property address.";
+  const state = parseStateCode(input.state);
+  if (state === null) {
+    problems.state =
+      input.state.trim() === "" ? "Choose the state." : "Choose a two-letter state, like WA.";
+  }
   const [buyer, buyerProblem] = cleanText(input.buyer, "The buyer's name", LIMITS.name);
   if (buyerProblem !== null) problems.buyer = buyerProblem;
   const [seller, sellerProblem] = cleanText(input.seller, "The seller's name", LIMITS.name);
@@ -95,10 +100,19 @@ export function checkTypedDetails(
   if (closing !== "" && !isValidIsoDate(closing)) {
     problems.closingDate = "Enter a real date, like 2027-01-15.";
   }
-  if (Object.keys(problems).length > 0 || address === null) return { ok: false, problems };
+  if (Object.keys(problems).length > 0 || address === null || state === null) {
+    return { ok: false, problems };
+  }
   return {
     ok: true,
-    value: { address, buyer, seller, priceCents, closingDate: closing === "" ? null : closing },
+    value: {
+      address,
+      state,
+      buyer,
+      seller,
+      priceCents,
+      closingDate: closing === "" ? null : closing,
+    },
   };
 }
 
@@ -130,6 +144,11 @@ export type NewFileInput = {
   parties: Party[];
   closingDate: string | null;
   priceCents?: number | null;
+  /**
+   * A state a person entered. Without it the state is read from the address; when the address has
+   * none, the office's home state is used and the file asks a person to confirm it.
+   */
+  state?: string;
   /** Why the file exists, for the audit trail: "typed in", "read from contract.pdf". */
   origin: string;
 };
@@ -154,8 +173,7 @@ export function openNewFile(
     tenantId: ctx.tenantId,
     address: input.address ?? NEW_FILE_TITLE,
     type: "purchase",
-    state: DEFAULT_FILE_STATE,
-    statePracticeModel: practiceModelForState(DEFAULT_FILE_STATE),
+    ...(input.state === undefined ? stateFromReading(input.address) : enteredState(input.state)),
     stage: "intake",
     parties: input.parties,
     closingDate: input.closingDate ?? UNKNOWN_CLOSING_DATE,
@@ -181,6 +199,7 @@ export function openNewFile(
 function describeEntered(details: CleanDetails): string {
   const parts = [
     `address ${details.address}`,
+    `state ${details.state}`,
     details.buyer === null ? null : `buyer ${details.buyer}`,
     details.seller === null ? null : `seller ${details.seller}`,
     details.priceCents === null ? null : `price ${money(details.priceCents)}`,
@@ -207,6 +226,7 @@ export function enterFileDetails(
   if (fileId === undefined) {
     const opened = openNewFile(ctx, user, {
       address: details.address,
+      state: details.state,
       parties: partiesOf(details.buyer, details.seller),
       closingDate: details.closingDate,
       priceCents: details.priceCents,
@@ -236,6 +256,7 @@ export function enterFileDetails(
   ctx.store.files.put(ctx.tenantId, {
     ...file,
     address: details.address,
+    ...enteredState(details.state),
     // Only the buyer and the seller are on this form. Anyone else on the file (a payoff lender with
     // the phone number kept for call-backs, an agent) was added somewhere else and stays as it was.
     parties: [
@@ -261,6 +282,7 @@ function describeFile(ctx: WorkflowContext, file: TitleFile): string {
   const price = ctx.ledger.facts[file.id]?.purchasePriceCents ?? null;
   return describeEntered({
     address: file.address,
+    state: file.state,
     buyer: file.parties.find((p) => p.role === "buyer")?.name ?? null,
     seller: file.parties.find((p) => p.role === "seller")?.name ?? null,
     priceCents: price,
@@ -275,6 +297,7 @@ export const detailsOfFile = (ctx: WorkflowContext, fileId: string): TypedDetail
   const cents = ctx.ledger.facts[fileId]?.purchasePriceCents ?? null;
   return {
     address: file.address === NEW_FILE_TITLE ? "" : file.address,
+    state: file.state,
     buyer: file.parties.find((p) => p.role === "buyer")?.name ?? "",
     seller: file.parties.find((p) => p.role === "seller")?.name ?? "",
     price: cents === null ? "" : String(Math.round(cents / 100)),

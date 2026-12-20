@@ -28,6 +28,7 @@ import { THEME_COOKIE } from "../lib/theme";
 import { makePdf, ScriptedTransport, TAX_BILL_LINES } from "../lib/workspace/test-pdf";
 import {
   approveFollowUpAction,
+  changeStateAction,
   closeItemAction,
   enterDetailsAction,
   markReviewedAction,
@@ -155,6 +156,7 @@ describe("commands run as the person acting", () => {
 describe("typing the details of a deal", () => {
   const deal = {
     address: "27 Willow Court",
+    state: "TX",
     buyer: "Priya Natarajan",
     seller: "Tomas Brandvold",
     price: "425000",
@@ -195,6 +197,40 @@ describe("typing the details of a deal", () => {
     expect(saved).toMatchObject({ ok: true });
     expect(redirectTo).not.toHaveBeenCalled();
     expect(rt.ctx.store.files.get(rt.ctx.tenantId, file?.id ?? "")?.parties).toHaveLength(2);
+  });
+});
+
+describe("changing the state of a file", () => {
+  it("sets the state of a typed file and works its practice model out again", async () => {
+    await expect(
+      enterDetailsAction(
+        null,
+        form({
+          address: "100 Example Way",
+          state: "TX",
+          buyer: "Bea Example",
+          seller: "Sam Example",
+          price: "",
+          closingDate: "2027-03-12",
+        }),
+      ),
+    ).rejects.toThrow();
+    const rt = await getWorkspace();
+    const file = rt.ctx.store.files
+      .list(rt.ctx.tenantId)
+      .find((f) => f.address === "100 Example Way");
+    const result = await changeStateAction(null, form({ fileId: file?.id ?? "", state: "WA" }));
+    expect(result).toEqual({ ok: true, message: "The state is WA. The checklist will follow it." });
+    expect(rt.ctx.store.files.get(rt.ctx.tenantId, file?.id ?? "")).toMatchObject({
+      state: "WA",
+      statePracticeModel: "escrow",
+    });
+    expect(revalidate).toHaveBeenCalled();
+  });
+
+  it("answers in plain words when the code is not a state", async () => {
+    const result = await changeStateAction(null, form({ fileId: "file-310-birch", state: "ZZ" }));
+    expect(result).toEqual({ ok: false, message: "Choose a two-letter state, like WA." });
   });
 });
 

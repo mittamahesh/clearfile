@@ -12,6 +12,7 @@ function typedFile() {
   const pat = rt.actAs("processor");
   const made = enterFileDetails(rt.ctx, pat, {
     address: "9 Example Row",
+    state: "TX",
     buyer: "Bea Example",
     seller: "Sam Example",
     price: "",

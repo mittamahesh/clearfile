@@ -64,6 +64,7 @@ describe("documents in the palette", () => {
     const pat = fresh.actAs("processor");
     const fileId = enterDetailsNow(fresh, pat, {
       address: "1 Many Docs Way",
+      state: "TX",
       buyer: "A Buyer",
       seller: "A Seller",
       price: "",

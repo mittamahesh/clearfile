@@ -11,6 +11,7 @@
     "@clearfile/ai": "workspace:*",
     "@clearfile/core": "workspace:*",
     "@clearfile/fixtures": "workspace:*",
+    "@clearfile/mail": "workspace:*",
     "@clearfile/rules": "workspace:*",
     "zod": "^4.6.7"
   },

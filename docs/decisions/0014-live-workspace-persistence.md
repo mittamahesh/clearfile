@@ -17,7 +17,7 @@ Status: accepted
 
 - **Whole-workspace conflicts.** Two people saving within the same moment, even on different files, conflict; the second retries by hand. Fine for a small office. If it hurts, split the snapshot per file.
 - **Size.** Each save writes the whole document. It grows with the office's work and audit trail; a year of a small office is a few megabytes at most. Large uploaded PDFs must not be kept in it (they are read and dropped, decision 0008).
-- **Outbox.** The demo `OutboxSender` is not saved. Nothing is sent from a live workspace until a real sender is wired with its own record.
+- **Outbox.** The demo `OutboxSender` is not saved. A live workspace sends through a real mail provider when it is set up, and keeps its own record of each message in the snapshot (decision 0016); with no mail settings nothing is sent.
 - **No row-level security, no per-record audit table** (decision 0003 still lists both for later).
 - **Backups** are Neon's point-in-time restore. See `docs/deploy-vercel.md`.
 

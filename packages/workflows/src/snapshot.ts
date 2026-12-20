@@ -88,6 +88,7 @@ const LedgerShape = z.object({
   instructions: record,
   contacts: record,
   chases: record,
+  mail: record,
   facts: record,
   trust: record,
 });
@@ -116,6 +117,11 @@ export function exportWorkspace(ctx: WorkflowContext): WorkspaceSnapshot {
 
 function readLedger(encoded: unknown): Ledger {
   const ledger = decodeLedger(encoded);
+  // A workspace saved before mail existed has no mail records. That is the same as none: read it
+  // as empty here, so schema 1 stays readable and nothing is migrated.
+  if (typeof ledger === "object" && ledger !== null && !("mail" in ledger)) {
+    (ledger as Record<string, unknown>).mail = {};
+  }
   if (!LedgerShape.safeParse(ledger).success) {
     throw new SnapshotFormatError("shape", "The saved workspace has a damaged ledger.");
   }

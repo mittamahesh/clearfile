@@ -84,6 +84,7 @@ import {
   resetDemoAction,
   resolveFieldAction,
   runChasingAction,
+  sendFollowUpAction,
   setActAs,
   simulateInboundAction,
   startFileAction,
@@ -194,6 +195,31 @@ describe("no action runs without a valid session", () => {
 
   it("refuses to start the demo over without a session", async () => {
     await expect(resetDemoAction()).rejects.toThrow("redirect:/login");
+  });
+});
+
+describe("sending a follow-up needs a session too", () => {
+  it("sends a request with no session, or a forged one, to /login and does nothing", async () => {
+    jar.set(ACTOR_COOKIE, "manager");
+    await expect(sendFollowUpAction(null, form({ draftId: "d" }))).rejects.toThrow(
+      "redirect:/login",
+    );
+    jar.set(SESSION_COOKIE, "eyJyb2xlIjoibWFuYWdlciJ9.AAAA");
+    await expect(sendFollowUpAction(null, form({ draftId: "d" }))).rejects.toThrow(
+      "redirect:/login",
+    );
+    vi.stubEnv("SESSION_SECRET", "short");
+    await expect(sendFollowUpAction(null, form({ draftId: "d" }))).rejects.toThrow(
+      "Sign-in is not set up.",
+    );
+  });
+
+  it("with a session but no mail set up, only says so", async () => {
+    signInAs("pat@example.test");
+    expect(await sendFollowUpAction(null, form({ draftId: "d" }))).toEqual({
+      ok: false,
+      message: "Sending is not set up: approval records your decision only.",
+    });
   });
 });
 

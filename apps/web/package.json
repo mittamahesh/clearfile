@@ -17,6 +17,7 @@
     "@clearfile/db": "workspace:*",
     "@clearfile/docs": "workspace:*",
     "@clearfile/fixtures": "workspace:*",
+    "@clearfile/mail": "workspace:*",
     "@clearfile/rules": "workspace:*",
     "@clearfile/ui": "workspace:*",
     "@clearfile/workflows": "workspace:*",

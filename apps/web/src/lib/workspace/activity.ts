@@ -125,7 +125,18 @@ function sentenceFor(ctx: WorkflowContext, event: AuditEvent): string {
     case "draft.approved":
       return "Approved a draft message.";
     case "draft.sent":
-      return `Marked a message as sent. This demo keeps a copy in an outbox.`;
+      // A message that went through a real mail provider has a mail record; the demo's does not.
+      return ctx.ledger.mail[event.subject.id] === undefined
+        ? `Marked a message as sent. This demo keeps a copy in an outbox.`
+        : "Marked a message as sent, after the mail provider took it.";
+    case "mail.sending":
+      return `Asked the mail provider to send a follow-up (${after}).`;
+    case "mail.sent":
+      return `Sent a follow-up by email (${after}).`;
+    case "mail.failed":
+      return `A follow-up was not sent: ${after}`;
+    case "mail.refused":
+      return `A follow-up was held back: ${after}`;
     case "inbox.attached":
     case "inbox.held":
     case "inbox.needs-person":

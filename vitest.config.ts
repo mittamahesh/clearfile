@@ -21,6 +21,32 @@ export default defineConfig({
         },
         // Sign-in, sessions, throttling and the daily AI limit are security code.
         "apps/web/src/lib/auth/**": { lines: 100, functions: 100, branches: 100, statements: 100 },
+        // Everything that decides whether a message may leave the building.
+        "packages/mail/src/**": { lines: 100, functions: 100, branches: 100, statements: 100 },
+        "packages/workflows/src/mail-outbox.ts": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        "apps/web/src/lib/mail-config.ts": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        "apps/web/src/lib/send-follow-up.ts": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        "apps/web/src/lib/workspace/mail-commands.ts": {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
         "packages/docs/src/**": { lines: 100, functions: 100, branches: 100, statements: 100 },
         "packages/core/src/money-gate/**": {
           lines: 100,

@@ -297,7 +297,7 @@ describe("approving a follow-up in a live workspace", () => {
     const result = await approveFollowUp(rt, rt.actAs("closer"), draft?.id ?? "");
     expect(result.ok).toBe(true);
     expect(result.message).toMatch(
-      /^Approved\. It was not sent: this office cannot send email yet/,
+      /^Approved\. It was not sent\. Sending is not set up: approval records your decision only\./,
     );
     expect(result.message).not.toMatch(/demo|outbox|sent to/i);
     const kept = rt.ctx.store.drafts.get(rt.ctx.tenantId, draft?.id ?? "");
@@ -310,6 +310,19 @@ describe("approving a follow-up in a live workspace", () => {
       ok: false,
       message: "That follow-up is no longer waiting for approval.",
     });
+  });
+
+  it("says a wrong mail setup is wrong, and still sends nothing", async () => {
+    const rt = await live();
+    const draft = openDrafts(rt.ctx)[0];
+    const result = await approveFollowUp(
+      rt,
+      rt.actAs("closer"),
+      draft?.id ?? "",
+      "Mail is set up wrongly.",
+    );
+    expect(result.message).toMatch(/^Approved\. It was not sent\. Mail is set up wrongly\./);
+    expect(rt.ctx.store.drafts.get(rt.ctx.tenantId, draft?.id ?? "")?.sentAt).toBeUndefined();
   });
 
   it("refuses the person who wrote the draft without pointing at a switcher that is not there", async () => {

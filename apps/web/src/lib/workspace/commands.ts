@@ -17,6 +17,7 @@ import {
   uploadDocument,
 } from "@clearfile/workflows";
 import { plural } from "../format";
+import { MAIL_NOT_SET_UP_MESSAGE } from "../mail-config";
 import { isReadable } from "./documents";
 import { ROLE_LABEL } from "./team";
 
@@ -124,13 +125,16 @@ export async function runChasingNow(
 }
 
 /**
- * Approves a drafted follow-up and sends it through the outbox. Two different people are needed:
+ * Approves a drafted follow-up. In the demo it goes through the outbox; in a live office with no
+ * mail set up it is only approved. Two different people are needed:
  * whoever wrote the draft asks, and the person acting now approves. The same person is refused.
  */
 export async function approveFollowUp(
   rt: DemoRuntime,
   actor: User,
   draftId: string,
+  /** Why a live office cannot send (see lib/mail-config.ts). */
+  cannotSend: string = MAIL_NOT_SET_UP_MESSAGE,
 ): Promise<ActionResult> {
   const draft = openDrafts(rt.ctx).find((d) => d.id === draftId && d.status === "draft");
   if (draft === undefined) return refused("That follow-up is no longer waiting for approval.");
@@ -139,12 +143,13 @@ export async function approveFollowUp(
     return refused("The person who wrote this draft is not on the team.");
   const name = draft.to.split("<")[0]?.trim() ?? draft.to;
   if (rt.workspace === "live") {
-    // Nothing can be mailed from a live office yet. The approval is real and is kept; the message
-    // stays here as approved, and is never marked sent.
+    // This office is not set up to mail (or only partly). The approval is real and is kept; the
+    // message stays here as approved, and is never marked sent. Where mail is set up, approving
+    // goes through lib/send-follow-up.ts instead.
     const approved = approveDraftOnly(rt.ctx, draftId, { requester, approver: actor });
     if (approved.ok) {
       return done(
-        `Approved. It was not sent: this office cannot send email yet, so the message to ${name} stays here, approved.`,
+        `Approved. It was not sent. ${cannotSend} The message to ${name} stays here, approved.`,
       );
     }
     return refused(

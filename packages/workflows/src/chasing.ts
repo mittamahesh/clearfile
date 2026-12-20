@@ -282,12 +282,14 @@ export function approveDraftOnly(
   ctx: WorkflowContext,
   draftId: string,
   people: Pick<SendPeople, "requester" | "approver">,
+  /** What the approver approved, when it must stay fixed (the hash of the words, for mail). */
+  boundTo?: string,
 ): Result<DraftMessage> {
   const blocked = refusalBeforeApproving(ctx, draftId, people);
   if (blocked !== null) return refuse(blocked);
   const asked = requestApproval(ctx, people.requester, { type: "draft", id: draftId }, 1);
   if (!asked.ok) return refuse(asked.reason);
-  const approved = recordApproval(ctx, people.approver, asked.value.id);
+  const approved = recordApproval(ctx, people.approver, asked.value.id, boundTo);
   if (!approved.ok) return refuse(approved.reason);
   return approveDraft(ctx, people.approver, draftId, asked.value.id);
 }

@@ -8,7 +8,14 @@ import { getActor } from "../lib/actor";
 import { assertActAsAllowed, requireSession, signedInEmail } from "../lib/auth/current";
 import { INTAKE_TOO_BIG_MESSAGE, intakeSizeProblem } from "../lib/intake-limits";
 import { isLiveMode } from "../lib/live-mode";
+import {
+  createMailProvider,
+  MAIL_BROKEN_MESSAGE,
+  MAIL_NOT_SET_UP_MESSAGE,
+  readMailSetup,
+} from "../lib/mail-config";
 import { getWorkspace, resetRuntime } from "../lib/runtime";
+import { sendFollowUp } from "../lib/send-follow-up";
 import { parseTheme, THEME_COOKIE } from "../lib/theme";
 import { withWorkspace } from "../lib/with-workspace";
 import {
@@ -135,8 +142,45 @@ export async function runChasingAction(_: FormState, data: FormData): Promise<Fo
   return run((rt, actor) => runChasingNow(rt, actor, fileId === "" ? undefined : fileId));
 }
 
+/**
+ * Approves a follow-up. In a live office with mail set up this also sends it, once, through the
+ * mail provider (lib/send-follow-up.ts); anywhere else it only records the decision, as it always
+ * did, and says so.
+ */
 export async function approveFollowUpAction(_: FormState, data: FormData): Promise<FormState> {
-  return run((rt, actor) => approveFollowUp(rt, actor, text(data, "draftId")));
+  const draftId = text(data, "draftId");
+  const setup = isLiveMode() ? readMailSetup(process.env) : ({ mode: "off" } as const);
+  if (setup.mode === "on") return runSend(draftId, "approve");
+  const cannotSend = setup.mode === "broken" ? MAIL_BROKEN_MESSAGE : undefined;
+  return run((rt, actor) => approveFollowUp(rt, actor, draftId, cannotSend));
+}
+
+/** "Send" or "Try again" for a follow-up that a person already approved. */
+export async function sendFollowUpAction(_: FormState, data: FormData): Promise<FormState> {
+  return runSend(text(data, "draftId"), "retry");
+}
+
+async function runSend(draftId: string, mode: "approve" | "retry"): Promise<ActionResult> {
+  await requireSession();
+  const setup = isLiveMode() ? readMailSetup(process.env) : ({ mode: "off" } as const);
+  if (setup.mode !== "on") {
+    return {
+      ok: false,
+      message: setup.mode === "broken" ? MAIL_BROKEN_MESSAGE : MAIL_NOT_SET_UP_MESSAGE,
+    };
+  }
+  const result = await sendFollowUp(
+    {
+      run: withWorkspace,
+      actorOf: (rt) => getActor(rt),
+      provider: createMailProvider(setup),
+      route: setup.route,
+    },
+    draftId,
+    mode,
+  );
+  revalidatePath("/", "layout");
+  return result;
 }
 
 export async function simulateInboundAction(_: FormState, data: FormData): Promise<FormState> {

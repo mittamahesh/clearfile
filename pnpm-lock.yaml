@@ -62,6 +62,9 @@ importers:
       '@clearfile/fixtures':
         specifier: workspace:*
         version: link:../../packages/fixtures
+      '@clearfile/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
       '@clearfile/rules':
         specifier: workspace:*
         version: link:../../packages/rules
@@ -200,6 +203,9 @@ importers:
       '@clearfile/fixtures':
         specifier: workspace:*
         version: link:../fixtures
+      '@clearfile/mail':
+        specifier: workspace:*
+        version: link:../mail
       '@clearfile/rules':
         specifier: workspace:*
         version: link:../rules

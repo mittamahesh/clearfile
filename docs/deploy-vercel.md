@@ -132,10 +132,40 @@ office is never open to anyone who finds the address.
   rule that two different people must approve holds even when two people share a role.
 - **Demo tools are off**: the sample contract, the sample inbound mail and "Start the demo over" say so
   and change nothing.
-- **Nothing is sent.** The outbox is the demo's, and is not saved. Approving a follow-up marks it sent
-  in the record but no email leaves.
+- **Sending is off until you set it up** (next section). Without the `MAIL_` settings, approving a
+  follow-up records the decision only: the draft stays "Approved, not sent" and no email leaves.
+- **Bounces and replies are not handled.** "Sent" means the mail provider accepted the message.
 - Several screens still use the fixed demo date (December 2026) for "today". The real clock is not
   wired through them yet.
+
+### Sending email (optional)
+
+Follow-ups are drafts until a person approves them. To let the approval also send the email
+(`docs/decisions/0016-sending-follow-ups.md`), set these in Vercel (Project > Settings > Environment
+Variables, as secrets, for Production), then redeploy:
+
+| Name                      | Value                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAIL_PROVIDER`           | `resend`. Without it nothing is sent and the app says "Sending is not set up: approval records your decision only."                                                                                                                                                                                                                               |
+| `MAIL_API_KEY`            | The provider's API key (Resend: an API key with sending access). Never put it in the repository, a screenshot or a chat.                                                                                                                                                                                                                          |
+| `MAIL_FROM`               | A sender at a **verified** domain, for example `Your Office <orders@yourdomain.example>`.                                                                                                                                                                                                                                                         |
+| `MAIL_REPLY_TO`           | Optional. One address replies should go to.                                                                                                                                                                                                                                                                                                       |
+| `MAIL_ALLOWED_RECIPIENTS` | Optional, and the safe way to start. A comma list of addresses and `@domain` entries (`me@yourdomain.example, @yourdomain.example`). While it is set, **every other address is refused**, with "Test mode: only these addresses can be written to". Remove it to write to anyone. A value that is empty or has a typo in it sends nothing at all. |
+
+- **Verify the sending domain at the provider first** (in Resend: Domains, then add the DNS records it
+  shows: SPF and DKIM). Until it is verified the provider rejects the sender and the follow-up shows
+  "Not sent" with the provider's reason. Use a sub-domain you do not receive mail on if you can.
+- **Start in test mode.** Set `MAIL_ALLOWED_RECIPIENTS` to your own address, make a follow-up for a file
+  whose contact is you, approve it as a second person, and check the message arrives. Then remove the
+  setting. The follow-ups card says "Test mode" while it is on.
+- A wrong or half-set configuration says "Sending is set up wrongly, so nothing can be sent" and does
+  not send. It never prints a setting.
+- If a send shows **Unknown: check the provider**, look at the provider's own log (Resend: Emails). The
+  app never sends that message again by itself. If it did not go, ask for the follow-up to be drafted again.
+- **Bounces, complaints and inbound mail are not handled yet.** A message the provider accepted can
+  still bounce; look at the provider's dashboard.
+- `MAIL_BASE_URL` exists only so the automated tests can point the sender at a fake provider on the
+  same machine. Do not set it in Vercel.
 
 ### Limits to know about
 

@@ -30,6 +30,7 @@ const config: NextConfig = {
     "@clearfile/ai",
     "@clearfile/docs",
     "@clearfile/fixtures",
+    "@clearfile/mail",
   ],
   // pdfjs-dist is loaded by Node itself (not bundled), as its own docs advise for servers. It also
   // finds its own worker file that way. @napi-rs/canvas is a native module (page pictures for scans)

@@ -18,6 +18,7 @@ import { getActor } from "../../../../lib/actor";
 import { resolveFileId } from "../../../../lib/file-resolve";
 import { activityRows, fileSubtitle } from "../../../../lib/file-view";
 import { isLiveMode } from "../../../../lib/live-mode";
+import { sendingView } from "../../../../lib/mail-config";
 import { getWorkspace } from "../../../../lib/runtime";
 import { STAGE_STEPS } from "../../../../lib/stages";
 import { fileActivity } from "../../../../lib/workspace/activity";
@@ -118,7 +119,7 @@ export default async function FilePage({ params, searchParams }: Props) {
             selectedId={docId}
             upload={mayUpload ? { liveAi: rt.mode === "live" } : null}
           />
-          <FollowUpsCard rows={followUps} />
+          <FollowUpsCard rows={followUps} sending={sendingView(rt.workspace, process.env)} />
           {isLiveMode() ? (
             <ContactsCard
               fileId={file.id}

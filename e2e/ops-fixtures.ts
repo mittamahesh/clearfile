@@ -141,7 +141,16 @@ export async function seedContact(
   );
   const data = row?.data as { ledger: { $entries: Array<[string, Record<string, unknown>]> } };
   const contacts = data.ledger.$entries.find(([name]) => name === "contacts")?.[1] ?? {};
-  contacts[fileId] = { ...(contacts[fileId] as object | undefined), [key]: contact };
+  // The ledger keeps the order of keys, so an object with two files or more is stored as a list of
+  // pairs under "$entries" (packages/workflows/src/snapshot-codec.ts); with fewer it is plain.
+  const pairs = (contacts as { $entries?: Array<[string, object]> }).$entries;
+  if (pairs === undefined) {
+    contacts[fileId] = { ...(contacts[fileId] as object | undefined), [key]: contact };
+  } else {
+    const found = pairs.find(([id]) => id === fileId);
+    if (found === undefined) pairs.push([fileId, { [key]: contact }]);
+    else found[1] = { ...found[1], [key]: contact };
+  }
   await stack.database.query(
     "update workspace_snapshots set data = $1::jsonb, version = version + 1 where tenant_id = 'office'",
     [JSON.stringify(data)],

@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { type LiveStack, startLiveStack } from "./live-stack";
 import {
+  axeViolations,
   CLOSING_WITH_ONE_LATE_DOCUMENT,
+  horizontalOverflow,
   savedApprovalTrail,
   savedDrafts,
   seedContact,
@@ -53,7 +55,7 @@ test("will not tell the person who wrote a draft to switch who they act as", asy
   const before = await savedApprovalTrail(stack);
   await page
     .getByRole("region", { name: "Follow-ups" })
-    .getByRole("button", { name: /Approve and send/ })
+    .getByRole("button", { name: /^Approve/ })
     .click();
   const refusal = page.getByText(/Pat Example wrote this draft, so someone else has to approve it/);
   await expect(refusal).toBeVisible();
@@ -69,13 +71,22 @@ test("when someone else approves, says nothing was mailed and does not call it s
 }) => {
   await signInOn(page, stack, "manager", `/files/${fileId}`);
   const followUps = page.getByRole("region", { name: "Follow-ups" });
-  await followUps.getByRole("button", { name: /Approve and send/ }).click();
+  // This office has no mail settings: the card says so before anyone presses anything, and the
+  // button does not promise a send.
+  await expect(followUps).toContainText(
+    "Sending is not set up: approval records your decision only.",
+  );
+  await expect(followUps.getByRole("button", { name: /Approve and send/ })).toHaveCount(0);
+  expect(await axeViolations(page)).toEqual([]);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await followUps.getByRole("button", { name: /^Approve/ }).click();
   const answer = page.getByRole("status").filter({ hasText: /Approved/ });
   await expect(answer).toBeVisible();
   const said = (await answer.first().innerText()).toLowerCase();
   expect(said).not.toContain("sent to");
   expect(said).not.toContain("demo");
   expect(said).toContain("not sent");
+  expect(said).toContain("sending is not set up: approval records your decision only");
 
   // What is kept says the same: approved, never sent.
   const [draft] = await savedDrafts(stack);
@@ -86,8 +97,10 @@ test("when someone else approves, says nothing was mailed and does not call it s
   await page.reload();
   await expect(followUps.getByText("Sent", { exact: true })).toHaveCount(0);
   await expect(followUps.getByText("Approved, not sent")).toBeVisible();
-  await expect(followUps.getByRole("button", { name: /Approve and send/ })).toHaveCount(0);
+  await expect(followUps.getByRole("button", { name: /Approve|Send/ })).toHaveCount(0);
   await expect(followUps).toContainText("Nothing waiting");
+  expect(await axeViolations(page)).toEqual([]);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 
   // It is not counted as waiting for approval, nor as sent, on the reports.
   await page.goto(`${stack.url}/reports`);

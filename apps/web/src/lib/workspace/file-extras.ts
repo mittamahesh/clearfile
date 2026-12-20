@@ -1,9 +1,21 @@
 import type { DraftMessage } from "@clearfile/core";
-import type { WorkflowContext } from "@clearfile/workflows";
+import type { MailState, WorkflowContext } from "@clearfile/workflows";
+import { formatShortDate, formatTime } from "../format";
 import { wallTime } from "./basics";
 import { approverFor, buildQueueItems } from "./queue-model";
 import { actorName } from "./team";
 import type { QueueItem } from "./types";
+
+/** Where a follow-up stands as mail, for a live office that has a record of it. */
+export type FollowUpMail = {
+  state: MailState;
+  /** "Dec 21, 6:12 am" on the viewer's clock, only once the provider took the message. */
+  sentAt: string | null;
+  /** Why it was not sent, or why the outcome is unknown. */
+  reason: string | null;
+  /** A person may press Send (or Try again): approved, unsent, and not in doubt. */
+  retryable: boolean;
+};
 
 export type FollowUpRow = {
   id: string;
@@ -15,7 +27,22 @@ export type FollowUpRow = {
   /** Who is able to approve it (someone other than its writer), for the hint under the button. */
   approver: string | null;
   sentOn: string | null;
+  mail: FollowUpMail | null;
 };
+
+function mailOf(ctx: WorkflowContext, draft: DraftMessage): FollowUpMail | null {
+  const record = ctx.ledger.mail[draft.id];
+  if (record === undefined) return null;
+  const clock = wallTime(record.at);
+  return {
+    state: record.state,
+    sentAt: record.state === "sent" ? `${formatShortDate(clock)}, ${formatTime(clock)}` : null,
+    reason: record.reason ?? null,
+    retryable:
+      draft.status === "approved" &&
+      (record.state === "approved" || record.state === "failed" || record.state === "refused"),
+  };
+}
 
 function toRow(ctx: WorkflowContext, draft: DraftMessage): FollowUpRow {
   return {
@@ -27,6 +54,7 @@ function toRow(ctx: WorkflowContext, draft: DraftMessage): FollowUpRow {
     writtenBy: actorName(ctx, draft.createdBy),
     approver: approverFor(ctx, draft)?.name ?? null,
     sentOn: draft.sentAt === undefined ? null : wallTime(draft.sentAt).slice(0, 10),
+    mail: mailOf(ctx, draft),
   };
 }
 

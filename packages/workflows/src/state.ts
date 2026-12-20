@@ -147,6 +147,44 @@ export interface ChaseRecord {
   createdAt: string;
 }
 
+/**
+ * Where one drafted message stands as mail. It is made when a person approves the draft (so the
+ * exact words they approved are bound to it) and is kept in the saved workspace, so a reload, a
+ * second server or a double click all see the same truth.
+ *
+ * - `approved`: approved, never tried.
+ * - `sending`: the idempotency key was saved and the provider was asked. If this is still what is
+ *   saved, the answer never came back: treat it as unknown. It is never sent again on its own.
+ * - `sent`: the provider accepted it and gave it an id. The only state that counts as sent.
+ * - `failed`: the provider said no. Not sent. A person may try again.
+ * - `refused`: this app said no before anything left (the address, the words, the right to send).
+ * - `unknown`: it may or may not have been sent. A person checks the provider.
+ */
+export type MailState = "approved" | "sending" | "sent" | "failed" | "refused" | "unknown";
+
+export interface MailRecord {
+  draftId: string;
+  state: MailState;
+  /** A hash of the recipient, subject and body as they were when the approval was given. */
+  contentHash: string;
+  /** The user id of the person who approved. */
+  approvedBy: string;
+  /** Who it is addressed to, as drafted. */
+  to: string;
+  /** How many times the provider was asked. */
+  attempts: number;
+  /** Saved before the provider is asked; a new one for each attempt after a clean failure. */
+  idempotencyKey?: string;
+  /** The user id of the person who asked for the send (the one who pressed the button). */
+  sentBy?: string;
+  /** When the state last changed. */
+  at: string;
+  /** The provider's id for the message. Set only when it was accepted. */
+  providerId?: string;
+  /** Plain words for a failure, a refusal or an unknown outcome. */
+  reason?: string;
+}
+
 export interface Credit {
   id: string;
   label: string;
@@ -200,6 +238,8 @@ export interface Ledger {
   instructions: Record<string, InstructionsState>;
   contacts: Record<string, Partial<Record<ContactKey, Contact>>>;
   chases: Record<string, ChaseRecord[]>;
+  /** Mail state by draft id (see {@link MailRecord}). */
+  mail: Record<string, MailRecord>;
   facts: Record<string, FileFacts>;
   trust: TrustAccount;
 }
@@ -246,6 +286,7 @@ export function createLedger(): Ledger {
     instructions: {},
     contacts: {},
     chases: {},
+    mail: {},
     facts: {},
     trust: {
       bankBalanceCents: 0,

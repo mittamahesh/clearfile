@@ -29,6 +29,17 @@ export {
   syncPeople,
 } from "./live";
 export { createLiveRuntime } from "./live-runtime";
+export type { MailPurpose, MailRoute, SendStart } from "./mail-outbox";
+export {
+  approveForSending,
+  contentHash,
+  finishSend,
+  looksLikePaymentDetails,
+  mailRecordFor,
+  PAYMENT_TEXT_MESSAGE,
+  purposeOf,
+  startSend,
+} from "./mail-outbox";
 export type { FileRelease } from "./money";
 export {
   approveRelease,

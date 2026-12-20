@@ -83,6 +83,27 @@ describe("exportWorkspace and importWorkspace", () => {
     expect(back.audit.verify(back.tenantId)).toEqual({ ok: true });
   });
 
+  it("keeps mail records exactly, and reads a workspace saved before mail existed as having none", () => {
+    const { ctx } = createDemoRuntime({ env: {} });
+    ctx.ledger.mail["draft-x"] = {
+      draftId: "draft-x",
+      state: "sending",
+      contentHash: "abc",
+      approvedBy: "user-cleo",
+      to: "Ari <ari@agent.example.test>",
+      attempts: 1,
+      idempotencyKey: "clearfile-draft-x-abc-1",
+      at: DEMO_NOW,
+    };
+    const back = importWorkspace(throughJson(exportWorkspace(ctx)));
+    expect(back.ledger.mail).toEqual(ctx.ledger.mail);
+
+    const old = throughJson(exportWorkspace(createDemoRuntime({ env: {} }).ctx)) as SnapshotJson;
+    const entries = (old.ledger as { $entries: Array<[string, unknown]> }).$entries;
+    old.ledger = { $entries: entries.filter(([key]) => key !== "mail") };
+    expect(importWorkspace(old).ledger.mail).toEqual({});
+  });
+
   it("keeps working after the round trip: new events chain on and verify", async () => {
     const { ctx } = await workedOnDemo();
     const back = importWorkspace(throughJson(exportWorkspace(ctx)), testDeps(DEMO_NOW, "after"));

@@ -75,7 +75,7 @@ test("drafts a follow-up only when it knows who to write to, and sends nothing",
 test("will not let the person who wrote a draft approve it", async ({ page }) => {
   await signInOn(page, stack, "processor", `/files/${fileId}`);
   const followUps = page.getByRole("region", { name: "Follow-ups" });
-  await followUps.getByRole("button", { name: /Approve and send/ }).click();
+  await followUps.getByRole("button", { name: /^Approve/ }).click();
   await expect(
     page.getByText(/Pat Example wrote this draft, so someone else has to approve it/),
   ).toBeVisible();

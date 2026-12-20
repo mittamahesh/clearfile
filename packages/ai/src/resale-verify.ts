@@ -1,8 +1,9 @@
 import { canonicalMoney, choicesIn, FREQUENCY_CHOICES, normaliseValue } from "./fields";
-import { datesIn, normaliseText, quoteOnPage } from "./quote";
+import { datesIn, normaliseText, placeQuote } from "./quote";
 import { readCheckbox } from "./resale-checkbox";
 import type { ResaleFieldType } from "./resale-fields";
 import { isScanPage, quoteOnUnsureLine, UNSURE_LINE_PROBLEM } from "./scan-rule";
+import { joinDigits, looksLetterSpaced, squash } from "./spaced-text";
 import type { DocumentPage } from "./types";
 
 /** What a read said for one value: the value as written, its quote and its page. */
@@ -28,6 +29,8 @@ export type CheckedAnswer = {
   problem: string | null;
   /** True when the quote is on a page a model transcribed from a picture. */
   fromScan: boolean;
+  /** The page's own text for the quote when the page's letters are spaced apart, else null. */
+  onPage: string | null;
 };
 
 const MONEY_TOKEN =
@@ -96,7 +99,12 @@ function dateProven(spec: ValueSpec, value: string, quote: string): boolean {
   return dates[spec.datePlace === "first" ? 0 : 1] === value;
 }
 
-function supports(spec: ValueSpec, value: string, quote: string): boolean {
+/**
+ * What the quote must show, for a page that is letter-spaced: spacing in the quote or the value is
+ * ignored, and digits a space split are put back together. A plain page is compared as written.
+ */
+function supports(spec: ValueSpec, value: string, rawQuote: string, spaced: boolean): boolean {
+  const quote = spaced ? joinDigits(rawQuote) : rawQuote;
   switch (spec.type) {
     case "money": {
       const amounts = moneyIn(quote);
@@ -109,14 +117,21 @@ function supports(spec: ValueSpec, value: string, quote: string): boolean {
       return shown.length === 1 && shown[0] === value;
     }
     case "yes-no":
-      return readCheckbox(quote) === value;
+      return readCheckbox(rawQuote, { spaced }) === value;
     case "phone":
       return digitsOf(quote).includes(digitsOf(value));
     case "email":
-      return quote.toLowerCase().includes(value);
+      return spaced ? squash(quote).includes(value) : quote.toLowerCase().includes(value);
     case "text":
-      return normaliseText(quote).includes(normaliseText(value));
+      return spaced
+        ? squash(quote).includes(squash(value))
+        : normaliseText(quote).includes(normaliseText(value));
   }
+}
+
+/** A cue may sit in the quote as written or, on a letter-spaced page, in the quote with spacing removed. */
+function cueShown(cues: readonly RegExp[], quote: string, spaced: boolean): boolean {
+  return cues.some((cue) => cue.test(quote) || (spaced && cue.test(squash(quote))));
 }
 
 /** A box that is checked in the quote, when it is not, is the one case worth saying in words. */
@@ -132,15 +147,20 @@ export function checkAnswer(spec: ValueSpec, raw: RawAnswer, document: PagesOnly
   const shaped = shape(spec.type, given);
   const value = shaped.ok ? shaped.value : given;
   const fromScan = raw.page !== null && isScanPage(document, raw.page);
+  const placed =
+    raw.quote === null || raw.page === null ? null : placeQuote(raw.quote, document, raw.page);
+  const citedPage = document.pages.find((candidate) => candidate.page === raw.page);
+  // A page of spaced-out letters is judged on what the letters spell, whether the quote copies the
+  // spacing or comes back clean.
+  const spaced = citedPage !== undefined && looksLetterSpaced(citedPage.lines);
   let problem: string | null = null;
   if (!shaped.ok) problem = shaped.reason;
   else if (raw.quote === null || raw.page === null) problem = "no quote or page was given";
-  else if (!quoteOnPage(raw.quote, document, raw.page))
-    problem = "the quote is not on the cited page";
+  else if (placed === null) problem = "the quote is not on the cited page";
   else if (quoteOnUnsureLine(raw.quote, document, raw.page)) problem = UNSURE_LINE_PROBLEM;
-  else if (spec.cues !== undefined && !spec.cues.some((cue) => cue.test(raw.quote ?? "")))
+  else if (spec.cues !== undefined && !cueShown(spec.cues, raw.quote, spaced))
     problem = "the quote does not show what this value is for";
-  else if (!supports(spec, value, raw.quote))
+  else if (!supports(spec, value, raw.quote, spaced))
     problem = spec.type === "yes-no" ? BOX_PROBLEM : "the quote does not prove this value";
   return {
     value,
@@ -149,5 +169,6 @@ export function checkAnswer(spec: ValueSpec, raw: RawAnswer, document: PagesOnly
     verified: problem === null,
     problem,
     fromScan,
+    onPage: placed?.how === "spaced" ? placed.onPage : null,
   };
 }

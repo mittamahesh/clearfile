@@ -1,18 +1,31 @@
 import {
+  buildResaleRequest,
   type ModelRequest,
   type ModelResponse,
   type ModelTransport,
+  RESALE_VARIANTS,
   RecordedTransport,
 } from "@clearfile/ai";
-import { CONTRACT_WILLOW, type DocumentFixture, getDocument } from "@clearfile/fixtures";
+import {
+  buildResalePackage,
+  CONTRACT_WILLOW,
+  type DocumentFixture,
+  getDocument,
+  resalePackageAnswer,
+} from "@clearfile/fixtures";
 import { describe, expect, it } from "vitest";
 import { confirmSuggestion, suggestContacts } from "./contact-suggestions";
-import { demoResalePackage, recordReads, recordResaleReads } from "./demo-recordings";
+import {
+  DEMO_RESALE_OPTIONS,
+  demoResalePackage,
+  recordReads,
+  recordResaleReads,
+} from "./demo-recordings";
 import { dropDocument, looksLikeResalePackage, UNKNOWN_KIND_MESSAGE } from "./drop";
 import { startFile } from "./intake";
 import { TYPE_UNCHECKED_MESSAGE } from "./process-document";
 import { READ_FAILED_MESSAGE } from "./read-new-file";
-import { resaleOf } from "./resale";
+import { RESALE_PACKAGE_ID, resaleOf } from "./resale";
 import { createDemoRuntime } from "./runtime";
 
 const PAYOFF_MAPLE = getDocument("doc-payoff-maple");
@@ -319,6 +332,72 @@ describe("dropDocument on a file", () => {
     expect(looksLikeResalePackage(RESALE.pages)).toBe(true);
     expect(looksLikeResalePackage(pagesOf(HOA_OAK))).toBe(false);
     expect(looksLikeResalePackage([["Resale certificate"], ["a"]])).toBe(false);
+  });
+
+  it("recognises a resale package whose text layer has its letters spaced apart", () => {
+    const certificate = [
+      "S u b d ivis io n In fo rm a t io n Co n c e rn in g 2517 Ex a m p le La n e",
+      "T h e As so cia tio n ’s m a n a g in g a g e n t is Ex a m p le Pro p e rty M a n a g e m e n t",
+    ];
+    expect(looksLikeResalePackage([certificate, certificate, ["x"]])).toBe(true);
+    // The form's own number in the footer is enough for a two-page certificate.
+    expect(looksLikeResalePackage([["TREC NO. 3 7 - 5"], ["a"]])).toBe(true);
+    expect(looksLikeResalePackage([["TREC NO. 37-5"]])).toBe(false);
+    expect(looksLikeResalePackage([["Trec No. 38-1"], ["a"]])).toBe(false);
+  });
+});
+
+describe("a resale package whose text layer has its letters spaced apart", () => {
+  const spacedPages = RESALE.pages.map((lines) => lines.map((line) => Array.from(line).join(" ")));
+
+  /** Says "HOA statement" to the kind check, reads nothing, and answers the resale reads from the fixture. */
+  function transportFor(pages: string[][]): ModelTransport {
+    const resale = new RecordedTransport();
+    const input = {
+      id: RESALE_PACKAGE_ID,
+      pages: pages.map((lines, i) => ({ page: i + 1, lines })),
+    };
+    const fixture = buildResalePackage(DEMO_RESALE_OPTIONS);
+    const answer = JSON.stringify(resalePackageAnswer(fixture, DEMO_RESALE_OPTIONS));
+    for (const variant of RESALE_VARIANTS)
+      resale.record(buildResaleRequest(input, variant), answer);
+    return {
+      async complete(request) {
+        if (request.system.startsWith("You read a homeowners association resale package")) {
+          return resale.complete(request);
+        }
+        const text = request.system.startsWith("You decide what kind")
+          ? JSON.stringify({ kind: "hoa-statement", description: "hoa certificate" })
+          : '{"fields":{}}';
+        return { text, usage: USAGE };
+      },
+    };
+  }
+
+  it("is read by the resale reader, and its values are accepted on the cited pages", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const opened = await placed(rt, new StackTransport(STACK), null, CONTRACT_WILLOW);
+    const result = await dropDocument(rt.ctx, pat, transportFor(spacedPages), opened.fileId, {
+      fileName: "certificate.pdf",
+      pages: spacedPages,
+    });
+    if (!result.ok || result.value.outcome !== "read") throw new Error("not read");
+    expect(result.value.resale).toMatch(/^Read twice\. [1-9]\d* of \d+ certificate items accepted/);
+    expect(resaleOf(rt.ctx, opened.fileId)?.fileName).toBe("certificate.pdf");
+  });
+
+  it("is not read by the resale reader when it does not print the form's words", async () => {
+    const rt = createDemoRuntime({ env: {} });
+    const pat = rt.actAs("processor");
+    const opened = await placed(rt, new StackTransport(STACK), null, CONTRACT_WILLOW);
+    const other = [["R e g u l a r  s t a t e m e n t"], ["B a l a n c e"], ["P a g e  t h r e e"]];
+    const result = await dropDocument(rt.ctx, pat, transportFor(other), opened.fileId, {
+      fileName: "statement.pdf",
+      pages: other,
+    });
+    if (!result.ok || result.value.outcome !== "read") throw new Error("not read");
+    expect(result.value.resale).toBeNull();
   });
 });
 

@@ -27,3 +27,29 @@ describe("readCheckbox", () => {
     expect(readCheckbox(quote)).toBeNull();
   });
 });
+
+describe("readCheckbox on a letter-spaced quote", () => {
+  it.each([
+    ["[ ] Y e s [X] N o", "no"],
+    ["[X] Y e s [ ] N o", "yes"],
+    ["Y e s [ X ] N o [ ]", "yes"],
+    ["Y e s ☐ N o ☒", "no"],
+    ["[X] Yes [ ] No", "yes"],
+  ])("reads %s as %s", (quote, answer) => {
+    expect(readCheckbox(quote, { spaced: true })).toBe(answer);
+  });
+
+  it.each([
+    ["both boxes checked", "[X] Y e s [X] N o"],
+    ["neither box checked", "[ ] Y e s [ ] N o"],
+    ["one answer missing", "[X] Y e s"],
+    ["a longer word that starts with No", "[X] Y e s [ ] N o t e"],
+    ["lower case words", "[X] y e s [ ] n o"],
+  ])("is unclear when there is %s", (_, quote) => {
+    expect(readCheckbox(quote, { spaced: true })).toBeNull();
+  });
+
+  it("reads spaced words only when asked to: plain reading is unchanged", () => {
+    expect(readCheckbox("[ ] Y e s [X] N o")).toBeNull();
+  });
+});

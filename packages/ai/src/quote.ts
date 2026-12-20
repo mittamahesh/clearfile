@@ -10,6 +10,7 @@ import {
 } from "./quote-lines";
 import { coversNames, nameBlock } from "./quote-names";
 import { isPrintedAmount, tableCell, yearTable } from "./quote-tables";
+import { spacedQuoteSpan } from "./spaced-text";
 import type { DocumentInput } from "./types";
 
 export { normaliseText, type QuotePlace, quoteIsWholeLines, tableCell };
@@ -29,13 +30,37 @@ const MONTHS = [
   "december",
 ];
 
+/** How a quote was found on its page: as written, or only once the page's letter spacing is ignored. */
+export type QuotePlacement = { how: "exact" } | { how: "spaced"; onPage: string };
+
 /**
  * True if the quote is on the cited page. A quote that runs on as one piece must appear as one
  * piece. A quote of several lines may also be given in reading order while the page's column
  * layout puts the pieces on different lines: then every one of its lines must be on the page.
- * One line that is not on the page rejects the quote.
+ * One line that is not on the page rejects the quote. On a page whose letters are pulled apart
+ * ("S u b d ivis io n") the quote may differ from the page in spacing only.
  */
 export function quoteOnPage(
+  quote: string,
+  document: Pick<DocumentInput, "pages">,
+  page: number,
+): boolean {
+  return placeQuote(quote, document, page) !== null;
+}
+
+/** Where the quote sits on the cited page, and in what form (null: it is not on the page). */
+export function placeQuote(
+  quote: string,
+  document: Pick<DocumentInput, "pages">,
+  page: number,
+): QuotePlacement | null {
+  if (exactlyOnPage(quote, document, page)) return { how: "exact" };
+  const cited = findPage(document, page);
+  const onPage = cited ? spacedQuoteSpan(quote, cited.lines) : null;
+  return onPage === null ? null : { how: "spaced", onPage };
+}
+
+function exactlyOnPage(
   quote: string,
   document: Pick<DocumentInput, "pages">,
   page: number,

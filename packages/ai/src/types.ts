@@ -70,6 +70,11 @@ export type Candidate = {
   /** True only if the shape is valid, the quote is on the cited page and the quote supports the value. */
   verified: boolean;
   problem: string | null;
+  /**
+   * The page's own text for the quote, set only when the page's letters are spaced apart and the
+   * quote is on it once spacing is ignored. A person compares this with the page.
+   */
+  onPage?: string;
 };
 
 export type ExtractedValue = {

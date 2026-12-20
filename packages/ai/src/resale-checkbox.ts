@@ -8,12 +8,19 @@ type Token = { type: "mark"; checked: boolean } | { type: "word"; answer: "yes" 
 const CHECKED = String.raw`\[\s*[xX✓✔]\s*\]|\(\s*[xX✓✔]\s*\)|_+[xX]_+|[☒☑✓✔]`;
 const UNCHECKED = String.raw`\[\s*\]|\(\s*\)|_{2,}|[☐□]`;
 const WORDS = String.raw`\b(?:Yes|YES|No|NO)\b`;
+// With every space removed there are no word edges: an answer is a capitalised "Yes" or "No" that is
+// not the start of a longer word ("Note").
+const SPACED_WORDS = "(?<![A-Za-z])(?:Yes|YES|No|NO)(?![a-z])";
 
 const TOKEN = new RegExp(`(${CHECKED})|(${UNCHECKED})|(${WORDS})`, "g");
+const SPACED_TOKEN = new RegExp(`(${CHECKED})|(${UNCHECKED})|(${SPACED_WORDS})`, "g");
 
-function tokens(text: string): Token[] {
+function tokens(text: string, spaced: boolean): Token[] {
   const found: Token[] = [];
-  for (const match of text.matchAll(TOKEN)) {
+  // A letter-spaced quote ("Y e s") is read with its spaces taken out, so the boxes and the words
+  // are found as they are written. The case of a word still counts.
+  const source = spaced ? text.replace(/\s+/g, "") : text;
+  for (const match of source.matchAll(spaced ? SPACED_TOKEN : TOKEN)) {
     if (match[1] !== undefined) found.push({ type: "mark", checked: true });
     else if (match[2] !== undefined) found.push({ type: "mark", checked: false });
     else found.push({ type: "word", answer: (match[3] ?? "").toLowerCase() as "yes" | "no" });
@@ -25,8 +32,11 @@ function tokens(text: string): Token[] {
  * The answer a quote shows, or null when it is not clear. Two layouts are understood:
  * "[X] Yes [ ] No" (a box before its word) and "Yes [X] No [ ]" (a box after its word).
  */
-export function readCheckbox(quote: string): "yes" | "no" | null {
-  const list = tokens(quote);
+export function readCheckbox(
+  quote: string,
+  options: { spaced?: boolean } = {},
+): "yes" | "no" | null {
+  const list = tokens(quote, options.spaced === true);
   if (list.length !== 4) return null;
   const [a, b, c, d] = list;
   if (a === undefined || b === undefined || c === undefined || d === undefined) return null;

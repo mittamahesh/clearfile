@@ -63,6 +63,7 @@ export {
   REQUIRED_ATTACHMENTS,
 } from "./resale-types";
 export { datesInOrder, moneyIn } from "./resale-verify";
+export { looksLetterSpaced, pagesMention, squash } from "./spaced-text";
 export type {
   ScanFailure,
   ScanPageImage,

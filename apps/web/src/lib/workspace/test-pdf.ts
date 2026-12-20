@@ -1,4 +1,10 @@
-import type { ContentPart, ModelRequest, ModelResponse, ModelTransport } from "@clearfile/ai";
+import {
+  BUNDLE_SYSTEM_START,
+  type ContentPart,
+  type ModelRequest,
+  type ModelResponse,
+  type ModelTransport,
+} from "@clearfile/ai";
 import { createDemoRuntime, type DemoRuntime } from "@clearfile/workflows";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
@@ -99,6 +105,8 @@ export function liveRuntime(transport: ModelTransport = new ScriptedTransport())
   return { ...createDemoRuntime({ env: {} }), mode: "live", transport };
 }
 
+export type BundleAnswer = { kind: string; label: string; startsNewDocument: boolean };
+
 /** A made-up document a {@link StackTransport} knows: a line only it prints, its kind and what a careful reader copies. */
 export type StackDoc = { marker: string; kind: string; fields: Record<string, unknown> };
 
@@ -110,15 +118,34 @@ export type StackDoc = { marker: string; kind: string; fields: Record<string, un
  */
 export class StackTransport implements ModelTransport {
   kindChecks = 0;
+  bundleChecks = 0;
   reads = 0;
   requests: ModelRequest[] = [];
 
-  constructor(private readonly docs: readonly StackDoc[]) {}
+  /**
+   * `bundle` says where documents start, from the first line of each page it is shown. Without it
+   * the transport finds one document, the way a model does for a single document.
+   */
+  constructor(
+    private readonly docs: readonly StackDoc[],
+    private readonly bundle: (firstLines: string[]) => BundleAnswer[] = (lines) =>
+      lines.map(() => ({ kind: "other", label: "document", startsNewDocument: false })),
+  ) {}
 
   async complete(request: ModelRequest): Promise<ModelResponse> {
     this.requests.push(request);
     const usage = { inputTokens: 1, outputTokens: 1 };
     const text = textOf(request);
+    if (request.system.startsWith(BUNDLE_SYSTEM_START)) {
+      this.bundleChecks += 1;
+      const firsts = [...text.matchAll(/=== Page (\d+) ===\n([^\n]*)/g)].map((m) => m[2] ?? "");
+      const pages = [...text.matchAll(/=== Page (\d+) ===/g)].map((m) => Number(m[1]));
+      const answers = this.bundle(firsts);
+      return {
+        text: JSON.stringify({ pages: pages.map((page, i) => ({ page, ...answers[i] })) }),
+        usage,
+      };
+    }
     const doc = this.docs.find((entry) => text.includes(entry.marker));
     if (text.includes("What kind of document is this?")) {
       this.kindChecks += 1;

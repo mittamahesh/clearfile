@@ -1,3 +1,4 @@
+export { blankPages } from "./blank-pages";
 export { PdfLimitError, PdfReadError, type PdfReadErrorCode } from "./errors";
 export {
   DEFAULT_MAX_BYTES,

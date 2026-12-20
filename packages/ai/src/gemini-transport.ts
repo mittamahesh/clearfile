@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type ImageLimits, imageProblem } from "./image-limits";
-import { ModelTransportError } from "./live-transport";
+import { failureOfFetch, failureOfStatus, ModelTransportError } from "./live-transport";
 import { contentParts } from "./message-content";
 import type { ModelRequest, ModelResponse, ModelTier, ModelTransport } from "./types";
 
@@ -83,15 +83,10 @@ export function createGeminiTransport(options: GeminiTransportOptions = {}): Mod
             generationConfig,
           }),
         });
-      } catch {
-        throw new ModelTransportError("The model request failed before a response arrived.");
+      } catch (error) {
+        throw failureOfFetch(error);
       }
-      if (!response.ok) {
-        throw new ModelTransportError(
-          `The model service answered with status ${response.status}.`,
-          response.status,
-        );
-      }
+      if (!response.ok) throw failureOfStatus("service", response.status);
       const parsed = responseSchema.safeParse(await response.json().catch(() => null));
       if (!parsed.success)
         throw new ModelTransportError("The model response had an unexpected shape.");
@@ -99,7 +94,11 @@ export function createGeminiTransport(options: GeminiTransportOptions = {}): Mod
       const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? "").join("");
       // A cut-off answer is never passed on: half a JSON object must not look like a read.
       if (candidate?.finishReason === "MAX_TOKENS") {
-        throw new ModelTransportError("The model ran out of room before it finished its answer.");
+        throw new ModelTransportError(
+          "The model ran out of room before it finished its answer.",
+          null,
+          "cut-off",
+        );
       }
       if (text === "") throw new ModelTransportError("The model returned no text.");
       const usage = parsed.data.usageMetadata;

@@ -7,7 +7,7 @@ import {
 } from "@clearfile/ai";
 import { ok, type Result, refuse, type User } from "@clearfile/core";
 import { openNewFile } from "./new-file";
-import { processDocument, TYPE_UNCHECKED_MESSAGE } from "./process-document";
+import { processDocument, uncheckedMessage } from "./process-document";
 import { READ_FAILED_MESSAGE } from "./read-new-file";
 import { readResale } from "./resale";
 import type { WorkflowContext } from "./state";
@@ -87,7 +87,7 @@ async function findKind(
     })),
   };
   const check = await classifyDocumentKind(input, transport);
-  if (!check.ok) return { kind: null, reason: TYPE_UNCHECKED_MESSAGE };
+  if (!check.ok) return { kind: null, reason: uncheckedMessage(check.failure) };
   return check.kind === "other"
     ? { kind: null, reason: UNKNOWN_KIND_MESSAGE }
     : { kind: check.kind, reason: "" };

@@ -1,6 +1,7 @@
 import {
   type ExtractedValue as AiValue,
   type DocumentReadResult,
+  type KindFailure,
   type ModelTransport,
   readDocument,
 } from "@clearfile/ai";
@@ -31,9 +32,29 @@ import { holdForPerson } from "./uploads";
 /** Shown on a document when the type check says it is not the kind the person chose. */
 export const TYPE_MISMATCH_MESSAGE =
   "This looks like a different kind of document than you chose, so nothing was read. Choose the right kind and upload again.";
-/** Shown when the type check itself failed. A document whose kind is not confirmed is not read. */
+/**
+ * Shown when the type check itself failed. A document whose kind is not confirmed is not read. The
+ * sentence says what happened: the service failed (this one), the document was too long, the
+ * answer was cut off, took too long, or could not be understood.
+ */
 export const TYPE_UNCHECKED_MESSAGE =
   "We could not check what kind of document this is, so nothing was read. Try uploading it again.";
+
+const UNCHECKED_BY_FAILURE: Record<KindFailure, string> = {
+  service: TYPE_UNCHECKED_MESSAGE,
+  "too-long":
+    "This document is too long for the assistant to check what kind it is, so nothing was read. Split it into smaller PDFs and drop them again.",
+  "cut-off":
+    "The assistant ran out of room before it said what kind of document this is, so nothing was read. Try uploading it again.",
+  "timed-out":
+    "The assistant took too long to say what kind of document this is, so nothing was read. Try uploading it again.",
+  "not-understood":
+    "The assistant's answer about what kind of document this is could not be understood, so nothing was read. Try uploading it again.",
+};
+
+/** The sentence for a failed type check, by why it failed. */
+export const uncheckedMessage = (failure: KindFailure | undefined): string =>
+  UNCHECKED_BY_FAILURE[failure ?? "service"];
 
 export type ProcessOptions = {
   /** Ask the model what the document is first. If it is not the chosen kind, nothing is read. */
@@ -185,7 +206,7 @@ export async function processDocument(
     // Nothing was read. The document stays on the file with a person, and nothing is invented.
     const reason =
       result.documentTypeMismatch.found === "unchecked"
-        ? TYPE_UNCHECKED_MESSAGE
+        ? uncheckedMessage(result.documentTypeMismatch.failure)
         : TYPE_MISMATCH_MESSAGE;
     holdForPerson(ctx, documentId, reason);
     return refuse(reason);

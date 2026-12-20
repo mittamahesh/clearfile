@@ -1,4 +1,4 @@
-export type { DocumentKindCheck } from "./classify-document-kind";
+export type { DocumentKindCheck, KindFailure } from "./classify-document-kind";
 export {
   buildKindRequest,
   classifyDocumentKind,
@@ -64,6 +64,16 @@ export {
 } from "./resale-types";
 export { datesInOrder, moneyIn } from "./resale-verify";
 export { looksLetterSpaced, pagesMention, squash } from "./spaced-text";
+export type { BundlePart, BundlePlan, BundleResult } from "./split-bundle";
+export {
+  BUNDLE_SYSTEM_START,
+  bundleQuestion,
+  isOffer,
+  MAX_BUNDLE_PARTS,
+  noisePages,
+  pageRanges,
+  planBundle,
+} from "./split-bundle";
 export type {
   ScanFailure,
   ScanPageImage,

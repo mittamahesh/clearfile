@@ -33,7 +33,7 @@ export const marker = (scenario: Scenario): string => `[[fake-ai:${scenario}]]`;
 
 export type GatewayCall = {
   n: number;
-  type: "kind-check" | "read" | "resale" | "scan" | "other";
+  type: "kind-check" | "bundle" | "read" | "resale" | "scan" | "other";
   scenario: string;
   temperature: number | null;
 };
@@ -56,7 +56,13 @@ export function gateway(request: APIRequestContext) {
     /** Answers exactly these fields for every read of a document holding marker(name). */
     async script(
       name: string,
-      script: { kind?: string; fields: Record<string, ScriptedField | null>; answer?: unknown },
+      script: {
+        kind?: string;
+        fields: Record<string, ScriptedField | null>;
+        answer?: unknown;
+        /** What the check for several documents in one PDF says of each page it is shown, in order. */
+        bundle?: { kind: string; label: string; startsNewDocument: boolean }[];
+      },
     ): Promise<void> {
       await post("script", { name, ...script });
     },

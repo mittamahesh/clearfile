@@ -41,3 +41,47 @@ export function orderForDrop<T extends { name: string }>(files: readonly T[]): T
     ...files.filter((file) => !CONTRACT_NAME.test(file.name)),
   ];
 }
+
+/** What a person chose to do with a PDF that holds several documents. */
+export type BundleChoice =
+  /** Read it as one document, as a PDF always was before. */
+  | "whole"
+  /** Read these page groups, each as its own document. */
+  | number[][];
+
+export const BAD_PARTS_MESSAGE =
+  "That choice of pages does not fit this PDF, so nothing was read. Drop it again.";
+
+/**
+ * The choice a browser sent with a PDF, checked against the PDF's pages: null when none was sent,
+ * "whole", or page groups. The server trusts nothing but page numbers here: every page must be in
+ * the PDF and in at most one group, and there are never more groups than a person can be offered.
+ */
+export function parseBundleChoice(
+  raw: string,
+  pageCount: number,
+  maxParts: number,
+): BundleChoice | null | "bad" {
+  if (raw === "") return null;
+  if (raw === "whole") return "whole";
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return "bad";
+  }
+  if (!Array.isArray(value) || value.length === 0 || value.length > maxParts) return "bad";
+  const seen = new Set<number>();
+  const groups: number[][] = [];
+  for (const group of value) {
+    if (!Array.isArray(group) || group.length === 0) return "bad";
+    const pages: number[] = [];
+    for (const page of group) {
+      if (!Number.isInteger(page) || page < 1 || page > pageCount || seen.has(page)) return "bad";
+      seen.add(page);
+      pages.push(page);
+    }
+    groups.push(pages.sort((a, b) => a - b));
+  }
+  return groups;
+}
